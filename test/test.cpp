@@ -289,7 +289,8 @@ static void corners() {
     for (int k = 0; k < 2400; k++) { g.hunger = g.energy = g.fun = g.love = 30; update(g, {}, .05f); if (g.inside != in) far = 99; else far = std::max(far, std::fabs(g.x - x)); }
     CHECK(far > 10);
   }
-  Game g = island(); g.inside = g.cross = true; g.x = g.goal = 60; Input s; s.sky = Sky::Storm; run(g, s, 10); CHECK(g.inside);  // a storm changes his mind
+  Game g = island(); g.inside = g.cross = true; g.x = g.goal = 60; Input s; s.sky = Sky::Storm;
+  bool out = false; for (int k = 0; k < 200; k++) { update(g, s, .05f); out |= !g.inside; } CHECK(!out);  // a storm changes his mind
   g = island(); g.inside = true; g.x = g.goal = BED; g.party = 3; run(g, at(23), 5); CHECK(g.asleep && g.party == 0);
   g = island(); uint8_t b[SAVE_SIZE]; pack(g, 1, b); const uint32_t old = 0xFFFFFFFF; memcpy(b + 28, &old, 4);  // a broken age
   int64_t w; CHECK(unpack(b, sizeof b, g, w) && g.life < 4e9);
