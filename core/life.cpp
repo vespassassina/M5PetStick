@@ -16,6 +16,11 @@ bool can(const Game &g, const Input &in, Go what) {
   switch (what) {
     case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: return true;
     case Go::School: return (s == Pupil || s == Teen) && g.l.lesson != today(in);
+    case Go::Party: return true;
+    case Go::Garden: case Go::Kite: return s >= Toddler;
+    case Go::Paint: case Go::Guitar: return s >= Pupil;
+    case Go::Stars: return s >= Teen && dark(in);
+    case Go::Fly: return s >= Grown;
     case Go::Space: return g.l.ship;
     default: return false;
   }
@@ -55,6 +60,7 @@ static void school(Game &g, const Input &in, float dt, bool b, bool c) {
     add(g.fun, -15);
     g.touched = true;
     end_scene(g);
+    if (friends(g) == 0 || rnd(g) < .5f) meet(g);
     g.heart = 1.5f;
     return say(g, Sound::Happy);
   }
@@ -75,9 +81,193 @@ static void space(Game &g, float dt, bool b, bool c) {
   if (g.scene_t >= 9) leave(g);
 }
 
+// Flying: up, through the stars, and down again. Nothing can go wrong.
+float star_time(int i) { return 3.5f + i * 1.3f; }
+float star_height(int i) { return .5f + .32f * std::sin(i * 1.9f) + .1f * std::sin(i * 4.3f); }
+static void fly(Game &g, const Input &in, float dt, bool b) {
+  g.scene_t += dt;
+  if (b) g.scene_t = std::max(g.scene_t, FLIGHT);
+  if (g.scene_t >= FLIGHT) {
+    g.height = std::max(0.f, g.height - dt / LANDING);
+    g.climb = -.3f;
+    if (g.scene_t < FLIGHT + LANDING + .5f) return;
+    uint8_t &n = g.l.hobby[int(Hobby::Fly)];
+    n += n < 250;
+    add(g.fun, -25);
+    g.touched = true;
+    end_scene(g);
+    g.heart = 1.5f;
+    return say(g, Sound::Happy);
+  }
+  const float want = g.scene_t < 2 ? .25f : std::fabs(in.tilt) > .08f ? std::clamp(-in.tilt * 1.2f, -.6f, .6f) : 0;  // level: it flies itself
+  g.climb += (want - g.climb) * std::min(1.f, 4 * dt);
+  g.height = std::clamp(g.height + g.climb * dt, g.scene_t < 2 ? 0.f : .08f, 1.f);
+  for (int i = 0; i < FLY_STARS; i++)
+    if (!(g.got >> i & 1) && std::fabs(star_time(i) - g.scene_t) < .15f && std::fabs(star_height(i) - g.height) < .14f) {
+      g.got |= 1u << i;
+      g.right++;
+      say(g, Sound::Egg);
+    }
+}
+
+// Friends
+bool dark(const Input &in) { return in.hour * 60 < in.rise - 30 || in.hour * 60 > in.set + 30 || in.hour >= 19; }
+int friends(const Game &g) {
+  int n = 0;
+  for (Kin k : g.l.friends) n += k != NOBODY;
+  return n;
+}
+int closeness(const Game &g, Kin k) {
+  for (int i = 0; i < FRIENDS; i++) if (g.l.friends[i] == k && k != NOBODY) return g.l.close[i];
+  return 0;
+}
+Kin meet(Game &g) {
+  for (int i = 0; i < FRIENDS; i++) {
+    if (g.l.friends[i] != NOBODY) continue;
+    Kin k = Kin(rnd(g) * (SPECIES - .01f)) * COATS + (rnd(g) < 1 / 12.f ? GOLDEN : int(rnd(g) * 2.99f));
+    auto taken = [&] {
+      if (k / COATS == g.species) return true;
+      for (Kin f : g.l.friends) if (f != NOBODY && f / COATS == k / COATS) return true;
+      return false;
+    };
+    while (taken()) k = Kin((k + COATS) % (SPECIES * COATS));
+    g.l.friends[i] = k;
+    g.l.close[i] = 0;
+    g.touched = true;
+    return k;
+  }
+  return NOBODY;
+}
+void visit(Game &g, bool night, Kin who) {
+  if (night || g.nap || g.asleep || g.door > 0 || g.casts > 0 || g.dance > 0 || g.sulk > 0 || g.guest > 0 || g.party > 0 || g.hobby_t > 0) return;
+  if (who == NOBODY) g.invited = false;
+  g.who = who;
+  g.by_ship = false;
+  g.guest = 60;
+  g.guest_in = g.inside;
+  g.guest_x = beside(g, g.x);
+  g.goal = g.x;
+  g.doing = 0;
+  g.greet = 2;
+  say(g, Sound::Hello);
+}
+void company(Game &g, const Input &in, float dt) {
+  const bool night = pet_night(in.hour);
+  if (g.guest > 0) {
+    if (g.who == NOBODY) return;
+    if (closeness(g, g.who) >= 3 && g.guest > 30 && g.guest - dt <= 30) {  // he brought something
+      drop(g, g.guest_x - 14, 80);
+      drop(g, g.guest_x + 14, 90);
+      add(g.love, -20);
+      g.heart = 1.5f;
+      say(g, Sound::Gift);
+    }
+    if (g.guest < 48 && g.guest > 33 && g.guest_in == g.inside) {  // catch me
+      const float mid = (g.inside ? ROOM : WORLD) / 2.f, way = std::sin(g.guest * .9f);
+      g.guest_x = std::clamp(g.guest_x + (way > 0 ? 62 : -62) * dt, mid - (mid - 60), mid + (mid - 60));
+    }
+    return;
+  }
+  if (night || in.sky == Sky::Storm) return;
+  if ((g.visitor -= dt) > 0) return;
+  g.visitor = 0;
+  if (g.errand != Go::None || want(g) != Want::None || g.ball.on || g.nap || g.party > 0) return;
+  const bool space = g.l.pasts && !g.inside && rnd(g) < .25f;
+  const int n = friends(g);
+  Kin who;
+  if (space) who = g.l.past[int(rnd(g) * (g.l.pasts - .01f))];
+  else if (n == FRIENDS || (n && rnd(g) < .7f)) {
+    int k = int(rnd(g) * (n - .01f));
+    int i = 0;
+    while (g.l.friends[i] == NOBODY || k-- > 0) i++;
+    who = g.l.friends[i];
+  } else who = meet(g);
+  visit(g, night, who);
+  if (g.guest <= 0) return;  // not now
+  g.by_ship = space;
+  g.visitor = 3600 + rnd(g) * 7200;
+}
+
+// Parties
+void feast(Game &g) {
+  g.party = FEAST;
+  g.feast = true;  // what he was on his way to do waits
+  g.doing = g.dance = g.hobby_t = 0;
+  note(g, Moment::Grew);
+  g.touched = true;
+  say(g, Sound::Dance);
+}
+void feast_over(Game &g) {
+  g.party = 0;
+  g.feast = false;
+  add(g.fun, -30);
+  add(g.love, -20);
+  g.heart = 1.5f;
+  g.touched = true;
+}
+
+// Hobbies
+bool outdoors(const Game &g, Go what) {
+  switch (what) {
+    case Go::Door: return g.inside;
+    case Go::None: case Go::Dance: case Go::Paint: case Go::Guitar: return false;
+    case Go::Party: return !g.inside;
+    default: return true;
+  }
+}
+int knack(const Game &g, Hobby h) { return skill(g.l.hobby[int(h)] * 2); }
+void play(Game &g, Hobby h) {
+  g.errand = Go::None;
+  g.hobby = h;
+  g.hobby_t = HOBBY_TIME;
+  g.doing = 0;
+  g.goal = g.x;
+  g.dir = 1;
+  if (h == Hobby::Guitar) say(g, Sound::Guitar);
+}
+void playing(Game &g, float dt) {
+  g.dir = 1;
+  g.goal = g.x;
+  if (g.hobby == Hobby::Guitar && g.sound == Sound::None && std::fmod(g.hobby_t, 4.f) < dt && g.hobby_t > 3) say(g, Sound::Guitar);
+  if ((g.hobby_t -= dt) > 0) return;
+  g.hobby_t = 0;
+  uint8_t &n = g.l.hobby[int(g.hobby)];
+  n += n < 250;
+  if (g.hobby == Hobby::Paint) g.l.paints = uint8_t(std::min(4, g.l.paints + 1));
+  add(g.fun, -20);
+  g.heart = 1.2f;
+  g.touched = true;
+  say(g, Sound::Happy);
+}
+bool pastime(Game &g, const Input &in) {
+  static constexpr Go ALL[] = {Go::Paint, Go::Garden, Go::Kite, Go::Guitar, Go::Stars};
+  Go may[5];
+  int n = 0;
+  for (Go w : ALL) if (can(g, in, w) && !(in.sky == Sky::Storm && outdoors(g, w))) may[n++] = w;
+  if (!n || rnd(g) > .12f) return false;
+  const Go w = may[int(rnd(g) * (n - .01f))];
+  if (w == Go::Guitar) play(g, Hobby::Guitar);
+  else g.errand = w;
+  return true;
+}
+void run_errand(Game &g, float dt) {
+  switch (g.errand) {
+    case Go::School: if (reach(g, false, SCHOOL, 45, dt)) begin_scene(g, Scene::School); break;
+    case Go::Space: if (reach(g, false, SHIP, 45, dt)) { g.errand = Go::None; g.boards = 60; } break;
+    case Go::Paint: if (reach(g, true, EASEL, 45, dt)) play(g, Hobby::Paint); break;
+    case Go::Garden: if (reach(g, false, GARDEN, 45, dt)) play(g, Hobby::Garden); break;
+    case Go::Kite: if (reach(g, false, MEADOW, 45, dt)) play(g, Hobby::Kite); break;
+    case Go::Stars: if (reach(g, false, SCOPE, 45, dt)) play(g, Hobby::Stars); break;
+    case Go::Fly: if (reach(g, false, PLANE, 45, dt)) begin_scene(g, Scene::Fly); break;
+    default: g.errand = Go::None;
+  }
+}
+
 void begin_scene(Game &g, Scene s) {
   g.errand = Go::None;
-  g.tools = g.boards = g.guest = 0;
+  g.height = g.climb = 0;
+  g.got = 0;
+  g.tools = g.boards = g.guest = g.hobby_t = 0;
   g.scene = s;
   g.scene_t = g.told = 0;
   g.sum = g.right = 0;
@@ -86,7 +276,7 @@ void begin_scene(Game &g, Scene s) {
 void end_scene(Game &g) {
   g.boards = 0;
   if (g.scene == Scene::None) return;
-  put(g, false, g.scene == Scene::School ? SCHOOL : SHIP);
+  put(g, false, g.scene == Scene::School ? SCHOOL : g.scene == Scene::Fly ? PLANE : SHIP);
   g.scene = Scene::None;
   g.fade = DOOR_TIME / 2;
 }
@@ -104,6 +294,7 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
     return true;
   }
   if (g.scene == Scene::School) school(g, in, dt, b, c);
+  else if (g.scene == Scene::Fly) fly(g, in, dt, b);
   else space(g, dt, b, c);
   return true;
 }
@@ -116,10 +307,8 @@ void celebrate(Game &g) {
   }
   if (now == Elder) g.l.ship = 1;
   g.l.stage = uint8_t(now);
-  g.party = 4;
-  note(g, Moment::Grew);
-  g.touched = true;
-  say(g, Sound::Gift);
+  if (g.inside) g.seen = uint8_t(home_level(g));  // one party for both
+  feast(g);
 }
 
 void lay(Game &g) {

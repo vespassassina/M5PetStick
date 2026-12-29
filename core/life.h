@@ -5,7 +5,7 @@ constexpr int SPECIES = 8, COATS = 4, CITIES = 8, FRIENDS = 4, PAST = 8, KIDS = 
 using Kin = uint8_t;          // species * COATS + coat
 constexpr Kin NOBODY = 0xFF;
 constexpr int GOLDEN = 3;     // coats: plain, spotted, socks, golden
-constexpr float SCHOOL = 405, SHIP = 196, GARDEN = 358, SCOPE = 490, PLANE = 588, EASEL = 244;  // where things are
+constexpr float SCHOOL = 405, SHIP = 196, GARDEN = 358, SCOPE = 490, PLANE = 588, EASEL = 244, MEADOW = 440;  // where things are
 enum Stage : uint8_t { Baby, Toddler, Pupil, Teen, Grown, Elder };
 enum class Hobby : uint8_t { Paint, Garden, Kite, Guitar, Stars, Fly };
 struct Life {                 // saved as it is
@@ -35,6 +35,8 @@ struct Life {                 // saved as it is
   uint16_t wed = 0;           // the day of his life, from 1
   uint16_t year = 0;          // the last New Year he danced into
 };
+constexpr float FEAST = 20, HOBBY_TIME = 12, FLIGHT = 30, LANDING = 3;  // seconds
+constexpr int FLY_STARS = 20;
 struct Game;
 struct Input;
 enum class Go : uint8_t;
@@ -49,5 +51,21 @@ void lay(Game &g);                                   // the eggs to choose from
 void leave(Game &g);                                 // for space: the house, the stars and the eggs stay
 void celebrate(Game &g);                             // a new stage of his life
 bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c);  // true while one plays
+bool dark(const Input &in);                          // outside
+bool outdoors(const Game &g, Go what);               // not in a storm
+void feast(Game &g);                                 // a party: friends, balloons, cake
+void feast_over(Game &g);
+Kin meet(Game &g);                                   // someone new, a friend from now on
+int friends(const Game &g);
+int closeness(const Game &g, Kin k);                 // visits so far
+void company(Game &g, const Input &in, float dt);    // friends come, play and go
+void visit(Game &g, bool night, Kin who);
+void play(Game &g, Hobby h);
+void playing(Game &g, float dt);
+bool pastime(Game &g, const Input &in);              // he picks one himself
+int knack(const Game &g, Hobby h);                   // 0..2, how good he is at it
+void run_errand(Game &g, float dt);
+float star_time(int i);                              // when the plane is where the star is,
+float star_height(int i);                            // and how high that is
 void begin_scene(Game &g, Scene s);
 void end_scene(Game &g);

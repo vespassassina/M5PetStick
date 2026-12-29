@@ -1,5 +1,9 @@
 # Decisions
 
+- 2026-12-30: Friends, parties, hobbies and flying live in core/life.cpp. A party
+  is 20 s and never cancels what he was sent to do: the errand waits. Friends are
+  never the species he is, so the two are told apart at a glance. A plane cannot
+  crash and stars missed cost nothing: no guilt.
 - 2026-12-30: He never dies and nothing wipes him. An elder finds a ship that waits; it goes only when you put him in and press again. A+B for 3 s calls the ship at any age, where it used to start over. House, finds and caps stay; he stays as a star. Why: a pet you love must not be lost to a slip of the thumb.
 - 2026-12-30: Save version 6 is version 5 with 56 bytes for the rest of his life behind it. Versions 1 to 5 still load, and a pet from before gets no party for what he already is.
 - 2026-12-30: The bottom row shows only what he can do now, five in view. Why: a grown pet can do sixteen things, a baby four.

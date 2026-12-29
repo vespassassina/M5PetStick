@@ -13,14 +13,14 @@ constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places:
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Space, Count };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Paint, Garden, Kite, Guitar, Stars, Fly, Space, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Count };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Guitar, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
-enum class Scene : uint8_t { None, School, Space };
+enum class Scene : uint8_t { None, School, Space, Fly };
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Input {
   bool a = false, b = false, c = false;  // held; c is the bottom button
@@ -87,7 +87,13 @@ struct Game {
   Act last = Act::Sofa;       // what he does or just did,
   float taught = 0, learnt = 0;  // seconds left to pet him for it, and to show that he learnt
   bool praised = false;       // petted for it already: once each time
-  float guest = 0, guest_x = 0;  // seconds the robot stays, and where it stands
+  float guest = 0, guest_x = 0;  // seconds a visitor stays, and where he stands
+  Kin who = NOBODY;           // that visitor, NOBODY: the robot
+  bool by_ship = false;       // he came from space
+  float visitor = 20 * 60;    // seconds until the next friend comes
+  bool feast = false;         // the party is a big one
+  Hobby hobby = Hobby::Paint;
+  float hobby_t = 0;          // seconds left of it
   bool guest_in = false;      // indoors
   int page = 0;               // of the mail being read
   uint8_t heard = 0;          // how many letters he has told you of
@@ -103,6 +109,8 @@ struct Game {
   int sum = 0, right = 0;     // at school: which of three, and how many he knew
   uint8_t some = 0, more = 0, top = 0, bottom = 0;  // apples on the board, and the two answers
   bool minus = false, good = false;
+  float height = 0, climb = 0;  // of his plane, 0 on the ground .. 1
+  uint32_t got = 0;           // a bit for each star he flew through
   float told = 0;             // seconds to look at the answer
   float boards = 0;           // seconds he sits in the ship, waiting for you
   bool wasA = false, wasB = false, wasC = false;
