@@ -1,10 +1,28 @@
 # Stickagotchi
-A small creature on a pixel island, for the M5StickC Plus2.
+A small creature on a pixel island, for the M5StickC Plus2. It gets hungry, tired, bored and lonely, never dies, and lives under your town's sky.
 
+| Do | Get |
+|---|---|
+| A or B | Tools. B picks: apple, hand, ball. A uses it |
+| C | Sleep, wake. Holding it 6 s cuts the power |
+| Hold A 3 s | Setup: Wi-Fi, town, brightness, sleep, sound |
+| Hold B 3 s | Set the clock: B changes, A next |
+| Hold A+B 3 s | New egg |
+| Shake | Apples fall |
+
+On the egg screen: B picks, A hatches.
+
+## Setup
+Hold A. Scan the first code to join the stick, the second to open the page. Without a camera the network is `Stickagotchi`, the password is on the screen, the page is http://172.29.71.1. Your Wi-Fi must be 2.4 GHz.
+
+The Wi-Fi password is stored unencrypted on the stick. The page never shows it again.
+
+## Build
 - Test: `test/run.sh`
 - Preview on the Mac: `sim/run.sh` (writes `sim/out/*.png`)
+- Setup page on the Mac: `python3 sim/page.py`, then http://localhost:8765
 - Build: `. ~/esp/esp-idf-v6.1.1/export.sh && idf.py set-target esp32 && idf.py build`
+- Flash: `idf.py -p <port> -b 460800 flash`. Never erase: the pet and the Wi-Fi live in NVS.
 - Once per clone: `git config core.hooksPath .githooks`
 
-Buttons: A (front) feed, B (side) pet. Hold A+B 3 s for a new egg.
-On the egg screen: B picks, A hatches.
+Weather and town search: [Open-Meteo](https://open-meteo.com), CC BY 4.0.

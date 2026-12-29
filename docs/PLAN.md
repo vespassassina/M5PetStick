@@ -5,13 +5,16 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
 - [ ] **Sprint 1: the island.** Built and flashed. Open: Diego confirms tilt direction, clock and sound.
 
 - [ ] **Sprint 2: it's alive**
-  - [ ] Probe: light sleep, wake and battery log on the stick. Sets what the radio and steps may cost
-  - [ ] Save v2 with v1 migration, saved on action (S2.8). First, so your pet survives
-  - [ ] Sleep still, random walk, refuse food (S2.1, S2.2, S2.4)
-  - [ ] Drives and bubbles (S2.3, S2.5)
-  - [ ] Tool row and ball (S2.6)
-  - [ ] Greeting, sulk and welcome (S2.7, S2.12)
-  - [ ] Real sleep, battery, clock (S2.9, S2.10, S2.11)
+  - [ ] Probe: light sleep, wake and battery log on the stick. Built; needs a day on battery for figures
+  - [x] Save v2 with v1 migration, saved on action (S2.8). First, so your pet survives
+  - [x] Sleep still, random walk, refuse food (S2.1, S2.2, S2.4)
+  - [x] Drives and bubbles (S2.3, S2.5)
+  - [x] Tool row and ball (S2.6). Bag waits for Sprint 3
+  - [x] Greeting, sulk and welcome (S2.7, S2.12)
+  - [x] Real sleep, battery, clock (S2.9, S2.10, S2.11)
+  - [x] Weather, sun and time of your town (S2.13, S2.14)
+  - [x] Setup page from the stick's own Wi-Fi (S2.15, S2.16)
+  - [ ] Diego: tilt, sound, joining the Wi-Fi, a day on battery
 
 - [ ] **Sprint 3: home and adventures**
   - [ ] House with four things it uses by itself (S3.1, S3.2)
@@ -22,11 +25,11 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
 - [ ] **Sprint 4: it grows**
   - [ ] Ages and grown forms (S4.1)
   - [ ] Traits, learning, skills (S4.2, S4.3)
-  - [ ] Island levels, weather, seasons, moon (S4.4)
+  - [ ] Island levels, wind, seasons, moon (S4.4)
 
 - [ ] **Sprint 5: AgentChan and StackChan**
   - [ ] Probe: stick pairs as a desk and shows one message
-  - [ ] Setup page and a small font for mail (S5.1)
+  - [ ] Brain address and desk code on the setup page, and a small font for mail (S5.1)
   - [ ] Mail and moments (S5.2, S5.3, S5.4, S5.7, S5.8)
   - [ ] StackChan visits (S5.5)
   - [ ] Written postcards (S5.6)

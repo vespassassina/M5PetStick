@@ -48,10 +48,12 @@ The pet is whole with no network. Friends add, never gate.
 ## Controls
 | Do | Get |
 |---|---|
-| B | Next tool: apple, hand, ball, bag |
+| B | Next tool: apple, hand, ball. The bag comes with the finds |
 | A | Use it |
 | B or A at a choice | Left or right |
 | C short | Sleep, wake |
+| A 3 s | Setup, by phone |
+| B 3 s | Set the clock |
 | A+B 3 s | New egg |
 | Pick up | It looks at you |
 | Shake | Dizzy |
@@ -61,6 +63,9 @@ The pet is whole with no network. Friends add, never gate.
 | Clap | It comes |
 
 First press shows the tools, 3 s later they leave.
+
+## Setup
+Two QR codes: join the stick, then open the page. The page follows the root `DESIGN.md` (theme `warm`). This file is the game's look, that one is the page's.
 
 ## Look
 - 240x135, whole pixels, no smoothing. Colours come from `core/render.cpp`; add there, nowhere else.

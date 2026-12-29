@@ -1,4 +1,12 @@
 # Decisions
+- 2026-12-29: weather and sun come from Open-Meteo, time from pool.ntp.org. No key, no account. The stick sends the town's coordinates to two decimals, nothing else.
+- 2026-12-29: setup runs on the stick's own Wi-Fi, WPA2, new 8-digit password each time, shown as a QR code. Someone near who records that short session could crack 8 digits and read the home password from it. Accepted: it needs a person at the door in those minutes. Address 172.29.71.1, because 192.168.4.1 is also what some home routers use.
+- 2026-12-29: the home Wi-Fi password is stored unencrypted in the stick's flash. Encrypting flash is one-way and would end easy restores.
+- 2026-12-29: the clock chip keeps Central European winter time. Summer time and other towns are added when shown, so the chip never jumps.
+- 2026-12-29: a storage error no longer erases storage. The pet lives there.
+- 2026-12-29: the first press of A or B only shows the tools. The bag is left out of the row until there is something to put in it (Sprint 3).
+- 2026-12-29: a broken or older save is migrated; tested with a real version 1 save.
+- 2026-12-29: the setup page uses theme-studio, theme `warm`. The game keeps `docs/DESIGN.md`.
 - 2026-12-29, proposed: the pet never dies and has no meters. Wants show as bubbles. Research on guilt is split, and a stick lives in a pocket for days.
 - 2026-12-29, proposed: Diego wants a cooler Tamagotchi that grows, plays, goes on adventures like a Sim, and talks to AgentChan or Claude. The pet lives by itself; trips run on real time, steps only speed them.
 - 2026-12-29, proposed: the stick joins AgentChan as a desk (`/ws/desk`), not as a robot. It calls out, holds one line and needs no audio. Claude comes over Bluetooth. The pet is whole without either.

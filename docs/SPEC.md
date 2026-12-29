@@ -24,7 +24,7 @@ Not confirmed on the device: tilt direction, clock, sound.
 ## Sprint 2: it's alive
 - S2.1 Asleep, it does not move. Tilt has no effect. (R1)
 - S2.2 Two boots give two different walks. (R3)
-- S2.3 Four drives, 0 to 100: hunger, energy, fun, affection. The strongest above 60 shows as a bubble and picks what it does. (R2)
+- S2.3 Four drives, 0 to 100: hunger, sleep, fun, affection. The strongest above 60 shows as a bubble and picks what it does. (R2)
 - S2.4 Hunger below 20: it refuses the apple and shakes its head. (R4)
 - S2.5 Petting lowers the affection drive. Asleep, it only smiles. (R5)
 - S2.6 Tool row as in `DESIGN.md`. The ball: it fetches, fun is fed.
@@ -34,6 +34,10 @@ Not confirmed on the device: tilt direction, clock, sound.
 - S2.10 Below 15 % battery it yawns and a small battery shows. (R8)
 - S2.11 Clock set on the stick with A and B; Central European summer time is automatic. (R10)
 - S2.12 Away 48 h or more: drives stop rising, grass is long, it sulks 10 s, then runs to you.
+- S2.13 With a town set, the clock, sunrise and sunset are that town's. Without one: Central European time, sun 7 to 19.
+- S2.14 Rain, snow, fog, cloud and storm outside show on the island. Fetched at most every 30 min, only with the screen lit. Older than 3 h: clear sky.
+- S2.15 Hold A 3 s: the stick opens its own Wi-Fi, shows a QR code, and serves a page for Wi-Fi, town, brightness, sleep and sound. The page says what went wrong: network, password or town. It closes itself after 10 min.
+- S2.16 The page never gets the stored password back, and no log holds it. A failed change keeps the old network.
 
 ## Sprint 3: home and adventures
 - S3.1 It goes in the house by itself. Bed, stove, shelf and rug each feed a want. You can watch or call it out.
@@ -48,10 +52,10 @@ Not confirmed on the device: tilt direction, clock, sound.
 - S4.1 Baby, young after 1 day, grown after 7. Two grown forms per species, explorer and homebody. No bad form.
 - S4.2 Three traits: bold/shy, lively/lazy, curious/greedy. Seeded at hatching. Petting within 5 s of an act makes that act more likely, capped at double.
 - S4.3 Three skills, cooking, fishing, sailing: better with use, and you can see it.
-- S4.4 Five island levels, from finds. Rain, wind, seasons and moon follow the date.
+- S4.4 Five island levels, from finds. Wind, seasons and moon follow the date.
 
 ## Sprint 5: AgentChan and StackChan
-- S5.1 Setup: the stick opens its own Wi-Fi and a page. You give it the home Wi-Fi, the brain's address and the desk code. Nothing is compiled in.
+- S5.1 The setup page (S2.15) also takes the brain's address and the desk code. Nothing is compiled in.
 - S5.2 It joins as a desk: `POST /api/desk/pair`, then `GET /ws/desk`. Built and tested in AgentChan (D-226).
 - S5.3 A message from the brain arrives as mail within 2 s while connected.
 - S5.4 Six moments go to the brain: hatched, grew, sailed, returned, found, misses you. Nothing else leaves the stick.
@@ -72,8 +76,8 @@ Open: a desk is told when it is offline, messages do not queue. Body events (`/a
 - Visits between two sticks. Needs a second stick.
 - Family: a grown pet lays an egg, at most 4 on the island.
 
-## Security, from Sprint 5
-Wi-Fi password and token live in the stick's flash, never in git or logs. The flash is not encrypted: who holds the stick can read them. The link to the brain is plain HTTP on the home network, like the robot's. The desk token opens nothing else and can be revoked.
+## Security
+Wi-Fi password, and from Sprint 5 the token, live in the stick's flash, never in git or logs. The flash is not encrypted: who holds the stick can read them. The link to the brain is plain HTTP on the home network, like the robot's. The desk token opens nothing else and can be revoked.
 
 ## Not doing
 Death, meters, shop, currency, menus of mini-games, accounts, voice chat on the stick. StackChan talks better.
