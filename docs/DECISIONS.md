@@ -1,4 +1,7 @@
 # Decisions
+- 2026-12-30: nobody dies. An old pet leaves for space when you put him in the ship, and A+B no longer wipes: it calls the ship. The house and a star stay.
+- 2026-12-30: grown is now 12 days, not 7, with six stages in place of three. Eight kinds of egg, four coats.
+- 2026-12-30: one new save version, 6, for all of Sprints 7, 8 and 9. One change of format, one risk. Versions 1 to 5 load.
 - 2026-12-30: only a computer that typed the 6-digit code is remembered. The Bluetooth library also keeps ones that paired without it, and three of those would push yours out. Found in review.
 - 2026-12-30: Claude talks to the stick over Bluetooth with the public Hardware Buddy protocol. Written from its description, no code copied. It shows, it never approves.
 - 2026-12-30: Bluetooth is off by default and runs only on USB. 200 mAh does not carry a second radio.

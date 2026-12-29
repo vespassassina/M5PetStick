@@ -10,7 +10,7 @@ A small creature on a pixel island, for the M5StickC Plus2. It gets hungry, tire
 | Hold C 1 s, let go | Screen off. Holding it 6 s cuts the power |
 | Hold A 3 s | Setup: Wi-Fi, town, brightness, sleep, sound |
 | Hold B 3 s | Set the clock: B changes, A next |
-| Hold A+B 3 s | New egg |
+| Hold A+B 3 s | Calls the ship. A again and he leaves for space, then a new egg. B and he stays |
 | Shake | Apples fall |
 
 On the egg screen: B picks, A hatches.

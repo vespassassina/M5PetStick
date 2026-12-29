@@ -69,7 +69,7 @@ The pet is whole with no network. Friends add, never gate.
 | C 1 s | Screen off |
 | A 3 s | Setup, by phone |
 | B 3 s | Set the clock |
-| A+B 3 s | New egg |
+| A+B 3 s | Calls the ship. A again and he leaves for space, B and he stays |
 | Pick up | It looks at you |
 | Shake | Dizzy |
 | Face down | Tucked in |
