@@ -5,3 +5,4 @@ sim/out/
 test/t
 sim/sim
 .DS_Store
+backup/
