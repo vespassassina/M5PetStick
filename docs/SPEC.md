@@ -48,10 +48,12 @@ Not confirmed on the device: tilt direction, sound.
 - S3.1d A scarf from day 1, a cap from day 7, a nightcap in bed. It dreams of what it knows.
 - S3.1e It speaks in sweeps: twelve meanings, one pitch per species, small talk never twice the same. Silent asleep, and with sound off in setup.
 - S3.1f Version 1 and 2 saves load; the pet keeps its wants. Its age starts at the update.
-- S3.3 It asks to sail (bubble with a boat). A says go. Trip: 30 min to 8 h of real time, also while off.
-- S3.4 One or two choices per trip, left or right. No answer in 2 h: it chooses, by character.
-- S3.5 It returns with a postcard and one of 24 finds, no duplicate before half are found. No trip can fail or hurt it.
-- S3.6 The find is placed on the island or in the house, and survives a power cut.
+- S3.2a The bottom button shows what you two do: house, boat, dance. It steps, A does it, 3 s later it leaves. Held a second, the screen goes off.
+- S3.2b House: it goes in, or out. Dance: 5 s, cures boredom by 15. Tired it refuses both, asleep it only smiles, in a storm it stays in.
+- S3.3 Boat: it walks to the jetty and sails. The first trip takes 10 min, the others 30 to 120 min of real time, also while off. At sea it wants nothing, and sleeps at night. Bottom button then A calls it home in 15 s, with nothing. While it asks where to go, the bottom button answers first.
+- S3.4 One choice per trip: two places, top button or bottom button. No answer by the last quarter: it chooses.
+- S3.5 It returns with a postcard and one of 12 finds, three from each of four places. None twice before all are found. No trip can fail or hurt it.
+- S3.6 The find stands on the island for good, and a trip survives a power cut (save version 4; 1 to 3 load).
 - S3.7 Steps shorten the trip, if the step probe passes: within 15 % of 200 counted steps, hand and pocket.
 
 ## Sprint 4: it grows

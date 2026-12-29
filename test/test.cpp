@@ -99,8 +99,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 4; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 3;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 5; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 4;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -295,9 +295,86 @@ static void corners() {
   g = island(); uint8_t b[SAVE_SIZE]; pack(g, 1, b); const uint32_t old = 0xFFFFFFFF; memcpy(b + 28, &old, 4);  // a broken age
   int64_t w; CHECK(unpack(b, sizeof b, g, w) && g.life < 4e9);
 }
+static void tap(Game &g, Input i = {}) { Input up = i; i.c = true; update(g, i, .05f); update(g, up, .05f); }
+static void go(Game &g, Go what, Input i = {}) { g.going = true; g.pick = what; g.tools = 3; press(g, true, i); }
+static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
+static void bottom() {  // the third button: what you two do
+  Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
+  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Door);
+  auto a = pic(g); g.pick = Go::Boat; CHECK(a != pic(g)); g.going = false; CHECK(a != pic(g));
+  g = island(); tap(g); const Tool was = g.tool; press(g, false); CHECK(!g.going && g.tool == was); press(g, false); CHECK(g.tool != was);
+  // the house, both ways
+  g = island(); go(g, Go::Door); CHECK(g.tools == 0); run(g, {}, 8); CHECK(g.inside);
+  go(g, Go::Door); run(g, {}, 20); CHECK(!g.inside && g.errand == Go::None);
+  Input s; s.sky = Sky::Storm; g = island(); g.inside = true; g.x = g.goal = 100;
+  for (Go w : {Go::Door, Go::Boat}) { g.refuse = 0; go(g, w, s); CHECK(g.refuse > 0 && g.errand == Go::None); }  // not in a storm
+  g = island(); g.inside = true; g.x = g.goal = 300; go(g, Go::Door); run(g, {}, 1); CHECK(g.errand == Go::Door);  // it breaks on the way to the door
+  bool out = false; for (int k = 0; k < 400; k++) { update(g, s, .05f); out |= !g.inside; } CHECK(!out && g.errand == Go::None);
+  // a dance is fun, once at a time
+  g = island(); g.fun = 50; go(g, Go::Dance); CHECK(g.dance > 0); const float d = g.dance; go(g, Go::Dance); CHECK(g.dance < d);
+  const float x = g.x; run(g, {}, 8); CHECK(g.dance == 0 && g.fun > 30 && g.fun < 40 && std::fabs(g.x - x) < 90);
+  // asleep he stays asleep, and silent; tired he says no
+  g = island(); run(g, at(23), 60); CHECK(g.asleep);
+  for (Go w : {Go::Door, Go::Boat, Go::Dance}) { g.sound = Sound::None; go(g, w, at(23)); run(g, at(23), 5); CHECK(g.asleep && g.sound == Sound::None && g.trip == 0); }
+  g = island(); g.energy = 70; go(g, Go::Boat); CHECK(g.refuse > 0); run(g, {}, 5); CHECK(g.trip == 0);
+  g = island(); g.screen = Screen::Clock; tap(g); CHECK(g.screen == Screen::Island && !g.clock_set);
+}
+static void sea() {
+  Game g = island(); g.inside = true; g.x = g.goal = 100; go(g, Go::Boat); auto home = pic(g); run(g, {}, 40);  // out of the house, to the boat
+  CHECK(g.trip > 0 && !g.inside && g.trip <= 600 && pic(g) != home);  // the first trip is short
+  CHECK(asking(g) && g.way[0] != g.way[1] && g.way[0] < 4 && g.way[1] < 4);
+  auto q = pic(g); Game up = g, down = g; press(up, false); tap(down);
+  CHECK(up.place == g.way[0] && down.place == g.way[1] && !asking(up) && pic(up) != q);
+  const int32_t before = up.finds; run(up, {}, 620);
+  CHECK(up.trip == 0 && up.finds != before && up.card > 0 && (up.card - 1) / 3 == up.place && !up.inside && up.fun <= 15);
+  auto card = pic(up); press(up, true); CHECK(up.card == 0 && up.tools == 0 && pic(up) != card);
+  // nobody answers: he picks. Nothing is asked for at sea
+  g = sailing(); g.hunger = g.fun = g.love = 59; run(g, {}, 500); CHECK(g.trip > 0 && g.place < 4 && want(g) == Want::None);
+  // called back: soon home, no find, no harm
+  g = sailing(); press(g, false); tap(g); CHECK(g.tools > 0 && g.going); press(g, true); CHECK(g.early); run(g, {}, 20);
+  CHECK(g.trip == 0 && g.finds == 0 && g.card == 0 && !g.early);
+  // a storm breaks on the way to the boat: he turns back
+  Input storm; storm.sky = Sky::Storm; g = island(); go(g, Go::Boat); run(g, {}, 1); CHECK(g.errand == Go::Boat);
+  run(g, storm, 30); CHECK(g.trip == 0 && g.inside && g.errand == Go::None);
+  // away, stick dark
+  g = sailing(); const float t = g.trip; elapse(g, 60, 12); CHECK(std::fabs(g.trip - (t - 60)) < 1);
+  g.love = 95; elapse(g, 3600, 12); CHECK(g.trip == 0 && g.card > 0 && g.finds != 0);
+  g = sailing(); elapse(g, 12 * 3600, 23); CHECK(g.trip == 0 && g.card > 0 && g.inside && g.x == BED);
+  g = sailing(); elapse(g, 10 * 24 * 3600.f, 12); welcome(g, 10 * 24 * 3600.f, 12); CHECK(g.trip == 0 && g.card > 0); press(g, true); run(g, {}, 20); CHECK(g.sulk == 0);
+  // night falls at sea: he sleeps there, silent, and still comes home to bed
+  g = sailing(); run(g, at(21), 1); CHECK(g.asleep); auto silent = true;
+  while (g.trip > 0) { g.sound = Sound::None; update(g, at(21), .05f); silent &= g.sound == Sound::None; }
+  CHECK(silent); press(g, true, at(21)); run(g, at(21), 60); CHECK(g.asleep && g.inside && g.x == BED);
+  // twelve trips, twelve different finds, all on the island; a thirteenth harms nothing
+  g = island(); auto bare = pic(g); (void)bare; int n = 0;
+  for (int k = 0; k < 13; k++) {
+    g.hunger = g.energy = g.fun = g.love = 30; g.x = g.goal = JETTY; g.inside = false; go(g, Go::Boat); run(g, {}, 6);  // a party for the house may come first
+    CHECK(g.trip > 0 && (k == 0 || (g.trip > 1700 && g.trip <= 7200)));
+    elapse(g, 7300, 12); CHECK(g.trip == 0 && g.card > 0); press(g, true); CHECK(g.card == 0);
+    n = 0; for (int i = 0; i < FINDS; i++) n += g.finds >> i & 1; CHECK(n == std::min(k + 1, FINDS));
+  }
+  for (int i = 0; i < FINDS; i++) {  // each one can be seen
+    Game h = island(); h.x = h.goal = FIND_AT[i]; h.x += 40; h.t = 1; auto none = pic(h); h.finds = 1 << i; CHECK(pic(h) != none);
+    h.card = i + 1; h.place = i / 3; auto one = pic(h); h.card = (i + 1) % FINDS + 1; CHECK(pic(h) != one);
+  }
+  // a power cut at sea
+  g = sailing(); press(g, false); g.finds = 0x805; uint8_t b[SAVE_SIZE]; pack(g, 7, b); Game r; int64_t w = 0;
+  CHECK(unpack(b, sizeof b, r, w) && w == 7 && std::fabs(r.trip - g.trip) < .01f && r.span == g.span && r.place == g.place && r.finds == 0x805 && r.way[0] == g.way[0] && r.way[1] == g.way[1]);
+  run(r, {}, 620); CHECK(r.trip == 0 && r.card > 0);
+  pack(r, 7, b); CHECK(unpack(b, sizeof b, g, w) && g.card == r.card);
+  // version 3, the one on the stick: its first 48 bytes
+  g = island(); g.fed = 12; g.life = 5000; pack(g, 9, b); b[0] = 3; CHECK(unpack(b, 48, r, w) && w == 9 && r.fed == 12 && r.life == 5000 && r.trip == 0 && r.finds == 0 && r.card == 0);
+  // garbage does no harm
+  srand(5);
+  for (int k = 0; k < 3000; k++) {
+    pack(island(), 9, b); for (int i = 48; i < int(SAVE_SIZE); i++) b[i] = rand(); if (!unpack(b, sizeof b, r, w)) continue;
+    CHECK(r.trip >= 0 && r.trip <= 7200 && r.card <= FINDS && r.place <= NOWHERE && r.way[0] < 4 && r.way[1] < 4 && r.finds < 1 << FINDS);
+    pic(r); elapse(r, 8000, 12); CHECK(r.trip == 0); pic(r);
+  }
+}
 int main() {
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
-  forms(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners();
+  forms(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   puts("all tests passed");
 }

@@ -60,10 +60,11 @@ The pet is whole with no network. Friends add, never gate.
 ## Controls
 | Do | Get |
 |---|---|
-| B | Next tool: apple, hand, ball. The bag comes with the finds |
+| B | Next tool: apple, hand, ball |
 | A | Use it |
-| B or A at a choice | Left or right |
-| C short | Sleep, wake |
+| C | Next thing to do together: house, boat, dance. A does it |
+| B or C at sea, asked | The place at the top, or at the bottom |
+| C 1 s | Screen off |
 | A 3 s | Setup, by phone |
 | B 3 s | Set the clock |
 | A+B 3 s | New egg |
@@ -74,7 +75,7 @@ The pet is whole with no network. Friends add, never gate.
 | Blow | Seeds fly, it chases |
 | Clap | It comes |
 
-First press shows the tools, 3 s later they leave.
+C is the bottom button with USB on the right. First press shows the row, 3 s later it leaves.
 
 ## Setup
 Two QR codes: join the stick, then open the page. The page follows the root `DESIGN.md` (theme `warm`). This file is the game's look, that one is the page's.

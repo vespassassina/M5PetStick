@@ -14,17 +14,19 @@ struct V3 {  // V2 and his home; the first 28 bytes are the same
   uint16_t fed, fetched, petted;
   uint8_t kept, seen;
 };
-static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == SAVE_SIZE && std::is_trivially_copyable<V3>::value, "save layout");
+struct V4 { V3 base; float trip, span; uint16_t finds; uint8_t place, way[2], early, card, spare; };  // V3 and the sea
+static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == SAVE_SIZE && std::is_trivially_copyable<V4>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V3 s = {3, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
-          g.fed, g.fetched, g.petted, g.kept, g.seen};
+  V4 s = {{4, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+          g.fed, g.fetched, g.petted, g.kept, g.seen},
+          g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, 0};
   memcpy(out, &s, sizeof s);
 }
 
-template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 and 3
+template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 to 4
   n.nap = s.nap;
   n.hunger = sane(s.hunger, 0, 100, n.hunger);
   n.energy = sane(s.energy, 0, 100, n.energy);
@@ -50,9 +52,10 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if (in[0] == 3 && len == sizeof(V3)) {
-    V3 s;
-    memcpy(&s, in, sizeof s);
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4))) {
+    V4 all = {};
+    memcpy(&all, in, len);
+    const V3 &s = all.base;
     n.inside = s.inside;
     common(s, n, when);
     n.life = std::fmin(s.life, 100 * 365 * 86400.);  // a broken save is not older than 100 years
@@ -61,6 +64,15 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     n.petted = s.petted;
     n.kept = s.kept | 1;
     n.seen = s.seen > 3 ? 3 : s.seen;
+    if (in[0] == 4) {
+      n.trip = sane(all.trip, 0, 7200, 0);
+      n.span = sane(all.span, n.trip, 7200, n.trip);
+      n.finds = all.finds & ((1 << FINDS) - 1);
+      n.place = all.place < NOWHERE ? all.place : NOWHERE;
+      for (int i = 0; i < 2; i++) n.way[i] = all.way[i] % NOWHERE;
+      n.early = all.early && n.trip > 0;
+      n.card = all.card <= FINDS ? all.card : 0;
+    }
   } else {
     return false;
   }

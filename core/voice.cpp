@@ -18,10 +18,13 @@ constexpr Note CHAT[] = {{1300, 1700, 80}, {0, 0, 30}, {1800, 1400, 70}, {0, 0, 
 constexpr Note NIGHT[] = {{1600, 1300, 260}, {0, 0, 80}, {1300, 1000, 300}, {0, 0, 80}, {1000, 600, 480}};
 constexpr Note HELLO[] = {{1200, 2300, 130}, {0, 0, 60}, {1500, 2700, 130}, {2700, 2000, 110}};
 constexpr Note GIFT[] = {{1200, 1250, 80}, {1500, 1560, 80}, {1800, 1870, 80}, {2400, 2900, 260}};
+constexpr Note DANCE[] = {{1200, 1500, 110}, {0, 0, 40}, {1500, 1800, 110}, {0, 0, 40}, {1800, 2200, 110}, {0, 0, 40}, {1500, 1800, 110}, {0, 0, 160},
+                          {1200, 1500, 110}, {0, 0, 40}, {1800, 2200, 110}, {0, 0, 40}, {2200, 2800, 220}};
+constexpr Note ASK[] = {{1300, 1300, 90}, {0, 0, 60}, {1300, 1300, 90}, {0, 0, 60}, {1500, 2400, 240}};  // this way or that?
 struct Tune { const Note *n; int count; };
 #define TUNE(x) {x, int(std::size(x))}
 constexpr Tune TUNES[] = {{nullptr, 0}, TUNE(EGG), TUNE(EAT), TUNE(HAPPY), TUNE(NO), TUNE(HUNGRY), TUNE(TIRED), TUNE(BORED),
-                          TUNE(LONELY), TUNE(CHAT), TUNE(NIGHT), TUNE(HELLO), TUNE(GIFT)};
+                          TUNE(LONELY), TUNE(CHAT), TUNE(NIGHT), TUNE(HELLO), TUNE(GIFT), TUNE(DANCE), TUNE(ASK)};
 #undef TUNE
 static_assert(std::size(TUNES) == size_t(Sound::Count), "a tune for every sound");
 constexpr float PITCH[3] = {1, .72f, 1.3f};  // Pip, Ember low, Bubble high

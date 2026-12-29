@@ -21,8 +21,10 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
   - [x] House with four things it uses by itself (S3.1, S3.2), four homes, mementos, clothes, dreams (S3.1a to S3.1d)
   - [x] Voice of sweeps (S3.1e)
   - [ ] Diego: the voice by ear, an evening and a morning with it
-  - [ ] Boat, timed trip, choices (S3.3, S3.4)
-  - [ ] Postcard, finds, placing them (S3.5, S3.6)
+  - [x] Bottom button: house, boat, dance (S3.2a, S3.2b)
+  - [x] Boat, timed trip, choice (S3.3, S3.4)
+  - [x] Postcard, finds, placing them (S3.5, S3.6)
+  - [ ] Diego: a first trip, 10 minutes
   - [ ] Probe: 200 steps in hand and in pocket, with battery cost. Passes: steps speed the boat (S3.7). Fails twice: dropped
 
 - [ ] **Sprint 4: it grows**

@@ -87,4 +87,17 @@ int main() {
   g = home(2, DOOR); g.door = .25f; shot(g, day, next("wipe").c_str());
   for (int l = 0; l < 4; l++) { g = at(l % 3, 330); g.life = days[l] * 86400; shot(g, l == 3 ? night : day, next("hut").c_str()); }
   for (int s = 0; s < 3; s++) { g = at(s, 240); g.life = 8 * 86400; g.talk = 1; g.t = 1.2f; shot(g, day, next("grown").c_str()); }
+  // the bottom button, and the sea
+  g = at(1, 360); g.going = true; g.tools = 3;
+  for (Go w : {Go::Door, Go::Boat, Go::Dance}) { g.pick = w; shot(g, day, next("go").c_str()); }
+  g.tools = 0; g.dance = 3; shot(g, day, next("dance").c_str());
+  g = at(0, JETTY); g.finds = 0xFFF; shot(g, day, next("jetty").c_str());
+  for (float x : {130, 230, 420, 540}) { g.x = x; shot(g, day, next("finds").c_str()); }
+  g = at(1, JETTY); g.span = 600; g.trip = 580; g.way[0] = 1; g.way[1] = 3; shot(g, day, next("which").c_str());
+  g.way[0] = 0; g.way[1] = 2; shot(g, night, next("which").c_str());
+  for (int p = 0; p < 4; p++) { g.place = p; g.trip = 330 - p * 60; g.t = 3; shot(g, p == 3 ? night : day, next("sea").c_str()); }
+  g.place = 1; g.trip = 260; g.t = 23.8f; g.going = true; g.tools = 2; shot(g, day, next("dolphin").c_str());
+  g.asleep = true; g.tools = 0; shot(g, night, next("sea-night").c_str());
+  g = at(0, JETTY);
+  for (int i = 0; i < FINDS; i++) { g.species = i % 3; g.place = i / 3; g.card = i + 1; g.life = i * 86400; shot(g, day, next("card").c_str()); }
 }

@@ -1,4 +1,8 @@
 # Decisions
+- 2026-12-29: the bottom button opens a second row, house, boat, dance. Screen off moves to holding it a second; the screen also goes off by itself.
+- 2026-12-29: you send it to sea, it does not ask yet. The choice at sea is top or bottom, because that is where the two buttons are. Supersedes left or right.
+- 2026-12-29: 12 finds from 4 places, not 24, each with its own spot on the island. More when these are found. The first trip is 10 minutes, so you see one the first day.
+- 2026-12-29: save version 4, 64 bytes: version 3 and the trip. Older firmware cannot read it, so storage is backed up before the flash.
 - 2026-12-29: the pet lives in and out of one room and the camera follows. It sleeps only in its bed. The home gets better with age alone, never with chores: no guilt.
 - 2026-12-29: left alone it cares for itself, down to 45, not to 0. You are still the better cook.
 - 2026-12-29: the voice is sweeps played by a 10 ms timer, not by the picture loop, whose 50 ms steps are audible. Sound is no longer cut off by the clock: asleep it is silent, awake at night it may say good night.

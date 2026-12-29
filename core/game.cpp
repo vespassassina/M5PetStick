@@ -7,6 +7,7 @@ static constexpr float LEFT = 60, RIGHT = WORLD - 60, GROUND = 108;
 static constexpr float TREES[2] = {130, 455};
 static constexpr float HOUR = 3600, AWAY_MAX = 48 * HOUR;
 static constexpr float WANTS = 60;  // above this it shows and acts
+static constexpr float SNUG = 55;  // at sea no want goes above this
 static constexpr float SELF = 85, CARED = 45, CARE_TIME = 8;  // above SELF he helps himself, down to CARED
 
 static float rnd(Game &g) {  // 0..1
@@ -67,11 +68,66 @@ static void put(Game &g, bool inside, float x) {  // he is there now, no walking
   g.x = g.goal = x;
   g.door = g.doing = g.wait = 0;
   g.cross = false;
+  if (g.errand == Go::Door) g.errand = Go::None;
   g.ball = {};
+}
+
+bool asking(const Game &g) { return g.trip > 0 && g.place == NOWHERE && !g.early && g.span - g.trip > 4; }
+
+static void sail(Game &g) {
+  int order[NOWHERE] = {0, 1, 2, 3}, n = 0;
+  for (int i = NOWHERE - 1; i > 0; i--) std::swap(order[i], order[int(rnd(g) * (i + .99f))]);
+  for (int full : {0, 1})  // first the places with something new
+    for (int p : order)
+      if (((g.finds >> p * 3 & 7) == 7) == full && n < 2) g.way[n++] = p;
+  g.trip = g.span = g.finds ? (30 + rnd(g) * 90) * 60 : 600;  // the first one is short
+  g.place = NOWHERE;
+  g.errand = Go::None;
+  g.early = false;
+  g.doing = g.tools = 0;
+  g.fade = DOOR_TIME / 2;
+  g.touched = true;
+}
+
+static void land(Game &g) {
+  g.trip = 0;
+  g.asleep = g.nap = false;
+  put(g, false, JETTY);
+  g.dir = -1;
+  g.fade = DOOR_TIME / 2;
+  g.tools = 0;
+  g.touched = true;
+  if (!g.early) {
+    int from[FINDS], n = 0;
+    for (int here : {1, 0}) {  // new from there, else new from anywhere, else one he has
+      for (int i = 0; i < FINDS && !(n && !here); i++)
+        if (!(g.finds >> i & 1) && (i / 3 == g.place) == here) from[n++] = i;
+    }
+    const int find = n ? from[int(rnd(g) * (n - .01f))] : g.place * 3 + int(rnd(g) * 2.99f);
+    g.finds |= 1 << find;
+    g.card = find + 1;
+    g.fun = std::min(g.fun, 10.f);
+  }
+  g.early = false;
+}
+
+static bool sail_on(Game &g, float s) {  // true when he is back
+  g.trip -= s;
+  if (g.place == NOWHERE && !g.early && g.trip <= g.span / 4) g.place = g.way[rnd(g) < .5f];  // you did not say
+  if (g.trip > 0) return false;
+  land(g);
+  return true;
 }
 
 void elapse(Game &g, float seconds, int hour) {
   if (!(seconds > 0)) return;
+  g.dance = 0;
+  g.errand = Go::None;
+  if (g.trip > 0 && seconds > g.trip) {  // he came back meanwhile
+    const float rest = seconds - g.trip;
+    elapse(g, g.trip, ((hour - int(std::ceil(std::min(rest, 60 * 24 * HOUR) / HOUR))) % 24 + 24) % 24);
+    return elapse(g, rest, hour);
+  }
   g.life += std::min(seconds, 60 * 24 * HOUR);  // a clock set wrong does not make him ancient
   for (float left = std::min(seconds, AWAY_MAX); left > 0; left -= 600) {
     const bool night = pet_night(((hour - int(std::ceil(left / HOUR))) % 24 + 24) % 24);
@@ -79,6 +135,11 @@ void elapse(Game &g, float seconds, int hour) {
     if (want(g) == Want::Rest) g.nap = true;
     if (!night && !g.nap)
       for (float *v : {&g.hunger, &g.fun, &g.love}) if (*v > SELF) *v = CARED;
+  }
+  if (g.trip > 0) {
+    for (float *v : {&g.hunger, &g.energy, &g.fun, &g.love}) *v = std::min(*v, SNUG);
+    g.nap = false;
+    if (!sail_on(g, seconds)) return;
   }
   if (pet_night(hour) || g.nap) put(g, true, BED);
   else if (seconds > 600) {  // he did not stand still
@@ -139,6 +200,22 @@ static void use(Game &g) {
       g.ball = {g.x + g.dir * 14, 90, g.dir * 130.f, -80, g.x, true, false};
       g.touched = true;
       break;
+  }
+}
+
+static void go(Game &g, const Input &in) {
+  g.tools = 0;
+  if (g.asleep) { g.smile = 2; return; }
+  const bool tired = pet_night(in.hour) || g.nap || want(g) == Want::Rest;
+  if (tired || (in.sky == Sky::Storm && (g.pick == Go::Boat || (g.pick == Go::Door && g.inside)))) {
+    g.refuse = 1.4f;
+    say(g, Sound::No);
+  } else if (g.pick != Go::Dance) {
+    if (g.door == 0 || g.pick == Go::Boat) g.errand = g.pick;
+  } else if (g.dance == 0) {
+    g.dance = 5;
+    g.doing = 0;
+    say(g, Sound::Dance);
   }
 }
 
@@ -213,7 +290,15 @@ static void act(Game &g, const Input &in, float dt) {
     }
     return;
   }
-  if (pet_night(in.hour)) { g.doing = 0; reach(g, true, BED, 24, dt); return; }
+  if (pet_night(in.hour)) { g.doing = 0; g.errand = Go::None; reach(g, true, BED, 24, dt); return; }
+  if (g.errand != Go::None) {
+    g.doing = 0;
+    const bool out = g.errand == Go::Boat || g.inside;
+    if (out && in.sky == Sky::Storm) { g.errand = Go::None; g.refuse = 1.4f; say(g, Sound::No); }
+    else if (g.errand == Go::Door) reach(g, !g.inside, 0, 45, dt);
+    else if (reach(g, false, JETTY, 45, dt)) sail(g);
+    return;
+  }
   if (std::fabs(in.tilt) > .25f) {
     g.doing = 0;
     g.x = std::clamp(g.x + in.tilt * 40 * dt, lo(g.inside), hi(g.inside));
@@ -283,23 +368,58 @@ static void speak(Game &g, bool night, float dt) {  // awake only
   }
 }
 
-static void island_update(Game &g, const Input &in, float dt, bool a, bool b) {
+static void sea_update(Game &g, float dt, bool night, bool a, bool b, bool c) {
+  const bool was = asking(g);
+  for (float *v : {&g.hunger, &g.energy, &g.fun, &g.love}) *v = std::min(*v, SNUG);
+  g.nap = false;
+  g.asleep = night;
+  if (was && (b || c)) {
+    g.place = g.way[c];
+    g.touched = true;
+    if (!night) say(g, Sound::Happy);
+  } else if (c && !g.early) {  // the only way to go is home
+    g.going = true;
+    g.tools = 3;
+  } else if (a && g.tools > 0) {
+    g.tools = 0;
+    g.early = g.touched = true;
+    g.trip = std::min(g.trip, 15.f);
+  } else if (a || b) {  // he waves
+    if (night) g.smile = 2;
+    else { g.heart = 1.5f; say(g, Sound::Happy); }
+  }
+  if (sail_on(g, dt)) { if (!night) say(g, Sound::Gift); }
+  else if (!was && asking(g) && !night) say(g, Sound::Ask);
+}
+
+static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   const bool night = pet_night(in.hour);
   g.life += dt;
   live(g, dt, night);
   if (night) g.nap = false;
   else g.goodnight = false;
+  if (g.trip > 0) {
+    for (float *v : {&g.heart, &g.smile, &g.tools, &g.talk, &g.fade, &g.greet}) *v = std::max(0.f, *v - dt);
+    return sea_update(g, dt, night, a, b, c);
+  }
+  if (g.card && (a || b || c)) { g.card = 0; g.touched = true; a = b = c = false; }
   bool busy = g.ball.on;
   for (auto &ap : g.apples) busy |= ap.on && ap.in == g.inside && g.hunger >= 20;
   const bool slept = g.asleep, bed = g.inside && g.x == BED && g.door == 0 && !g.ball.on;
   g.asleep = bed && (night || (g.nap && !busy));
   if (g.asleep) g.goodnight = true;
   if (slept && !g.asleep && !busy) say(g, Sound::Hello);
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade}) *v = std::max(0.f, *v - dt);
   g.moving = g.front = false;
 
-  if (a || b) {
-    if (g.tools == 0) ;  // the first press only shows them
+  if (c) {  // the first press only shows the row
+    if (g.tools > 0 && g.going) g.pick = Go(int(g.pick) % 3 + 1);
+    g.going = true;
+    g.tools = 3;
+  } else if (a && g.going && g.tools > 0) {
+    go(g, in);
+  } else if (a || b) {
+    if (g.tools == 0 || g.going) g.going = false;
     else if (b) g.tool = Tool((int(g.tool) + 1) % 3);
     else use(g);
     g.tools = 3;
@@ -311,7 +431,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b) {
     drop(g, g.x + 35, 45);
   }
   things_move(g, in, dt);
-  if (g.asleep) { g.goal = g.x; g.doing = g.talk = g.party = 0; return; }
+  if (g.asleep) { g.goal = g.x; g.doing = g.talk = g.party = g.dance = 0; g.errand = Go::None; return; }
   if (g.door > 0) {
     const float was = g.door;
     g.door = std::max(0.f, was - dt);
@@ -323,7 +443,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b) {
     return;
   }
   earn(g, in);
-  speak(g, night, dt);
+  if (g.dance == 0) speak(g, night, dt);
   if (g.sulk > 0) {
     if ((g.sulk = std::max(0.f, g.sulk - dt)) == 0) { g.hug = 3; say(g, Sound::Happy); }
     return;
@@ -336,6 +456,14 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b) {
     g.party = 4;
     g.touched = true;
     say(g, Sound::Gift);
+  }
+  if (g.dance > 0) {
+    const float d = g.dance;
+    g.dance = std::max(0.f, d - dt);
+    if (d > 2.5f && g.dance <= 2.5f) say(g, Sound::Dance);
+    if (g.dance == 0) { add(g.fun, -15); g.heart = 1.2f; g.touched = true; }
+    g.front = true;
+    return;
   }
   if (g.party > 0) { g.party = std::max(0.f, g.party - dt); g.front = true; return; }
   if (g.eat == 0 && g.refuse == 0) act(g, in, dt);
@@ -354,7 +482,8 @@ static void clock_step(Game &g) {
   c.d = std::min(c.d, days_in(c.y, c.mo));
 }
 
-static void clock_update(Game &g, const Input &in, float dt, bool a, bool b) {
+static void clock_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
+  if (c) { g.screen = Screen::Island; g.hold = 0; return; }  // as it was
   if (b) { clock_step(g); g.hold = 0; }
   else if (in.b && (g.hold += dt) > .6f) { clock_step(g); g.hold = .5f; }  // held: ten a second
   if (a && ++g.field > 4) {
@@ -373,11 +502,12 @@ static void setup_update(Game &g, const Input &in, float dt, bool press) {  // f
 
 void update(Game &g, const Input &in, float dt) {
   g.t += dt;
-  const bool a = in.a && !g.wasA, b = in.b && !g.wasB;
+  const bool a = in.a && !g.wasA, b = in.b && !g.wasB, c = in.c && !g.wasC;
   g.wasA = in.a;
   g.wasB = in.b;
-  if (g.screen == Screen::Clock) return clock_update(g, in, dt, a, b);
-  if (g.screen == Screen::Setup) return setup_update(g, in, dt, a || b);
+  g.wasC = in.c;
+  if (g.screen == Screen::Clock) return clock_update(g, in, dt, a, b, c);
+  if (g.screen == Screen::Setup) return setup_update(g, in, dt, a || b || c);
   if (a || b) g.hold = 0;
   if (in.a && in.b) {
     if (g.screen != Screen::Eggs && (g.hold += dt) >= 3) {
@@ -390,14 +520,14 @@ void update(Game &g, const Input &in, float dt) {
   }
   switch (g.screen) {
     case Screen::Eggs:
-      if (b) g.species = (g.species + 1) % 3;
+      if (b || c) g.species = (g.species + 1) % 3;
       if (a) { g.screen = Screen::Hatch; g.hatch = 0; say(g, Sound::Egg); }
       break;
     case Screen::Hatch:
       if ((g.hatch += dt) >= 3) { g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; }
       break;
     default:
-      island_update(g, in, dt, a, b);
+      island_update(g, in, dt, a, b, c);
       if ((in.a || in.b) && (g.hold += dt) >= 3) {  // hold B: set the clock. Hold A: Wi-Fi and the rest
         g.screen = in.b ? Screen::Clock : Screen::Setup;
         g.clock = in.now;

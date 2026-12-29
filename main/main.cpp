@@ -211,6 +211,7 @@ extern "C" void app_main() {
 
   Rest rest;
   bool dark = false, unlit = true, swallow = true, was_c = false;
+  int64_t c_at = 0;  // when the bottom button went down
   int64_t dark_since = 0, idle_max = S.sleep * SEC;
   int64_t last = esp_timer_get_time(), active = last, woke = last, saved = last, minute = last, hour = last, felt = last;
   int slowest = 0;
@@ -286,12 +287,16 @@ extern "C" void app_main() {
     keep_fresh();
 
     bool off = now - active > idle_max;
+    in.c = false;
     if (swallow) {  // the press that woke it does nothing else
       swallow = in.a || in.b || c;
       in.a = in.b = false;
     } else {
-      if (c && !was_c) save();  // held on, it cuts the power
-      off |= was_c && !c;
+      if (c && !was_c) { save(); c_at = now; }  // held on, it cuts the power
+      if (was_c && !c) {  // a press, or held a second: the screen off
+        if (now - c_at < 900000) in.c = true;
+        else off = true;
+      }
     }
     was_c = c && !swallow;
 

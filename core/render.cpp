@@ -33,6 +33,8 @@ constexpr Look LOOKS[3] = {
 };
 constexpr uint16_t INK = C(0x222222), BLUSH = C(0xf5a3a3), WHITE = C(0xffffff), RED = C(0xe8483b), YELLOW = C(0xffd93b), NAVY = C(0x222b52);
 
+constexpr uint16_t WOOD = C(0x8a5a32), DARK = C(0x5a3a22), PALE = C(0xb98a4a), STONE = C(0x8d8d98), SOOT = C(0x2a2320);
+
 enum class Face { Normal, Smile, Back, Yawn, No };
 
 void creature(Canvas &c, int sp, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,
@@ -301,6 +303,167 @@ void falling(Canvas &c, const Game &g, const Input &in, int px) {  // rain, snow
       for (int x = (y + y / 6 * 3) % 3; x < W; x += y / 6 % 2 ? 3 : 2) c.rect(x, y, 1, 1, C(0xd5dde5));
 }
 
+void note(Canvas &c, int x, int y, uint16_t col) {
+  c.oval(x - 2, y + 4, 2, 2, col);
+  c.rect(x, y - 5, 2, 9, col);
+  c.rect(x + 2, y - 5, 4, 2, col);
+  c.rect(x + 4, y - 3, 2, 2, col);
+}
+void cottage(Canvas &c, int x, int y) {
+  c.rect(x - 6, y, 13, 7, C(0xf0dcb8));
+  for (int i = 0; i < 8; i++) c.rect(x - 8 + i, y - i, 17 - i * 2, 1, C(0xe0553c));
+  c.rect(x - 1, y + 2, 4, 5, C(0x5a3a22));
+}
+void boat(Canvas &c, int x, int y, int half, int dir) {  // y is the top of the hull
+  const int h = half / 4 + 3, mast = x - dir * half / 2;
+  c.rect(mast, y - half * 5 / 4, 2, half * 5 / 4, C(0x5a3a22));
+  for (int i = 0; i < half; i++) {
+    const int w = i * 2 / 3;
+    c.rect(dir > 0 ? mast - w : mast + 2, y - half * 5 / 4 + i, w, 1, i / 3 % 2 ? WHITE : RED);
+  }
+  for (int i = 0; i < h; i++) c.rect(x - half + i, y + i, (half - i) * 2 + 1, 1, i < 2 ? C(0xb98a4a) : C(0x8a5a32));
+}
+void place(Canvas &c, int which, int x, int y, int s, bool n, float t) {  // a far shore, s each side, stands on y
+  if (s < 2) return;
+  auto tint = [&](uint32_t day, uint32_t night) { return n ? C(night) : C(day); };
+  auto hump = [&](int hx, int w, int h, uint16_t col) {
+    for (int i = 0; i < h; i++) {
+      const int r = std::lround(w * std::sqrt(1.f - float(i * i) / (h * h)));
+      c.rect(hx - r, y - 1 - i, r * 2 + 1, 1, col);
+    }
+  };
+  if (which == 0) {  // a reef: sand, one palm, coral
+    hump(x, s, std::max(1, s / 4), tint(0xf2d791, 0x8f845f));
+    c.rect(x - s / 4, y - s, std::max(1, s / 8), s - s / 5, tint(0xa9783f, 0x5a3f28));
+    for (int k : {-1, 1}) c.oval(x - s / 4 + k * s / 4, y - s, std::max(1, s / 3), std::max(1, s / 8), tint(0x3fae55, 0x256040));
+    for (int k = 0; k < 3; k++) c.rect(x + s / 4 + k * s / 5, y - s / 4 - s * (3 - k) / 8, std::max(1, s / 9), s * (3 - k) / 8, tint(0xff6fa8, 0xa04a78));
+  } else if (which == 1) {  // a volcano
+    for (int i = 0; i < s; i++) {
+      const int r = s - i * 2 / 3;
+      c.rect(x - r, y - 1 - i, r * 2 + 1, 1, i > s * 3 / 4 ? C(0xff7a2b) : tint(0x7a4a42, 0x4a2f38));
+    }
+    for (int i = 0; i < 3; i++) {
+      const float k = std::fmod(t * .2f + i / 3.f, 1.f);
+      c.oval(x + int(k * s / 2), y - s - int(k * s / 2), 1 + int(k * s / 6), 1 + int(k * s / 7), tint(0xcfc6c6, 0x565a78));
+    }
+  } else if (which == 2) {  // a jungle
+    hump(x, s, s / 2, tint(0x2f8f4a, 0x1d4c34));
+    for (int k : {-2, 0, 2}) {
+      const int h = s / 2 + (k ? s / 5 : s / 2);
+      c.rect(x + k * s / 4, y - h, std::max(1, s / 9), h - s / 4, tint(0x5a3a22, 0x35261c));
+      c.oval(x + k * s / 4, y - h, std::max(1, s / 3), std::max(1, s / 5), k ? tint(0x3fae55, 0x256040) : tint(0x69d84a, 0x35804a));
+    }
+  } else {  // ice
+    for (int k : {-1, 1, 0}) {
+      const int h = k ? s * 3 / 5 : s;
+      for (int i = 0; i < h; i++) {
+        const int r = (h - i) * 3 / 5;
+        c.rect(x + k * s / 2 - r, y - 1 - i, r, 1, tint(0xffffff, 0xb4c0e0));
+        c.rect(x + k * s / 2, y - 1 - i, r + 1, 1, tint(0xa9dcf2, 0x7285b8));
+      }
+    }
+  }
+}
+void find(Canvas &c, int i, int x, int y) {  // from the sea, up to 13 wide, stands on y
+  switch (i) {
+    case 0:  // shell
+      for (int k = 0; k < 7; k++) c.rect(x - 1 - (6 - k) * 5 / 6, y - 1 - k, 3 + (6 - k) * 5 / 3, 1, C(0xffb3c7));
+      for (int k : {-3, 0, 3}) c.rect(x + k, y - 6 + std::abs(k) / 2, 1, 5, C(0xe0708f));
+      break;
+    case 1:  // starfish
+      c.oval(x, y - 5, 3, 3, C(0xff8a3b));
+      c.rect(x - 1, y - 11, 3, 5, C(0xff8a3b));
+      c.rect(x - 6, y - 7, 13, 3, C(0xff8a3b));
+      for (int s : {-1, 1}) c.rect(x + s * 4 - 1, y - 3, 3, 3, C(0xff8a3b));
+      c.rect(x, y - 6, 1, 3, C(0xffe0b0));
+      break;
+    case 2:  // pearl
+      c.oval(x, y - 2, 6, 2, C(0x8a78b8));
+      c.oval(x, y - 9, 6, 3, C(0xb5a5dc));
+      c.oval(x, y - 5, 3, 3, WHITE);
+      c.rect(x + 1, y - 4, 2, 2, C(0xd5dcee));
+      break;
+    case 3:  // crystal
+      for (int k = 0; k < 13; k++) {
+        const int r = std::min(3, k);
+        c.rect(x - r, y - 13 + k, r, 1, C(0xd39bff));
+        c.rect(x, y - 13 + k, r + 1, 1, C(0x8d4fe0));
+      }
+      c.rect(x - 6, y - 5, 3, 5, C(0xd39bff));
+      c.rect(x + 4, y - 7, 3, 7, C(0x8d4fe0));
+      break;
+    case 4:  // lava lamp
+      c.rect(x - 3, y - 12, 7, 10, C(0x5a1f4a));
+      c.oval(x, y - 9, 2, 2, C(0xff7a2b));
+      c.oval(x, y - 4, 2, 1, YELLOW);
+      c.rect(x - 4, y - 2, 9, 2, STONE);
+      c.rect(x - 2, y - 14, 5, 2, STONE);
+      break;
+    case 5:  // dragon's egg
+      c.oval(x, y - 6, 5, 6, C(0xc93a3a));
+      for (int k = 0; k < 5; k++) c.rect(x - 3 + k * 3 % 7, y - 10 + k * 2, 2, 1, C(0xffb03b));
+      break;
+    case 6:  // mushroom
+      c.rect(x - 2, y - 6, 5, 6, C(0xfff1dc));
+      c.oval(x, y - 7, 6, 4, RED);
+      c.rect(x - 6, y - 6, 13, 3, C(0xfff1dc));
+      c.rect(x - 4, y - 9, 2, 2, WHITE);
+      c.rect(x + 2, y - 10, 2, 2, WHITE);
+      break;
+    case 7:  // orchid
+      c.rect(x, y - 9, 1, 6, C(0x3f8f34));
+      for (int s : {-1, 1}) c.oval(x + s * 3, y - 10, 2, 2, C(0xc55cf0));
+      c.oval(x, y - 13, 2, 2, C(0xc55cf0));
+      c.rect(x - 1, y - 11, 2, 2, YELLOW);
+      c.rect(x - 4, y - 4, 9, 4, C(0xb5652f));
+      break;
+    case 8:  // totem
+      c.rect(x - 4, y - 14, 9, 14, C(0x9a6030));
+      c.rect(x - 6, y - 10, 13, 2, C(0x2fb0a0));
+      for (int e : {-2, 2}) c.rect(x + e, y - 13, 1, 2, WHITE), c.rect(x + e, y - 6, 1, 2, WHITE);
+      c.rect(x - 2, y - 3, 5, 2, RED);
+      break;
+    case 9:  // ice flower
+      c.rect(x, y - 7, 1, 7, C(0x7fb8dc));
+      c.rect(x - 5, y - 9, 11, 1, C(0xd8f4ff));
+      c.rect(x, y - 14, 1, 11, C(0xd8f4ff));
+      for (int k = -3; k <= 3; k++) c.rect(x + k, y - 9 + k, 1, 1, WHITE), c.rect(x + k, y - 9 - k, 1, 1, WHITE);
+      break;
+    case 10:  // penguin
+      c.oval(x, y - 6, 4, 6, C(0x2a3350));
+      c.oval(x, y - 5, 2, 4, WHITE);
+      for (int e : {-2, 2}) c.rect(x + e, y - 10, 1, 1, WHITE);
+      c.rect(x - 1, y - 9, 3, 1, C(0xff9a35));
+      c.rect(x - 4, y - 1, 3, 1, C(0xff9a35));
+      c.rect(x + 2, y - 1, 3, 1, C(0xff9a35));
+      break;
+    case 11:  // igloo
+      for (int k = 0; k < 7; k++) {
+        const int r = std::lround(6 * std::sqrt(1.f - k * k / 49.f));
+        c.rect(x - r, y - 1 - k, r * 2 + 1, 1, k % 3 == 2 ? C(0xa9cfe6) : WHITE);
+      }
+      c.rect(x - 1, y - 4, 4, 4, C(0x33406e));
+      break;
+  }
+}
+
+void go_row(Canvas &c, const Game &g) {  // what you two do
+  if (g.trip > 0) {  // home is all there is
+    c.rect(106, 6, 28, 24, NAVY);
+    c.rect(108, 8, 24, 20, YELLOW);
+    c.rect(110, 10, 20, 16, C(0x3b477d));
+    return cottage(c, 120, 18);
+  }
+  c.rect(79, 6, 82, 24, NAVY);
+  c.rect(77, 8, 86, 20, NAVY);
+  const int at = 81 + (int(g.pick) - 1) * 27;
+  c.rect(at, 8, 24, 20, YELLOW);
+  c.rect(at + 2, 10, 20, 16, C(0x3b477d));
+  cottage(c, 93, 18);
+  boat(c, 119, 20, 8, 1);
+  note(c, 146, 18, C(0xff9fc8));
+}
+
 void tool_row(Canvas &c, const Game &g) {
   c.rect(79, 6, 82, 24, NAVY);
   c.rect(77, 8, 86, 20, NAVY);
@@ -370,6 +533,9 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
   palm(c, sx(625), n);
   c.oval(sx(548), 108, 26, 8, n ? C(0x1a3f6e) : C(0x55bce8));  // pond
   hut(c, g, sx(270), n);
+  for (int i = 0; i < FINDS; i++)
+    if (g.finds >> i & 1) find(c, i, sx(FIND_AT[i]), 110);
+  if (g.trip <= 0) boat(c, sx(692), 112 + int(1.5f * std::sin(g.t * 1.5f)), 18, 1);
   return cam;
 }
 
@@ -378,7 +544,6 @@ constexpr uint16_t shade(uint16_t p, int r, int g, int b) {  // each out of 16
 }
 constexpr uint16_t dim(uint16_t p) { return shade(p, 8, 8, 11); }
 
-constexpr uint16_t WOOD = C(0x8a5a32), DARK = C(0x5a3a22), PALE = C(0xb98a4a), STONE = C(0x8d8d98), SOOT = C(0x2a2320);
 
 void fire(Canvas &c, int x, int y, int size, float t) {
   static constexpr uint16_t HEAT[3] = {C(0xe8542b), C(0xff9a35), C(0xffe27a)};
@@ -614,6 +779,84 @@ void wipe(Canvas &c, float k, int x, int y) {  // black but for a circle, 0 shut
   }
 }
 
+void flat(Canvas &c, const Input &in) {  // a low battery
+  if (in.battery >= 15) return;
+  c.rect(6, 6, 16, 9, WHITE);
+  c.rect(22, 9, 2, 3, WHITE);
+  c.rect(7, 7, 14, 7, NAVY);
+  c.rect(8, 8, 3, 5, RED);
+}
+
+void water(Canvas &c, const Game &g, bool n) {
+  c.rect(0, 74, W, H - 74, n ? C(0x10305c) : C(0x2a9fd6));
+  for (int i = 0; i < 30; i++) c.rect((i * 41 + int(g.t * 9)) % 250 - 8, 78 + (i * 17) % 56, 6, 1, n ? C(0x2b5288) : C(0x7fd0ee));
+}
+
+void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
+  const Light o = light(in);
+  const bool n = o.n, ask = asking(g);
+  const float gone = g.span > 0 ? 1 - g.trip / g.span : 1, far = 1 - std::fabs(gone * 2 - 1);  // 0 home .. 1 there
+  const int dir = g.early || gone > .5f ? -1 : 1;
+  sky(c, g, in, int(-dir * g.t * 8), n, o.dusk, 120);
+  water(c, g, n);
+  if (g.place < NOWHERE && !g.early) place(c, g.place, 186, 76, 3 + int(far * 30), n, g.t);
+  const int s = 34 - int(far * 34);  // home
+  if (s > 3) {
+    c.oval(34, 76, s, std::max(1, s / 6), n ? C(0x2a5238) : C(0x69b84a));
+    c.rect(34 - s / 3, 76 - s / 3, std::max(1, s / 2), s / 3, n ? C(0x4f3926) : C(0xf0dcb8));
+    for (int i = 0; i < s / 3; i++) c.rect(34 - s / 3 - 2 + i, 76 - s / 3 - i, std::max(1, s / 2 + 4 - i * 2), 1, n ? C(0x57241c) : C(0xb5452f));
+  }
+  c.rect(0, 77, W, 6, n ? C(0x10305c) : C(0x2a9fd6));
+  const float leap = std::fmod(g.t, 23.f);
+  if (!n && leap < 1.6f) {  // a dolphin
+    const int x = 200 - leap * 26, y = 104 - 24 * std::sin(leap / 1.6f * 3.14f);
+    c.oval(x, y, 9, 3, C(0x5f7fae));
+    c.rect(x - 12, y + 1, 4, 2, C(0x5f7fae));
+    c.rect(x, y - 6, 3, 4, C(0x5f7fae));
+    c.rect(x + 8, y - 3, 3, 5, C(0x5f7fae));
+    c.oval(x, 106, 8, 1, WHITE);
+  }
+  const int bob = std::lround(2 * std::sin(g.t * 1.7f)), px = 104, py = 92 + bob;
+  const Face face = g.smile > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal;
+  creature(c, g.species, px, py, g.asleep, false, g.talk > 0, g.t, ask ? 0 : dir, face);
+  dress(c, g.species, px, py, age(g), false);
+  boat(c, px, py + 7, 32, dir);
+  for (int i = 0; i < 6; i++) c.rect(px - 32 + i * 12 - int(g.t * 6 * dir) % 6, 113 + i % 2, 7, 1, WHITE);  // foam
+  if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + (dir > 0 ? 14 : -26) + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
+  falling(c, g, in, -100);
+  if (g.heart > 0) heart(c, px, py - 26 - int((1.5f - g.heart) * 8));
+  if (ask)  // one for each button, on its side
+    for (int i : {0, 1}) {
+      const int y = i ? 101 : 3, tip = i ? 130 : 5;
+      c.rect(168, y, 60, 31, NAVY);
+      c.rect(166, y + 2, 64, 27, NAVY);
+      c.rect(188, y + 3, 38, 25, n ? C(0x3b477d) : C(0x8fd3f4));
+      place(c, g.way[i], 207, y + 27, 14, false, g.t);
+      const int nudge = int(g.t * 2) % 2;
+      for (int k = 0; k < 6; k++) c.rect(177 - k, i ? tip - 5 - k - nudge : tip + 5 + k + nudge, k * 2 + 1, 1, YELLOW);
+    }
+}
+
+void postcard(Canvas &c, const Game &g) {  // what he brought back
+  constexpr int L = 40, T = 10, P = 160, Q = 115;
+  c.rect(L, T, P, Q, C(0x33406e));
+  c.rect(L - 2, T - 2, P, Q, WHITE);
+  c.x0 = L + 4; c.x1 = L + P - 8; c.y0 = T + 4; c.y1 = T + Q - 8;
+  c.rect(0, 0, W, 72, C(0x8fd3f4));
+  c.oval(62, 27, 8, 8, YELLOW);
+  c.rect(0, 72, W, H, C(0x2a9fd6));
+  place(c, g.place < NOWHERE ? g.place : (g.card - 1) / 3, 112, 74, 44, false, g.t);
+  c.oval(W / 2, 124, 100, 32, C(0xf2d791));
+  creature(c, g.species, 76, 96, false, false, false, g.t, 0, Face::Smile);
+  dress(c, g.species, 76, 96, age(g), false);
+  c.oval(152, 87, 29, 27, YELLOW);
+  c.oval(152, 87, 27, 25, C(0x3b477d));
+  c.zoom = 3; c.ox = 152; c.oy = 107;
+  find(c, g.card - 1, 152, 107);
+  c.zoom = 1;
+  c.x0 = c.y0 = 0; c.x1 = W; c.y1 = H;
+}
+
 void island(Canvas &c, const Game &g, const Input &in) {
   const Light o = light(in);
   const int lv = home_level(g), cam = g.inside ? indoors(c, g, in, o) : outdoors(c, g, in, o);
@@ -625,12 +868,12 @@ void island(Canvas &c, const Game &g, const Input &in) {
 
   for (auto &a : g.apples)
     if (a.on && a.in == g.inside) apple(c, sx(a.x), a.y);
-  const int px = sx(g.x);
+  const int px = sx(g.x) + (g.dance > 0 ? std::lround(6 * std::sin(g.t * 4.5f)) : 0);
   int py = bed ? (lv ? 86 : 99) : busy && g.x == SOFA ? (lv ? 86 : 97) : 104;
   const bool sunk = busy && g.x == FIRE;  // eyes shut, warm
   const Face face = g.sulk > 0 && !g.asleep   ? Face::Back
                     : g.refuse > 0            ? Face::No
-                    : g.smile > 0 || sunk     ? Face::Smile
+                    : g.smile > 0 || sunk || g.dance > 0 ? Face::Smile
                     : busy && g.x == SHELF    ? Face::Back
                     : yawning(g, in)          ? Face::Yawn
                                               : Face::Normal;
@@ -640,7 +883,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oy = 112;
   }
   if (py == 104) c.oval(px, py + 11, 12, 2, !g.inside ? blade : dark ? C(0x3a2716) : C(0x7a4c25));
-  if ((g.greet > 0 || g.hug > 0 || g.party > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
+  if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
   creature(c, g.species, px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : g.dir, face);
   dress(c, g.species, px, py - (g.moving ? int(g.t * 8) % 2 : 0), age(g), bed);
   if (bed) blanket(c, g, px, dark);
@@ -652,7 +895,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oval(px + 4, 76, 24, 6, C(0x4fae4a));
     c.rect(px - 19, 76, 46, 1, C(0x2f8f4a));
   }
-  if (g.refuse > 0) apple(c, px + (g.dir > 0 ? 24 : -24), 108);
+  if (g.refuse > 0 && !g.going) apple(c, px + (g.dir > 0 ? 24 : -24), 108);
   if (g.ball.on) ball(c, g.ball.held ? px + g.dir * 14 : sx(g.ball.x), g.ball.held ? py + 4 : int(g.ball.y));
   if (tall)
     for (int i = 0; i < 160; i++) c.rect(sx(60 + (i * 97) % 600), 118 - tall + (i * 5) % 6, 1, tall, blade);
@@ -688,13 +931,19 @@ void island(Canvas &c, const Game &g, const Input &in) {
     keepsake(c, g.gift, px + 26, 62);
   }
   if (g.heart > 0) heart(c, px, py - 30 - int((1.5f - g.heart) * 8));
+  if (g.dance > 0)
+    for (int i = 0; i < 4; i++) {
+      static constexpr uint16_t TINT[4] = {WHITE, YELLOW, C(0xff9fc8), C(0xbdf0ff)};
+      const float k = std::fmod(g.t * .7f + i * .25f, 1.f);
+      note(c, sx(g.x) + (i % 2 ? 24 : -24) + int(5 * std::sin(k * 6 + i)), 98 - int(k * 50), TINT[i]);
+    }
   if (g.greet > 0 && !g.asleep) heart(c, px, 66);
   if (g.sulk > 0 && !g.asleep) {  // a small dark cloud of its own
     c.oval(px, 70, 11, 5, C(0x59627a));
     c.oval(px + 6, 66, 7, 5, C(0x59627a));
   }
   const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
-                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0;
+                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0;
   const Want w = want(g);
   if (!quiet && w != Want::None) {
     bubble(c, px + 16, 46, 24, 22);
@@ -705,19 +954,20 @@ void island(Canvas &c, const Game &g, const Input &in) {
     if (w == Want::Love) heart(c, bx, by - 2);
   }
   if (g.door > 0) wipe(c, std::fabs(g.door / (DOOR_TIME / 2) - 1), px, 100);
-  if (g.tools > 0) tool_row(c, g);
-  if (in.battery < 15) {
-    c.rect(6, 6, 16, 9, WHITE);
-    c.rect(22, 9, 2, 3, WHITE);
-    c.rect(7, 7, 14, 7, NAVY);
-    c.rect(8, 8, 3, 5, RED);
-  }
 }
 }  // namespace
 
 void render(const Game &g, const Input &in, uint16_t *fb) {
   Canvas c{fb};
-  if (g.screen == Screen::Island) return island(c, g, in);
+  if (g.screen == Screen::Island) {
+    const bool away = g.trip > 0;
+    if (away) sea(c, g, in);
+    else island(c, g, in);
+    if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
+    if (g.card && !away) postcard(c, g);
+    else if (g.tools > 0) g.going ? go_row(c, g) : tool_row(c, g);
+    return flat(c, in);
+  }
   c.rect(0, 0, W, H, C(0x141a3a));
   for (int i = 0; i < 40; i++) c.rect((i * 67) % 238, (i * 29) % 90, 1, 1, C(0xcfd6ff));
   if (g.screen == Screen::Clock) return clock_face(c, g);

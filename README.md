@@ -1,10 +1,12 @@
 # Stickagotchi
-A small creature on a pixel island, for the M5StickC Plus2. It gets hungry, tired, bored and lonely, never dies, and lives under your town's sky. It has a home that gets better as it grows, and a voice.
+A small creature on a pixel island, for the M5StickC Plus2. It gets hungry, tired, bored and lonely, never dies, and lives under your town's sky. It has a home that gets better as it grows, a voice, and a boat.
 
 | Do | Get |
 |---|---|
 | A or B | Tools. B picks: apple, hand, ball. A uses it |
-| C | Sleep, wake. Holding it 6 s cuts the power |
+| C, the bottom button | Things to do together: house, boat, dance. C picks, A does it |
+| B or C at sea, when it asks | The place at the top, or at the bottom |
+| Hold C 1 s, let go | Screen off. Holding it 6 s cuts the power |
 | Hold A 3 s | Setup: Wi-Fi, town, brightness, sleep, sound |
 | Hold B 3 s | Set the clock: B changes, A next |
 | Hold A+B 3 s | New egg |
