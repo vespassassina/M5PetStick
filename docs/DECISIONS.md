@@ -1,4 +1,9 @@
 # Decisions
+- 2026-12-29: petting teaches once each time he does something, not once per press. Five quick presses would have maxed a habit in one sitting.
+- 2026-12-29: save version 5, 80 bytes: version 4 and traits, habits, form, skills, fish. Older firmware cannot read it, so storage is backed up before the flash. Traits missing from an older save are drawn when it loads.
+- 2026-12-29: the grown form comes from what you did together, trips and fish, not from care. No bad form, no guilt.
+- 2026-12-29: fishing is a fourth step of the bottom button and happens at the pond. The jetty has no room beside the boat.
+- 2026-12-29: moon and seasons are computed from the date, wind from the weather already fetched and the date. Nothing new is asked of the network. South comes from the town's latitude.
 - 2026-12-29: the bottom button opens a second row, house, boat, dance. Screen off moves to holding it a second; the screen also goes off by itself.
 - 2026-12-29: you send it to sea, it does not ask yet. The choice at sea is top or bottom, because that is where the two buttons are. Supersedes left or right.
 - 2026-12-29: 12 finds from 4 places, not 24, each with its own spot on the island. More when these are found. The first trip is 10 minutes, so you see one the first day.

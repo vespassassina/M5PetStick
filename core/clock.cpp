@@ -1,4 +1,5 @@
 #include "clock.h"
+#include <cmath>
 
 int days_in(int y, int m) {
   static const int n[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -37,3 +38,9 @@ int64_t from_local(const Clock &c) {
   return summer(s - 3600) ? s - 3600 : s;
 }
 int zone_shift(int64_t utc, int offset) { return int(utc + offset - utc % 60 - seconds(local_time(utc + 3600))); }
+
+float moon_phase(const Clock &c) {
+  const double days = (seconds(c) - seconds({2000, 1, 6, 18, 14})) / 86400., month = 29.53059;  // from a known new moon
+  const double turns = days / month;
+  return float(turns - std::floor(turns));
+}

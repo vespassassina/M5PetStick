@@ -57,10 +57,12 @@ Not confirmed on the device: tilt direction, sound.
 - S3.7 Steps shorten the trip, if the step probe passes: within 15 % of 200 counted steps, hand and pocket.
 
 ## Sprint 4: it grows
-- S4.1 Baby, young after 1 day, grown after 7. Two grown forms per species, explorer and homebody. No bad form.
-- S4.2 Three traits: bold/shy, lively/lazy, curious/greedy. Seeded at hatching. Petting within 5 s of an act makes that act more likely, capped at double.
-- S4.3 Three skills, cooking, fishing, sailing: better with use, and you can see it.
-- S4.4 Five island levels, from finds. Wind, seasons and moon follow the date.
+- S4.1 Baby, young after 1 day, grown after 7. Two grown forms per species. Trips plus a third of the fish: 7 or more makes an explorer (hat, satchel), else a homebody (woolly hat, jumper). Set once, with a party. No bad form.
+- S4.2 Three traits: bold/shy, lively/lazy, curious/greedy. Seeded at hatching, up to half more or less likely. Pet him during an act or within 5 s: it becomes more likely, a fifth each time he does it, capped at double. Petting twice in one go teaches once. Acts: sofa, fire, shelf, stove, going out, dancing.
+- S4.3 Three skills, cooking, fishing, sailing: a step at 5 and at 15 uses. You see it: better dishes, quicker bites, a better sail. Meals fill more, trips get shorter, by a tenth, then a quarter.
+- S4.4 Five island levels, at 0, 2, 5, 8 and 12 finds: butterflies, lanterns, a swing, a lighthouse. Seasons and moon are the real ones, turned over south of the equator. Wind follows the weather and the date.
+- S4.5 Fishing, the fourth thing on the bottom button. He walks to the pond and casts three times. The bobber dips for 2 s: front button lands it. Four kinds, better ones as the island grows; the first of each hangs at home. Bottom or top button stops. Missed is just missed. Storm, night or a tired pet: no.
+- S4.6 All of it survives a restart. A save from Sprint 3 loads and gets its traits then.
 
 ## Sprint 5: AgentChan and StackChan
 - S5.1 The setup page (S2.15) also takes the brain's address and the desk code. Nothing is compiled in.

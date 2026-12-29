@@ -6,15 +6,17 @@ constexpr int ROOM = 480;  // indoors, and where he stands there
 constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED = 430, HUT = 286;  // HUT: the door from outside
 constexpr float DOOR_TIME = .8f;
 constexpr float JETTY = 655;  // where the boat waits
+constexpr float POND = 514;   // where he sits to fish
 constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places: reef, volcano, jungle, ice
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Count };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Count };
+enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Input {
   bool a = false, b = false, c = false;  // held; c is the bottom button
@@ -25,6 +27,7 @@ struct Input {
   int battery = 100;          // percent
   int rise = 7 * 60, set = 19 * 60;  // sun, local minutes
   Sky sky = Sky::Clear;
+  bool south = false;         // of the equator
   const uint8_t *qr = nullptr;  // on Screen::Setup: what to scan,
   int code = 0;                 // the password of the stick's own Wi-Fi, 8 digits,
   Link link = Link::None;       // and how it went
@@ -64,6 +67,18 @@ struct Game {
   bool early = false;         // called back
   uint16_t finds = 0;         // a bit for each
   uint8_t card = 0;           // the postcard to show: find + 1
+  int8_t trait[3] = {};       // bold, lively, curious: -100 .. 100
+  uint8_t habit[int(Act::Count)] = {};  // 0 .. 100, what petting taught him
+  uint8_t form = 0;           // grown: 1 explorer, 2 homebody
+  uint16_t cooked = 0, caught = 0, trips = 0;
+  uint8_t trophies = 0;       // a bit for each kind of fish
+  int casts = 0;              // left to do at the pond
+  float line = 0, bite = 0;   // seconds until one bites, and to land it
+  uint8_t haul = 0;           // the last fish: kind + 1
+  float haul_t = 0;           // seconds to show it
+  Act last = Act::Sofa;       // what he does or just did,
+  float taught = 0, learnt = 0;  // seconds left to pet him for it, and to show that he learnt
+  bool praised = false;       // petted for it already: once each time
   bool wasA = false, wasB = false, wasC = false;
   uint32_t rng = 12345;
   Apple apples[MAX_APPLES] = {};
@@ -84,5 +99,12 @@ bool yawning(const Game &g, const Input &in);
 bool pet_night(int hour);                        // its bedtime
 int apple_count(const Game &g);
 int home_level(const Game &g);                   // 0..3, better as he grows
+bool fishing(const Game &g);                     // sits at the pond, line out
+int skill(uint16_t uses);                        // 0..2
+int island_level(const Game &g);                 // 0..4, from finds
+float liking(const Game &g, Act a);              // 1: as likely as any other
+void seed_traits(Game &g);
+int season(int month, bool south);               // 0 winter, 1 spring, 2 summer, 3 autumn
+float wind(const Input &in);                     // 0..1
 int age(const Game &g);                          // 0 baby, 1 young, 2 grown
 void render(const Game &g, const Input &in, uint16_t *fb);  // RGB565, W*H

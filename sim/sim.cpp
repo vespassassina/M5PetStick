@@ -28,6 +28,7 @@ int main() {
   Game g;
   Input day, night;
   night.hour = 23;
+  day.now.mo = night.now.mo = 7;
   night.now.h = 23;
   g.species = 1;
   shot(g, day, "01-eggs");
@@ -100,4 +101,18 @@ int main() {
   g.asleep = true; g.tools = 0; shot(g, night, next("sea-night").c_str());
   g = at(0, JETTY);
   for (int i = 0; i < FINDS; i++) { g.species = i % 3; g.place = i / 3; g.card = i + 1; g.life = i * 86400; shot(g, day, next("card").c_str()); }
+  // it grows, and the pond
+  n = 200;
+  g = at(1, 360); g.going = true; g.tools = 3; g.pick = Go::Fish; shot(g, day, next("gofish").c_str());
+  auto pond = [&] { Game f = at(1, POND); f.casts = 2; f.line = 4; return f; };
+  g = pond(); shot(g, day, next("fish").c_str()); shot(g, night, next("fish").c_str());
+  g.bite = 1.5f; shot(g, day, next("fishbite").c_str());
+  for (int k = 0; k < 4; k++) { g = pond(); g.haul = k + 1; g.haul_t = 2; g.species = k % 3; shot(g, day, next("haul").c_str()); }
+  for (int mo : {1, 4, 7, 10}) { w = day; w.now.mo = mo; g = at(2, 200); g.finds = 0; shot(g, w, next("season").c_str()); g.x = 430; w.hour = mo == 4 ? 23 : 12; g.finds = 0xFF; shot(g, w, next("season").c_str()); }
+  for (int d : {2, 6, 10, 14, 18, 22, 26, 29}) { w = night; w.now.y = 2026; w.now.d = d; shot(at(0, 560), w, next("moon").c_str()); }
+  for (int f : {0, 3, 0x1F, 0xFF, 0xFFF}) for (float x : {90, 230}) { g = at(1, x); g.finds = f; shot(g, day, next("isle").c_str()); shot(g, night, next("isle").c_str()); }
+  for (int f : {1, 2}) for (int s = 0; s < 3; s++) { g = at(s, 380); g.life = 8 * 86400; g.form = f; shot(g, day, next("form").c_str()); }
+  for (int t : {5, 15}) { g = at(1, JETTY); g.trips = t; g.life = 8 * 86400; g.form = 1; shot(g, day, next("sail").c_str()); g.span = 600; g.trip = 300; g.place = 1; shot(g, day, next("sail").c_str()); }
+  for (int l : {0, 3}) for (int d : {0, 5, 15}) { g = home(l, STOVE); g.doing = 5; g.cooked = d; g.form = 2; shot(g, day, next("dish").c_str()); }
+  for (int l = 0; l < 4; l++) { g = home(l, DOOR); g.trophies = l == 0 ? 1 : 15; g.learnt = l == 1; g.heart = l == 1; g.form = 1; shot(g, day, next("trophy").c_str()); }
 }

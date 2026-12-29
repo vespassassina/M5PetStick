@@ -28,9 +28,11 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
   - [ ] Probe: 200 steps in hand and in pocket, with battery cost. Passes: steps speed the boat (S3.7). Fails twice: dropped
 
 - [ ] **Sprint 4: it grows**
-  - [ ] Ages and grown forms (S4.1)
-  - [ ] Traits, learning, skills (S4.2, S4.3)
-  - [ ] Island levels, wind, seasons, moon (S4.4)
+  - [x] Ages and grown forms (S4.1)
+  - [x] Traits, learning, skills (S4.2, S4.3)
+  - [x] Island levels, wind, seasons, moon (S4.4)
+  - [x] Fishing (S4.5)
+  - [ ] Diego: catch a fish, by eye and ear; is 2 s enough?
 
 - [ ] **Sprint 5: AgentChan and StackChan**
   - [ ] Probe: stick pairs as a desk and shows one message

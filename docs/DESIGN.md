@@ -62,7 +62,8 @@ The pet is whole with no network. Friends add, never gate.
 |---|---|
 | B | Next tool: apple, hand, ball |
 | A | Use it |
-| C | Next thing to do together: house, boat, dance. A does it |
+| C | Next thing to do together: house, boat, dance, fish. A does it |
+| A when the bobber dips | Lands the fish. B or C stops |
 | B or C at sea, asked | The place at the top, or at the bottom |
 | C 1 s | Screen off |
 | A 3 s | Setup, by phone |

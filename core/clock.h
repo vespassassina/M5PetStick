@@ -5,6 +5,7 @@ struct Clock {
   int y = 2026, mo = 12, d = 29, h = 12, mi = 0;
   bool operator==(const Clock &o) const { return y == o.y && mo == o.mo && d == o.d && h == o.h && mi == o.mi; }
 };
+float moon_phase(const Clock &c);       // 0 new, .5 full
 int days_in(int year, int month);
 int64_t seconds(const Clock &c);         // since 1970-01-01, no zone applied
 Clock from_seconds(int64_t s);

@@ -168,6 +168,7 @@ static void read_news(int64_t &dark_since) {
   read_clock();
 }
 static void keep_fresh() {
+  in.south = S.place[0] && S.lat < 0;
   in.rise = S.rise;
   in.set = S.set;
   if (!S.place[0] || now - sky_at > 3 * 3600 * SEC) in.sky = Sky::Clear;
@@ -271,7 +272,7 @@ extern "C" void app_main() {
       active = now;
       idle_max = S.sleep * SEC;
     }
-    if (g.screen == Screen::Setup) active = now;
+    if (g.screen == Screen::Setup || g.casts > 0) active = now;  // stays lit while he fishes
     if (now - minute > 60 * SEC) {
       read_battery(false);
       ESP_LOGI(TAG, "slowest picture %d us", slowest);

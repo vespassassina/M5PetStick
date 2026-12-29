@@ -1,4 +1,5 @@
 #include "save.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <type_traits>
@@ -14,19 +15,22 @@ struct V3 {  // V2 and his home; the first 28 bytes are the same
   uint16_t fed, fetched, petted;
   uint8_t kept, seen;
 };
-struct V4 { V3 base; float trip, span; uint16_t finds; uint8_t place, way[2], early, card, spare; };  // V3 and the sea
-static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == SAVE_SIZE && std::is_trivially_copyable<V4>::value, "save layout");
+struct V4 { V3 base; float trip, span; uint16_t finds; uint8_t place, way[2], early, card, trophies; };  // V3 and the sea
+struct V5 { V4 base; int8_t trait[3]; uint8_t form, habit[int(Act::Count)]; uint16_t cooked, caught, trips; };  // V4 and who he became
+static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == SAVE_SIZE && std::is_trivially_copyable<V5>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V4 s = {{4, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+  V5 s = {{{5, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
           g.fed, g.fetched, g.petted, g.kept, g.seen},
-          g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, 0};
+          g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, g.trophies},
+          {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips};
+  memcpy(s.habit, g.habit, sizeof s.habit);
   memcpy(out, &s, sizeof s);
 }
 
-template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 to 4
+template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 to 5
   n.nap = s.nap;
   n.hunger = sane(s.hunger, 0, 100, n.hunger);
   n.energy = sane(s.energy, 0, 100, n.energy);
@@ -52,9 +56,10 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4))) {
-    V4 all = {};
-    memcpy(&all, in, len);
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5))) {
+    V5 whole = {};
+    memcpy(&whole, in, len);
+    const V4 &all = whole.base;
     const V3 &s = all.base;
     n.inside = s.inside;
     common(s, n, when);
@@ -64,7 +69,7 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     n.petted = s.petted;
     n.kept = s.kept | 1;
     n.seen = s.seen > 3 ? 3 : s.seen;
-    if (in[0] == 4) {
+    if (in[0] >= 4) {
       n.trip = sane(all.trip, 0, 7200, 0);
       n.span = sane(all.span, n.trip, 7200, n.trip);
       n.finds = all.finds & ((1 << FINDS) - 1);
@@ -73,8 +78,22 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
       n.early = all.early && n.trip > 0;
       n.card = all.card <= FINDS ? all.card : 0;
     }
+    if (in[0] == 5) {
+      for (int i = 0; i < 3; i++) n.trait[i] = std::max<int>(-100, std::min<int>(100, whole.trait[i]));
+      for (int i = 0; i < int(Act::Count); i++) n.habit[i] = std::min<int>(100, whole.habit[i]);
+      n.form = whole.form <= 2 ? whole.form : 0;
+      n.trophies = all.trophies & 15;
+      n.cooked = whole.cooked;
+      n.caught = whole.caught;
+      n.trips = whole.trips;
+    }
   } else {
     return false;
+  }
+  if (in[0] < 5) {  // from before he had a character
+    seed_traits(n);
+    for (int i = 0; i < FINDS; i++) n.trips += n.finds >> i & 1;
+    n.touched = true;
   }
   g = n;
   return true;
