@@ -1,0 +1,437 @@
+#include "net.h"
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+#include <ctime>
+#include <sys/time.h>
+#include "esp_crt_bundle.h"
+#include "esp_event.h"
+#include "esp_heap_caps.h"
+#include "esp_http_client.h"
+#include "esp_http_server.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_netif_sntp.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "lwip/sockets.h"
+
+extern const char page_html[] asm("_binary_page_html_start");
+extern const char tokens_css[] asm("_binary_tokens_css_start");
+extern const char base_css[] asm("_binary_base_css_start");
+
+static const char *TAG = "net";
+static const uint8_t AP_IP[4] = {172, 29, 71, 1};
+enum { UP = 1, FAILED = 2, STOP = 4 };  // event bits; STOP: leave what you are doing
+enum class Do : uint8_t { Fetch, Open, Close, Save };
+struct Order { Do what; int code; };
+
+static EventGroupHandle_t bits;
+static QueueHandle_t orders;
+static SemaphoreHandle_t lock;
+struct Hold { Hold() { xSemaphoreTake(lock, portMAX_DELAY); } ~Hold() { xSemaphoreGive(lock); } };
+// Behind the lock
+static Settings cur;
+static Form form;
+static News news;
+static bool fresh;
+static char scan_json[2048] = "[]";
+
+static std::atomic<int> pending{0}, guests{0}, reason{0};
+static std::atomic<bool> ap_up{false}, joining{false}, dns_run{false};
+static std::atomic<Step> step{Step::None};
+static std::atomic<Sky> step_sky{Sky::Clear};
+static httpd_handle_t server;
+static esp_netif_t *ap_if;
+
+static void on_event(void *, esp_event_base_t base, int32_t id, void *data) {
+  if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) xEventGroupSetBits(bits, UP);
+  if (base != WIFI_EVENT) return;
+  if (id == WIFI_EVENT_AP_STACONNECTED) guests++;
+  if (id == WIFI_EVENT_AP_STADISCONNECTED && guests > 0) guests--;
+  if (id == WIFI_EVENT_STA_DISCONNECTED) {
+    reason = ((wifi_event_sta_disconnected_t *)data)->reason;
+    xEventGroupClearBits(bits, UP);
+    xEventGroupSetBits(bits, FAILED);
+  }
+}
+
+// ---- the stick's own network
+
+// Only for guests of the stick's own network, not for the home network it joins meanwhile.
+static bool guest(httpd_req_t *r) {
+  const int fd = httpd_req_to_sockfd(r);
+  auto ours = [&](auto ask, int n) {
+    sockaddr_storage a = {};
+    socklen_t len = sizeof a;
+    if (ask(fd, (sockaddr *)&a, &len)) return false;
+    const uint8_t *ip = a.ss_family == AF_INET6 ? (uint8_t *)&((sockaddr_in6 *)&a)->sin6_addr + 12 : (uint8_t *)&((sockaddr_in *)&a)->sin_addr;
+    return !memcmp(ip, AP_IP, n);
+  };
+  return ours(lwip_getsockname, 4) && ours(lwip_getpeername, 3);
+}
+static esp_err_t refuse(httpd_req_t *r, const char *status) {
+  httpd_resp_set_status(r, status);
+  return httpd_resp_sendstr(r, "{}");
+}
+static esp_err_t json(httpd_req_t *r, const char *text) {
+  httpd_resp_set_type(r, "application/json");
+  httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+  return httpd_resp_sendstr(r, text);
+}
+static esp_err_t on_file(httpd_req_t *r) {
+  if (!guest(r)) return refuse(r, "403 Forbidden");
+  const char *file = (const char *)r->user_ctx;
+  httpd_resp_set_type(r, file == page_html ? "text/html" : "text/css");
+  return httpd_resp_sendstr(r, file);
+}
+static esp_err_t on_settings(httpd_req_t *r) {
+  if (!guest(r)) return refuse(r, "403 Forbidden");
+  Settings s;
+  { Hold h; s = cur; }
+  char ssid[6 * 33], place[6 * 64], out[720];
+  if (!json_text(s.ssid, ssid, sizeof ssid) || !json_text(s.place, place, sizeof place)) return ESP_FAIL;
+  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"bright\":%d,\"sleep\":%d}", ssid,
+           s.pass[0] ? "true" : "false", place, s.sound, s.bright, s.sleep);
+  return json(r, out);
+}
+static esp_err_t on_scan(httpd_req_t *r) {
+  if (!guest(r)) return refuse(r, "403 Forbidden");
+  static char out[sizeof scan_json];  // one server task
+  { Hold h; memcpy(out, scan_json, sizeof out); }
+  return json(r, out);
+}
+static esp_err_t on_status(httpd_req_t *r) {
+  if (!guest(r)) return refuse(r, "403 Forbidden");
+  static const char *const names[] = {"busy", "busy", "ok", "wifi", "pass", "place", "sky"};
+  const Step s = step;
+  char found[sizeof cur.found], out[160];
+  { Hold h; memcpy(found, cur.found, sizeof found); if (!cur.ssid[0] || !cur.located) found[0] = 0; }
+  snprintf(out, sizeof out, "{\"step\":\"%s\",\"found\":\"%s\",\"sky\":%d}", names[int(s)], found, int(step_sky.load()));
+  return json(r, out);
+}
+static void order(Do what, int code = 0) {
+  pending++;
+  const Order o = {what, code};
+  if (!xQueueSend(orders, &o, 0)) pending--;
+}
+static esp_err_t on_save(httpd_req_t *r) {
+  if (!guest(r)) return refuse(r, "403 Forbidden");
+  if (step == Step::Busy) return refuse(r, "409 Conflict");
+  char body[1024];
+  if (r->content_len == 0 || r->content_len > sizeof body) return refuse(r, "413 Content Too Large");
+  for (size_t got = 0; got < r->content_len;) {
+    const int n = httpd_req_recv(r, body + got, r->content_len - got);
+    if (n <= 0) return ESP_FAIL;
+    got += n;
+  }
+  Form f;
+  { Hold h; f.s = cur; }
+  if (!parse_form(body, r->content_len, f)) return refuse(r, "400 Bad Request");
+  { Hold h; form = f; }
+  step = Step::Busy;
+  order(Do::Save);
+  return json(r, "{}");
+}
+static esp_err_t on_other(httpd_req_t *r, httpd_err_code_t) {  // whatever a phone asks to see if it is online
+  if (!guest(r)) return refuse(r, "403 Forbidden");
+  httpd_resp_set_status(r, "302 Found");
+  httpd_resp_set_hdr(r, "Location", SETUP_URL "/");
+  return httpd_resp_sendstr(r, "Setup");  // iOS wants a body
+}
+
+static void dns_task(void *) {
+  const int s = socket(AF_INET, SOCK_DGRAM, 0);
+  sockaddr_in me = {};
+  me.sin_family = AF_INET;
+  me.sin_port = htons(53);
+  memcpy(&me.sin_addr, AP_IP, 4);
+  const timeval wait = {0, 300000};
+  setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
+  if (s < 0 || bind(s, (sockaddr *)&me, sizeof me)) ESP_LOGE(TAG, "no DNS: %d", errno);
+  else while (dns_run) {
+    uint8_t p[512];
+    sockaddr_in from;
+    socklen_t len = sizeof from;
+    const int n = recvfrom(s, p, sizeof p, 0, (sockaddr *)&from, &len);
+    const size_t out = n > 0 ? dns_answer(p, n, sizeof p, AP_IP) : 0;
+    if (out) sendto(s, p, out, 0, (sockaddr *)&from, len);
+  }
+  if (s >= 0) close(s);
+  pending--;  // the port is free again
+  vTaskDelete(nullptr);
+}
+
+static void look_around() {  // the networks near, for the page
+  if (esp_wifi_scan_start(nullptr, true) != ESP_OK) return;
+  uint16_t n = 20;
+  auto *found = (wifi_ap_record_t *)calloc(n, sizeof(wifi_ap_record_t));
+  if (found && esp_wifi_scan_get_ap_records(&n, found) == ESP_OK) {
+    Hold h;
+    size_t at = snprintf(scan_json, sizeof scan_json, "[");
+    for (int i = 0; i < n; i++) {
+      char name[6 * 33];
+      if (!found[i].ssid[0] || !json_text((const char *)found[i].ssid, name, sizeof name)) continue;
+      if (at + strlen(name) + 24 > sizeof scan_json) break;
+      at += snprintf(scan_json + at, sizeof scan_json - at, "%s{\"ssid\":%s,\"open\":%d}", at > 1 ? "," : "", name,
+                     found[i].authmode == WIFI_AUTH_OPEN);
+    }
+    snprintf(scan_json + at, sizeof scan_json - at, "]");
+  }
+  free(found);
+}
+
+static void open_setup(int code) {
+  if (server) return;
+  step = Step::None;
+  guests = 0;
+  wifi_config_t c = {};
+  strcpy((char *)c.ap.ssid, SETUP_SSID);
+  c.ap.ssid_len = strlen(SETUP_SSID);
+  snprintf((char *)c.ap.password, sizeof c.ap.password, "%08d", code);
+  c.ap.authmode = WIFI_AUTH_WPA2_PSK;
+  c.ap.max_connection = 2;
+  esp_wifi_set_mode(WIFI_MODE_APSTA);
+  esp_wifi_set_config(WIFI_IF_AP, &c);
+  if (esp_wifi_start() != ESP_OK) { step = Step::Wifi; return; }
+
+  esp_netif_ip_info_t ip = {};
+  memcpy(&ip.ip, AP_IP, 4);
+  memcpy(&ip.gw, AP_IP, 4);
+  ip.netmask.addr = htonl(0xFFFFFF00);
+  static char url[] = SETUP_URL;
+  esp_netif_dhcps_stop(ap_if);
+  ESP_ERROR_CHECK_WITHOUT_ABORT(esp_netif_set_ip_info(ap_if, &ip));
+  esp_netif_dhcps_option(ap_if, ESP_NETIF_OP_SET, ESP_NETIF_CAPTIVEPORTAL_URI, url, strlen(url));
+  ESP_ERROR_CHECK_WITHOUT_ABORT(esp_netif_dhcps_start(ap_if));
+
+  httpd_config_t h = HTTPD_DEFAULT_CONFIG();
+  h.stack_size = 6144;
+  h.lru_purge_enable = true;
+  if (httpd_start(&server, &h) != ESP_OK) { server = nullptr; step = Step::Wifi; return; }
+  const httpd_uri_t pages[] = {
+      {"/", HTTP_GET, on_file, (void *)page_html}, {"/tokens.css", HTTP_GET, on_file, (void *)tokens_css},
+      {"/base.css", HTTP_GET, on_file, (void *)base_css}, {"/settings", HTTP_GET, on_settings, nullptr},
+      {"/scan", HTTP_GET, on_scan, nullptr}, {"/status", HTTP_GET, on_status, nullptr}, {"/save", HTTP_POST, on_save, nullptr}};
+  for (auto &p : pages) httpd_register_uri_handler(server, &p);
+  httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, on_other);
+  dns_run = true;
+  pending++;
+  if (!xTaskCreate(dns_task, "dns", 3072, nullptr, 2, nullptr)) { dns_run = false; pending--; }
+  ap_up = true;
+  look_around();
+}
+static void close_setup() {
+  ap_up = false;
+  dns_run = false;
+  if (server) httpd_stop(server);
+  server = nullptr;
+  guests = 0;
+  step = Step::None;
+  esp_wifi_stop();
+}
+
+// ---- your network
+
+static bool stopped() { return xEventGroupGetBits(bits) & STOP; }
+
+static Step join(const Settings &s) {
+  wifi_config_t c = {};
+  memcpy(c.sta.ssid, s.ssid, strnlen(s.ssid, 32));
+  memcpy(c.sta.password, s.pass, strnlen(s.pass, 64));
+  c.sta.threshold.authmode = s.pass[0] ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN;  // never an open twin of a closed one
+  c.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+  c.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+  if (!ap_up) {
+    esp_wifi_set_mode(WIFI_MODE_STA);
+    if (esp_wifi_start() != ESP_OK) return Step::Wifi;
+  } else {
+    esp_wifi_disconnect();
+    vTaskDelay(pdMS_TO_TICKS(200));  // let its event pass
+  }
+  if (esp_wifi_set_config(WIFI_IF_STA, &c) != ESP_OK) return Step::Wifi;
+  Step why = Step::Wifi;
+  const TickType_t start = xTaskGetTickCount();
+  for (int attempt = 0; attempt < 3; attempt++) {
+    const int left = 20000 - int(pdTICKS_TO_MS(xTaskGetTickCount() - start));
+    if (left <= 0) break;
+    xEventGroupClearBits(bits, UP | FAILED);
+    esp_wifi_connect();
+    const EventBits_t b = xEventGroupWaitBits(bits, UP | FAILED | STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(left));
+    if (b & UP) return Step::Ok;
+    if (!(b & FAILED)) break;
+    const int r = reason;
+    ESP_LOGW(TAG, "not joined: reason %d", r);
+    if (r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || r == WIFI_REASON_HANDSHAKE_TIMEOUT || r == WIFI_REASON_AUTH_FAIL ||
+        r == WIFI_REASON_AUTH_EXPIRE || r == WIFI_REASON_MIC_FAILURE) why = Step::Pass;
+    else why = Step::Wifi;
+  }
+  return why;
+}
+
+static bool get(const char *url, char *out, size_t cap, bool cut_ok = false) {
+  esp_http_client_config_t c = {};
+  c.url = url;
+  c.crt_bundle_attach = esp_crt_bundle_attach;
+  c.timeout_ms = 8000;
+  c.disable_auto_redirect = true;
+  c.user_agent = "Stickagotchi";
+  esp_http_client_handle_t h = esp_http_client_init(&c);
+  if (!h) return false;
+  int n = -1;
+  if (esp_http_client_open(h, 0) == ESP_OK && esp_http_client_fetch_headers(h) >= 0 && esp_http_client_get_status_code(h) == 200)
+    n = esp_http_client_read_response(h, out, cap - 1);
+  esp_http_client_cleanup(h);
+  if (n <= 0 || (n >= int(cap) - 1 && !cut_ok)) return false;
+  out[n] = 0;
+  return true;
+}
+
+// Joins, then time, place, weather. Fills n; whatever worked is kept.
+static Step fetch(Settings &s, News &n) {
+  const Step joined = join(s);
+  if (joined != Step::Ok) return joined;
+
+  esp_sntp_config_t ntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+  if (esp_netif_sntp_init(&ntp) == ESP_OK) {
+    if (esp_netif_sntp_sync_wait(pdMS_TO_TICKS(8000)) == ESP_OK) n.time = true;
+    esp_netif_sntp_deinit();
+  }
+  if (!s.place[0]) return n.time ? Step::Ok : Step::Sky;
+  if (stopped()) return Step::Sky;
+
+  static char body[3072];  // only this task
+  char url[384];
+  if (!s.located) {
+    char name[3 * 64 + 1];
+    if (!url_text(s.place, name, sizeof name)) return Step::Place;
+    snprintf(url, sizeof url, "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=%s", name);
+    if (!get(url, body, sizeof body, true)) return Step::Sky;  // Lyon has 4 KB of postcodes, after what we need
+    if (!parse_place(body, s)) return Step::Place;
+  }
+  if (stopped()) return Step::Sky;
+  snprintf(url, sizeof url,
+           "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=weather_code"
+           "&daily=sunrise,sunset&forecast_days=1&timezone=auto", s.lat, s.lon);
+  Report r;
+  if (!get(url, body, sizeof body) || !parse_weather(body, r)) return Step::Sky;
+  s.rise = int16_t(r.rise);
+  s.set = int16_t(r.set);
+  if (time(nullptr) > 1767225600) s.shift = zone_shift(time(nullptr), r.offset);
+  n.sky = true;
+  n.now = r.sky;
+  step_sky = r.sky;
+  return Step::Ok;
+}
+
+static void tell(News &n, const Settings &s) {
+  Hold h;
+  cur = s;
+  n.s = s;
+  n.settings = true;
+  n.time |= fresh && news.time;  // not read yet
+  if (fresh && news.sky && !n.sky) { n.sky = true; n.now = news.now; }
+  news = n;
+  fresh = true;
+}
+
+static void save() {
+  Form f;
+  Settings before;
+  { Hold h; f = form; before = cur; }
+  News n;
+  if (f.utc) {  // the phone knows the time, also without internet
+    const timeval t = {time_t(f.utc), 0};
+    settimeofday(&t, nullptr);
+    f.s.shift = zone_shift(f.utc, f.offset);
+    n.time = true;
+  }
+  const Step end = f.s.ssid[0] ? fetch(f.s, n) : Step::Ok;
+  if (end == Step::Wifi || end == Step::Pass) {  // keep the network that worked
+    memcpy(f.s.ssid, before.ssid, sizeof f.s.ssid);
+    memcpy(f.s.pass, before.pass, sizeof f.s.pass);
+  }
+  if (end == Step::Place) {
+    memcpy(f.s.place, before.place, sizeof f.s.place);
+    memcpy(f.s.found, before.found, sizeof f.s.found);
+    f.s.located = before.located;
+  }
+  tell(n, f.s);
+  ESP_LOGI(TAG, "setup ended with step %d", int(end));
+  step = end;
+}
+
+static void net_task(void *) {
+  bool ready = false;
+  for (Order o;;) {
+    xQueueReceive(orders, &o, portMAX_DELAY);
+    if (!ready) {  // on first use: a stick without Wi-Fi never pays for it
+      ESP_ERROR_CHECK(esp_netif_init());
+      ESP_ERROR_CHECK(esp_event_loop_create_default());
+      esp_netif_create_default_wifi_sta();
+      ap_if = esp_netif_create_default_wifi_ap();
+      wifi_init_config_t c = WIFI_INIT_CONFIG_DEFAULT();
+      c.nvs_enable = false;
+      ESP_ERROR_CHECK(esp_wifi_init(&c));
+      ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+      ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, nullptr));
+      ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, nullptr));
+      ready = true;
+    }
+    if (o.what == Do::Open) {
+      xEventGroupClearBits(bits, STOP);
+      open_setup(o.code);
+    } else if (o.what == Do::Close) {
+      close_setup();
+      xEventGroupClearBits(bits, STOP);
+    } else if (o.what == Do::Save) {
+      if (server) save();
+    } else if (!server && !stopped()) {
+      Settings s;
+      { Hold h; s = cur; }
+      News n;
+      const Step end = fetch(s, n);
+      esp_wifi_stop();
+      ESP_LOGI(TAG, "fetch ended with step %d", int(end));
+      tell(n, s);
+    }
+    ESP_LOGI(TAG, "heap: %u free, %u at worst; stack %u", unsigned(esp_get_free_heap_size()),
+             unsigned(esp_get_minimum_free_heap_size()), unsigned(uxTaskGetStackHighWaterMark(nullptr)));
+    pending--;
+  }
+}
+
+void net_start(const Settings &s) {
+  cur = s;
+  bits = xEventGroupCreate();
+  orders = xQueueCreate(8, sizeof(Order));
+  lock = xSemaphoreCreateMutex();
+  for (auto quiet : {"wifi", "wifi_init", "httpd_uri", "httpd_txrx", "httpd_parse"}) esp_log_level_set(quiet, ESP_LOG_ERROR);
+  configASSERT(xTaskCreatePinnedToCore(net_task, "net", 10240, nullptr, 1, nullptr, 1) == pdPASS);
+}
+void net_fetch() { order(Do::Fetch); }
+void setup_open(int password) {
+  xEventGroupSetBits(bits, STOP);
+  order(Do::Open, password);
+}
+void setup_close() {
+  xEventGroupSetBits(bits, STOP);
+  order(Do::Close);
+}
+bool setup_up() { return ap_up; }
+bool setup_joined() { return guests > 0; }
+Step setup_step() { return step; }
+bool net_busy() { return pending > 0; }
+bool net_news(News &n) {
+  Hold h;
+  if (!fresh) return false;
+  n = news;
+  fresh = false;
+  return true;
+}

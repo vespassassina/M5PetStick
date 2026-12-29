@@ -1,0 +1,19 @@
+#pragma once
+#include <cstdint>
+#include "driver/gpio.h"
+// The M5StickC Plus2 itself.
+#define PIN_A GPIO_NUM_37
+#define PIN_B GPIO_NUM_39
+#define PIN_C GPIO_NUM_35  // also the power button: held 6 s, the stick is off
+void board_init();
+bool pressed(gpio_num_t pin);
+void screen_show(uint16_t *fb);     // swaps the bytes of fb in place
+void screen_power(bool on);         // off also puts out the light
+void screen_light(int level);       // 1..3
+bool motion(float g[3]);
+int64_t rtc_read();                 // Central European winter time, 0 = no answer
+void rtc_set(int64_t winter);
+int battery_mv();                   // 0 = unknown
+void tone_on(int hz);
+void tone_off();
+void light_sleep(int ms);           // or until a button goes down

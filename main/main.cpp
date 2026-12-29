@@ -1,255 +1,297 @@
-// M5StickC Plus2: screen, buttons, motion, clock, buzzer, saving.
+// The loop: read the stick, move the island, draw it, sleep when nobody looks.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <initializer_list>
 #include <ctime>
-#include "driver/gpio.h"
-#include "driver/i2c_master.h"
-#include "driver/ledc.h"
-#include "driver/spi_master.h"
+#include "board.h"
 #include "esp_heap_caps.h"
-#include "esp_lcd_panel_io.h"
-#include "esp_lcd_panel_ops.h"
-#include "esp_lcd_panel_vendor.h"
+#include "esp_log.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "game.h"
+#include "net.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "qr.h"
+#include "save.h"
+#include "sense.h"
+#include "web.h"
 
-#define PIN_HOLD GPIO_NUM_4   // keeps the power on
-#define PIN_A GPIO_NUM_37
-#define PIN_B GPIO_NUM_39
-#define PIN_BUZZ GPIO_NUM_2
-#define PIN_BL GPIO_NUM_27
+static const char *TAG = "stick";
+constexpr int64_t SEC = 1000000;
 
-static SemaphoreHandle_t sent;
-static bool on_sent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t *, void *) {
-  BaseType_t woken = pdFALSE;
-  xSemaphoreGiveFromISR(sent, &woken);
-  return woken == pdTRUE;
-}
+static Game g;
+static Settings S;
+static Input in;
+static int64_t now;                       // microseconds since the start, sleep included
+static int64_t sky_at = -24 * 3600 * SEC, try_at = -24 * 3600 * SEC, fresh_at = -24 * 3600 * SEC;
 
-static esp_lcd_panel_handle_t screen_init() {
-  spi_bus_config_t bus = {};
-  bus.mosi_io_num = 15;
-  bus.sclk_io_num = 13;
-  bus.miso_io_num = bus.quadwp_io_num = bus.quadhd_io_num = -1;
-  bus.max_transfer_sz = W * H * 2;
-  ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO));
-  esp_lcd_panel_io_spi_config_t io_cfg = {};
-  io_cfg.cs_gpio_num = GPIO_NUM_5;
-  io_cfg.dc_gpio_num = GPIO_NUM_14;
-  io_cfg.pclk_hz = 40 * 1000 * 1000;
-  io_cfg.lcd_cmd_bits = io_cfg.lcd_param_bits = 8;
-  io_cfg.trans_queue_depth = 4;
-  io_cfg.on_color_trans_done = on_sent;
-  esp_lcd_panel_io_handle_t io;
-  ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io));
-  esp_lcd_panel_dev_config_t cfg = {};
-  cfg.reset_gpio_num = GPIO_NUM_12;
-  cfg.rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB;
-  cfg.bits_per_pixel = 16;
-  esp_lcd_panel_handle_t panel;
-  ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(io, &cfg, &panel));
-  esp_lcd_panel_reset(panel);
-  esp_lcd_panel_init(panel);
-  esp_lcd_panel_invert_color(panel, true);
-  esp_lcd_panel_swap_xy(panel, true);   // landscape, USB on the right
-  esp_lcd_panel_mirror(panel, true, false);
-  esp_lcd_panel_set_gap(panel, 40, 53);
-  esp_lcd_panel_disp_on_off(panel, true);
-  return panel;
-}
+// ---- storage
 
-static i2c_master_dev_handle_t imu, rtc;
-static void i2c_init() {
-  i2c_master_bus_config_t bus = {};
-  bus.i2c_port = I2C_NUM_0;
-  bus.sda_io_num = GPIO_NUM_21;
-  bus.scl_io_num = GPIO_NUM_22;
-  bus.clk_source = I2C_CLK_SRC_DEFAULT;
-  bus.flags.enable_internal_pullup = true;
-  i2c_master_bus_handle_t h;
-  ESP_ERROR_CHECK(i2c_new_master_bus(&bus, &h));
-  i2c_device_config_t dev = {};
-  dev.scl_speed_hz = 400000;
-  dev.device_address = 0x68;  // MPU6886
-  ESP_ERROR_CHECK(i2c_master_bus_add_device(h, &dev, &imu));
-  dev.device_address = 0x51;  // BM8563
-  ESP_ERROR_CHECK(i2c_master_bus_add_device(h, &dev, &rtc));
-}
-static bool wr(i2c_master_dev_handle_t d, uint8_t reg, uint8_t v) {
-  uint8_t b[2] = {reg, v};
-  return i2c_master_transmit(d, b, 2, 100) == ESP_OK;
-}
-static bool rd(i2c_master_dev_handle_t d, uint8_t reg, uint8_t *out, size_t n) {
-  return i2c_master_transmit_receive(d, &reg, 1, out, n, 100) == ESP_OK;
-}
-
-static int bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
-static uint8_t to_bcd(int v) { return (v / 10) << 4 | v % 10; }
-
-// Seconds from the clock chip. A clock that lost power is set to the build time.
-static time_t rtc_read() {
-  uint8_t r[7];
-  if (!rd(rtc, 0x02, r, 7)) return 0;
-  if (r[0] & 0x80) {
-    char mon[4];
-    struct tm b = {};
-    sscanf(__DATE__, "%3s %d %d", mon, &b.tm_mday, &b.tm_year);
-    sscanf(__TIME__, "%d:%d:%d", &b.tm_hour, &b.tm_min, &b.tm_sec);
-    b.tm_mon = (strstr("JanFebMarAprMayJunJulAugSepOctNovDec", mon) - "JanFebMarAprMayJunJulAugSepOctNovDec") / 3;
-    b.tm_year -= 1900;
-    uint8_t w[8] = {0x02, to_bcd(b.tm_sec), to_bcd(b.tm_min), to_bcd(b.tm_hour),
-                    to_bcd(b.tm_mday), 0, to_bcd(b.tm_mon + 1), to_bcd(b.tm_year % 100)};
-    i2c_master_transmit(rtc, w, sizeof w, 100);
-    return mktime(&b);
-  }
-  struct tm t = {};
-  t.tm_sec = bcd(r[0] & 0x7f);
-  t.tm_min = bcd(r[1] & 0x7f);
-  t.tm_hour = bcd(r[2] & 0x3f);
-  t.tm_mday = bcd(r[3] & 0x3f);
-  t.tm_mon = bcd(r[5] & 0x1f) - 1;
-  t.tm_year = bcd(r[6]) + 100;
-  return mktime(&t);
-}
-
-struct Save { uint8_t version, species; float hunger; int64_t when; };
-static void save(const Game &g) {
+static bool get_blob(const char *space, void *out, size_t &len) {
   nvs_handle_t n;
-  if (nvs_open("pet", NVS_READWRITE, &n) != ESP_OK) return;
-  if (g.screen == Screen::Eggs) {
-    nvs_erase_all(n);
-  } else {
-    Save s = {1, (uint8_t)g.species, g.hunger, (int64_t)rtc_read()};
-    nvs_set_blob(n, "s", &s, sizeof s);
-  }
-  nvs_commit(n);
+  if (nvs_open(space, NVS_READONLY, &n) != ESP_OK) return false;
+  const bool ok = nvs_get_blob(n, "s", out, &len) == ESP_OK;
   nvs_close(n);
+  return ok;
 }
-static void load(Game &g) {
+static void set_blob(const char *space, const void *data, size_t len) {
   nvs_handle_t n;
-  if (nvs_open("pet", NVS_READONLY, &n) != ESP_OK) return;
-  Save s;
-  size_t len = sizeof s;
-  if (nvs_get_blob(n, "s", &s, &len) == ESP_OK && len == sizeof s && s.version == 1 && s.species < 3) {
-    g.screen = Screen::Island;
-    g.species = s.species;
-    g.hunger = s.hunger;
-    time_t now = rtc_read();
-    if (now && s.when) elapse(g, (float)(now - s.when));
+  esp_err_t e = nvs_open(space, NVS_READWRITE, &n);
+  if (e == ESP_OK) {
+    e = nvs_set_blob(n, "s", data, len);
+    if (e == ESP_OK) e = nvs_commit(n);
+    nvs_close(n);
   }
-  nvs_close(n);
+  if (e != ESP_OK) ESP_LOGE(TAG, "%s not saved: %s", space, esp_err_to_name(e));
+}
+static void save() {
+  if (g.screen == Screen::Eggs || g.screen == Screen::Hatch) return;  // no pet yet
+  uint8_t b[SAVE_SIZE];
+  pack(g, rtc_read(), b);
+  set_blob("pet", b, sizeof b);
+}
+static void load() {
+  uint8_t b[SAVE_SIZE];
+  size_t len = sizeof b;
+  int64_t when = 0;
+  const int64_t t = rtc_read();
+  if (get_blob("pet", b, len) && unpack(b, len, g, when)) {
+    ESP_LOGI(TAG, "pet %d back after %lld s, save of %u bytes", g.species, t && when ? t - when : 0, unsigned(len));
+    if (t && when) {
+      elapse(g, float(t - when), in.hour);
+      welcome(g, float(t - when), in.hour);
+    }
+  }
 }
 
-static int beep_frames;
-static void beep(int hz, int frames) {
-  ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_0, hz);
-  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 128);
-  ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
-  beep_frames = frames;
+// ---- time and battery
+
+static void read_clock() {
+  const int64_t t = rtc_read();
+  if (!t) return;
+  in.now = from_seconds(seconds(local_time(t)) + S.shift);
+  in.hour = in.now.h;
 }
-static void buzzer_init() {
-  ledc_timer_config_t t = {};
-  t.speed_mode = LEDC_LOW_SPEED_MODE;
-  t.duty_resolution = LEDC_TIMER_10_BIT;
-  t.timer_num = LEDC_TIMER_0;
-  t.freq_hz = 1000;
-  t.clk_cfg = LEDC_AUTO_CLK;
-  ledc_timer_config(&t);
-  ledc_channel_config_t c = {};
-  c.gpio_num = PIN_BUZZ;
-  c.speed_mode = LEDC_LOW_SPEED_MODE;
-  c.channel = LEDC_CHANNEL_0;
-  c.timer_sel = LEDC_TIMER_0;
-  ledc_channel_config(&c);
+struct Log { int64_t t0, t1; int32_t mv0, mv1; };  // since the last charge
+static void read_battery(bool keep) {
+  const int mv = battery_mv();
+  in.battery = mv ? battery_percent(mv) : 100;
+  if (!keep || !mv) return;
+  Log l;
+  size_t len = sizeof l;
+  const int64_t t = rtc_read();
+  if (!get_blob("bat", &l, len) || len != sizeof l || mv > l.mv1 + 40 || t < l.t1) l = {t, t, mv, mv};
+  l.t1 = t;
+  l.mv1 = mv;
+  set_blob("bat", &l, sizeof l);
+  ESP_LOGI(TAG, "battery %d mV, %d%%; %ld mV %lld min ago", mv, in.battery, long(l.mv0), (l.t1 - l.t0) / 60);
+}
+
+// ---- sound
+
+static int tone_left;
+static void play(Sound s) {
+  static const int hz[] = {0, 900, 1200, 2000, 400};
+  if (s == Sound::None || !S.sound || pet_night(in.hour)) return;
+  tone_on(hz[int(s)]);
+  tone_left = 3;
+}
+
+// ---- network
+
+static void read_news(int64_t &dark_since) {
+  News n;
+  if (!net_news(n)) return;
+  if (n.settings && valid(n.s) && memcmp(&n.s, &S, sizeof S)) {
+    S = n.s;
+    set_blob("cfg", &S, sizeof S);
+  }
+  if (n.time) {
+    const int64_t was = rtc_read(), is = int64_t(time(nullptr)) + 3600;
+    rtc_set(is);
+    if (was) dark_since += is - was;  // a corrected clock is not time gone by
+    ESP_LOGI(TAG, "clock corrected by %lld s", was ? is - was : 0);
+    g.touched = true;
+  }
+  if (n.sky) {
+    in.sky = n.now;
+    sky_at = now;
+  }
+  if (n.sky || (n.time && !S.place[0])) fresh_at = now;
+  read_clock();
+}
+static void keep_fresh() {
+  in.rise = S.rise;
+  in.set = S.set;
+  if (!S.place[0] || now - sky_at > 3 * 3600 * SEC) in.sky = Sky::Clear;
+  if (g.screen == Screen::Island && S.ssid[0] && now - fresh_at > 1800 * SEC && now - try_at > 600 * SEC && !net_busy()) {
+    try_at = now;
+    net_fetch();
+  }
+}
+static void setup_input() {
+  static uint8_t code[QR * QR];
+  static char shown[64];
+  char text[64] = "";
+  if (setup_joined()) snprintf(text, sizeof text, SETUP_URL "/");
+  else if (setup_up()) snprintf(text, sizeof text, "WIFI:T:WPA;S:" SETUP_SSID ";P:%08d;;", in.code);
+  if (strcmp(text, shown)) {
+    strcpy(shown, text);
+    if (text[0] && !qr(text, code)) ESP_LOGE(TAG, "no QR");
+  }
+  in.qr = text[0] ? code : nullptr;
+  const Step s = setup_step();
+  in.link = s == Step::None ? Link::None : s == Step::Busy ? Link::Busy : s == Step::Ok ? Link::Ok : Link::Bad;
 }
 
 extern "C" void app_main() {
-  gpio_set_direction(PIN_HOLD, GPIO_MODE_OUTPUT);
-  gpio_set_level(PIN_HOLD, 1);
-  for (auto p : {PIN_A, PIN_B}) gpio_set_direction(p, GPIO_MODE_INPUT);  // board has pull-ups
+  board_init();
   esp_err_t e = nvs_flash_init();
-  if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-    nvs_flash_erase();
-    nvs_flash_init();
-  }
-  sent = xSemaphoreCreateBinary();
-  auto panel = screen_init();
-  i2c_init();
-  wr(imu, 0x6B, 0x00);  // wake
-  wr(imu, 0x1C, 0x10);  // +-8 g
-  buzzer_init();
+  if (e != ESP_OK) ESP_LOGE(TAG, "storage: %s. Nothing is kept", esp_err_to_name(e));  // never erase: the pet lives there
   auto *fb = (uint16_t *)heap_caps_malloc(W * H * 2, MALLOC_CAP_DMA);
   configASSERT(fb);
 
-  static Game g;
-  load(g);
-  gpio_set_direction(PIN_BL, GPIO_MODE_OUTPUT);
+  Settings kept;
+  size_t len = sizeof kept;
+  if (get_blob("cfg", &kept, len) && len == sizeof kept && valid(kept)) S = kept;
+  read_clock();
+  ESP_LOGI(TAG, "clock %04d-%02d-%02d %02d:%02d", in.now.y, in.now.mo, in.now.d, in.now.h, in.now.mi);
+  g.rng = esp_random() | 1;
+  load();
+  read_battery(true);
+  net_start(S);
 
-  Input in;
-  int64_t last = esp_timer_get_time(), saved = last, active = last;
-  bool lit = true, swallow = false;
-  int hour_tick = 0;
-  TickType_t wake = xTaskGetTickCount();
+  Rest rest;
+  bool dark = false, unlit = true, swallow = true, was_c = false;
+  int64_t dark_since = 0, idle_max = S.sleep * SEC;
+  int64_t last = esp_timer_get_time(), active = last, woke = last, saved = last, minute = last, hour = last, felt = last;
+  now = last;
+  TickType_t tick = xTaskGetTickCount();
+
   for (;;) {
-    vTaskDelayUntil(&wake, pdMS_TO_TICKS(50));
-    int64_t now = esp_timer_get_time();
-    float dt = (now - last) / 1e6f;
+    if (dark) {
+      if (net_busy()) vTaskDelay(pdMS_TO_TICKS(50));
+      else light_sleep(500);
+      now = esp_timer_get_time();
+      read_news(dark_since);
+      if (now - hour > 3600 * SEC) {
+        read_battery(true);
+        hour = now;
+      }
+      const bool button = pressed(PIN_A) || pressed(PIN_B) || pressed(PIN_C);
+      bool up = false;
+      float a[3];
+      if (now - felt >= 450000 && motion(a)) {
+        up = picked_up(rest, a[0], a[1], a[2]);
+        felt = now;
+      }
+      if (!button && !up) continue;
+      const int64_t t = rtc_read();
+      read_clock();
+      if (g.screen == Screen::Island && t && dark_since) {
+        elapse(g, float(t - dark_since), in.hour);
+        welcome(g, float(t - dark_since), in.hour);
+      }
+      read_battery(false);
+      screen_power(true);
+      dark = false;
+      unlit = swallow = true;
+      now = last = active = woke = saved = minute = esp_timer_get_time();
+      idle_max = button ? S.sleep * SEC : std::min<int64_t>(20, S.sleep) * SEC;
+      tick = xTaskGetTickCount();
+    }
+
+    vTaskDelayUntil(&tick, pdMS_TO_TICKS(50));
+    now = esp_timer_get_time();
+    const float dt = std::min((now - last) / 1e6f, .25f);
     last = now;
-    in.a = !gpio_get_level(PIN_A);
-    in.b = !gpio_get_level(PIN_B);
-    uint8_t r[6];
+    in.a = pressed(PIN_A);
+    in.b = pressed(PIN_B);
+    const bool c = pressed(PIN_C);
+    float a[3];
     in.shake = false;
     in.tilt = 0;
-    if (rd(imu, 0x3B, r, 6)) {
-      float a[3];
-      for (int i = 0; i < 3; i++) a[i] = (int16_t)(r[i * 2] << 8 | r[i * 2 + 1]) / 4096.f;
-      in.shake = std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) > 2.0f;
+    if (motion(a)) {
+      in.shake = now - woke > 1500000 && std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) > 2.0f;
       // Landscape: the board's Y axis runs left-right. Sign to confirm on the device.
-      float tl = -a[1];
-      in.tilt = std::fabs(tl) > .25f ? std::fmax(-1.f, std::fmin(1.f, tl * 1.5f)) : 0;
+      const float tl = -a[1];
+      in.tilt = std::fabs(tl) > .25f ? std::clamp(tl * 1.5f, -1.f, 1.f) : 0;
     }
-    if (hour_tick-- <= 0) {
-      time_t t = rtc_read();
-      if (t) in.hour = localtime(&t)->tm_hour;
-      hour_tick = 200;
-    }
-    if (in.a || in.b || in.shake) {
-      if (!lit) swallow = true;  // the waking press does nothing else
+    if (in.a || in.b || c || in.shake) {
       active = now;
-      lit = true;
+      idle_max = S.sleep * SEC;
     }
-    if (!in.a && !in.b) swallow = false;
-    if (lit && now - active > 60 * 1000000LL) lit = false;
-    gpio_set_level(PIN_BL, lit);
+    if (g.screen == Screen::Setup) active = now;
+    if (now - minute > 60 * SEC) {
+      read_battery(false);
+      minute = now;
+    }
+    if (now - hour > 3600 * SEC) {
+      read_battery(true);
+      hour = now;
+    }
+    read_news(dark_since);
+    read_clock();
+    keep_fresh();
 
-    Input use = in;
-    if (swallow) use.a = use.b = use.shake = false;
-    Screen before = g.screen;
-    int apples = apple_count(g);
-    float heart = g.heart;
-    update(g, use, dt);
-    if (g.screen != before) beep(g.screen == Screen::Island ? 1800 : 900, 3);
-    else if (apple_count(g) < apples) beep(1200, 2);
-    else if (g.heart > heart) beep(2400, 2);
-    if (beep_frames && !--beep_frames) {
-      ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
-      ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+    bool off = now - active > idle_max;
+    if (swallow) {  // the press that woke it does nothing else
+      swallow = in.a || in.b || c;
+      in.a = in.b = false;
+    } else {
+      if (c && !was_c) save();  // held on, it cuts the power
+      off |= was_c && !c;
     }
-    if (g.screen != before || now - saved > 60 * 1000000LL) {
-      save(g);
+    was_c = c && !swallow;
+
+    if (g.screen == Screen::Setup) setup_input();
+    const Screen before = g.screen;
+    update(g, in, dt);
+    if (before == Screen::Setup && in.link == Link::Busy) off = false;  // it is joining your network
+    if (off && (g.screen == Screen::Clock || g.screen == Screen::Setup)) g.screen = Screen::Island;
+    if (g.screen == Screen::Setup && before != Screen::Setup) {
+      in.code = 10000000 + esp_random() % 90000000;
+      in.qr = nullptr;
+      in.link = Link::None;
+      setup_open(in.code);
+    }
+    if (before == Screen::Setup && g.screen != Screen::Setup) setup_close();
+    if (g.clock_set) {
+      rtc_set(from_local(from_seconds(seconds(g.clock) - S.shift)));
+      g.clock_set = false;
+      read_clock();
+      save();
+    }
+    if (g.sound != Sound::None) {
+      play(g.sound);
+      g.sound = Sound::None;
+    }
+    if (tone_left && !--tone_left) tone_off();
+    if ((g.touched && now - saved > 2 * SEC) || now - saved > 60 * SEC) {
+      save();
+      g.touched = false;
       saved = now;
     }
-    if (!lit) continue;
-    render(g, use, fb);
-    for (int i = 0; i < W * H; i++) fb[i] = __builtin_bswap16(fb[i]);
-    esp_lcd_panel_draw_bitmap(panel, 0, 0, W, H, fb);
-    xSemaphoreTake(sent, portMAX_DELAY);
+    if (off) {
+      save();
+      g.touched = false;
+      tone_off();
+      tone_left = 0;
+      screen_power(false);
+      dark = true;
+      dark_since = rtc_read();
+      rest = Rest();
+      was_c = false;
+      continue;
+    }
+    render(g, in, fb);
+    screen_show(fb);
+    static int light;
+    if (unlit || light != S.bright) screen_light(light = S.bright);  // after the first picture
+    unlit = false;
   }
 }

@@ -1,0 +1,220 @@
+#include "board.h"
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+#include "clock.h"
+#include "driver/i2c_master.h"
+#include "driver/ledc.h"
+#include "driver/spi_master.h"
+#include "driver/uart.h"
+#include "esp_adc/adc_cali_scheme.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_lcd_panel_io.h"
+#include "esp_lcd_panel_ops.h"
+#include "esp_lcd_panel_vendor.h"
+#include "esp_rom_sys.h"
+#include "esp_sleep.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "game.h"
+
+#define PIN_HOLD GPIO_NUM_4  // keeps the power on
+#define PIN_BUZZ GPIO_NUM_2
+#define PIN_BL GPIO_NUM_27
+
+static SemaphoreHandle_t sent;
+static esp_lcd_panel_handle_t panel;
+static i2c_master_dev_handle_t imu, rtc;
+static adc_oneshot_unit_handle_t adc;
+static adc_cali_handle_t cali;
+
+static bool on_sent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t *, void *) {
+  BaseType_t woken = pdFALSE;
+  xSemaphoreGiveFromISR(sent, &woken);
+  return woken == pdTRUE;
+}
+static void screen_init() {
+  sent = xSemaphoreCreateBinary();
+  spi_bus_config_t bus = {};
+  bus.mosi_io_num = 15;
+  bus.sclk_io_num = 13;
+  bus.miso_io_num = bus.quadwp_io_num = bus.quadhd_io_num = -1;
+  bus.max_transfer_sz = W * H * 2;
+  ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO));
+  esp_lcd_panel_io_spi_config_t io_cfg = {};
+  io_cfg.cs_gpio_num = GPIO_NUM_5;
+  io_cfg.dc_gpio_num = GPIO_NUM_14;
+  io_cfg.pclk_hz = 40 * 1000 * 1000;
+  io_cfg.lcd_cmd_bits = io_cfg.lcd_param_bits = 8;
+  io_cfg.trans_queue_depth = 4;
+  io_cfg.on_color_trans_done = on_sent;
+  esp_lcd_panel_io_handle_t io;
+  ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io));
+  esp_lcd_panel_dev_config_t cfg = {};
+  cfg.reset_gpio_num = GPIO_NUM_12;
+  cfg.rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB;
+  cfg.bits_per_pixel = 16;
+  ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(io, &cfg, &panel));
+  esp_lcd_panel_reset(panel);
+  esp_lcd_panel_init(panel);
+  esp_lcd_panel_invert_color(panel, true);
+  esp_lcd_panel_swap_xy(panel, true);  // landscape, USB on the right
+  esp_lcd_panel_mirror(panel, true, false);
+  esp_lcd_panel_set_gap(panel, 40, 53);
+  esp_lcd_panel_disp_on_off(panel, true);
+}
+void screen_show(uint16_t *fb) {
+  for (int i = 0; i < W * H; i++) fb[i] = __builtin_bswap16(fb[i]);
+  if (esp_lcd_panel_draw_bitmap(panel, 0, 0, W, H, fb) == ESP_OK) xSemaphoreTake(sent, portMAX_DELAY);
+}
+void screen_light(int level) {
+  static const int duty[] = {0, 260, 520, 1024};
+  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, duty[level]);
+  ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1);
+}
+void screen_power(bool on) {
+  if (!on) {
+    screen_light(0);
+    ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, 0);
+    esp_lcd_panel_disp_on_off(panel, false);
+    esp_lcd_panel_disp_sleep(panel, true);
+  } else {
+    esp_lcd_panel_disp_sleep(panel, false);
+    esp_lcd_panel_disp_on_off(panel, true);
+  }
+}
+
+static bool wr(i2c_master_dev_handle_t d, uint8_t reg, uint8_t v) {
+  const uint8_t b[2] = {reg, v};
+  return i2c_master_transmit(d, b, 2, 100) == ESP_OK;
+}
+static bool rd(i2c_master_dev_handle_t d, uint8_t reg, uint8_t *out, size_t n) {
+  return i2c_master_transmit_receive(d, &reg, 1, out, n, 100) == ESP_OK;
+}
+static void i2c_init() {
+  i2c_master_bus_config_t bus = {};
+  bus.i2c_port = I2C_NUM_0;
+  bus.sda_io_num = GPIO_NUM_21;
+  bus.scl_io_num = GPIO_NUM_22;
+  bus.clk_source = I2C_CLK_SRC_DEFAULT;
+  bus.flags.enable_internal_pullup = true;
+  i2c_master_bus_handle_t h;
+  ESP_ERROR_CHECK(i2c_new_master_bus(&bus, &h));
+  i2c_device_config_t dev = {};
+  dev.scl_speed_hz = 400000;
+  dev.device_address = 0x68;  // MPU6886
+  ESP_ERROR_CHECK(i2c_master_bus_add_device(h, &dev, &imu));
+  dev.device_address = 0x51;  // BM8563
+  ESP_ERROR_CHECK(i2c_master_bus_add_device(h, &dev, &rtc));
+  wr(imu, 0x6B, 0x01);  // wake
+  wr(imu, 0x1C, 0x10);  // +-8 g
+  wr(imu, 0x6C, 0x07);  // the gyroscope is not used
+}
+bool motion(float g[3]) {
+  uint8_t r[6];
+  if (!rd(imu, 0x3B, r, 6)) return false;
+  for (int i = 0; i < 3; i++) g[i] = (int16_t)(r[i * 2] << 8 | r[i * 2 + 1]) / 4096.f;
+  return true;
+}
+
+static int bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
+static uint8_t to_bcd(int v) { return (v / 10) << 4 | v % 10; }
+void rtc_set(int64_t winter) {
+  const Clock c = from_seconds(winter);
+  const uint8_t w[8] = {0x02, to_bcd(int(winter % 60)), to_bcd(c.mi), to_bcd(c.h), to_bcd(c.d), 0, to_bcd(c.mo), to_bcd(c.y % 100)};
+  i2c_master_transmit(rtc, w, sizeof w, 100);
+}
+int64_t rtc_read() {
+  uint8_t r[7];
+  if (!rd(rtc, 0x02, r, 7)) return 0;
+  Clock c;
+  const int s = bcd(r[0] & 0x7f);
+  c.mi = bcd(r[1] & 0x7f);
+  c.h = bcd(r[2] & 0x3f);
+  c.d = bcd(r[3] & 0x3f);
+  c.mo = bcd(r[5] & 0x1f);
+  c.y = 2000 + bcd(r[6]);
+  if (!(r[0] & 0x80) && s < 60 && c.mi < 60 && c.h < 24 && c.y >= 2026 && c.mo >= 1 && c.mo <= 12 && c.d >= 1 && c.d <= days_in(c.y, c.mo))
+    return seconds(c) + s;
+  // It lost power: start from the build time, better than nothing.
+  static const char names[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+  char mon[4] = "";
+  sscanf(__DATE__, "%3s %d %d", mon, &c.d, &c.y);
+  sscanf(__TIME__, "%d:%d", &c.h, &c.mi);
+  c.mo = int(strstr(names, mon) - names) / 3 + 1;
+  rtc_set(from_local(c));
+  return from_local(c);
+}
+
+static void battery_init() {
+  adc_oneshot_unit_init_cfg_t u = {};
+  u.unit_id = ADC_UNIT_1;
+  adc_oneshot_chan_cfg_t c = {};
+  c.atten = ADC_ATTEN_DB_12;
+  c.bitwidth = ADC_BITWIDTH_12;
+  adc_cali_line_fitting_config_t k = {};
+  k.unit_id = ADC_UNIT_1;
+  k.atten = c.atten;
+  k.bitwidth = c.bitwidth;
+  if (adc_oneshot_new_unit(&u, &adc) != ESP_OK || adc_oneshot_config_channel(adc, ADC_CHANNEL_2, &c) != ESP_OK ||
+      adc_cali_create_scheme_line_fitting(&k, &cali) != ESP_OK) cali = nullptr;
+}
+int battery_mv() {
+  int sum = 0;
+  for (int i = 0, mv; i < 16; i++) {
+    if (!cali || adc_oneshot_get_calibrated_result(adc, cali, ADC_CHANNEL_2, &mv) != ESP_OK) return 0;
+    sum += mv;
+  }
+  return sum / 16 * 2;  // the board halves it
+}
+
+static void pwm(ledc_timer_t timer, ledc_channel_t channel, int pin, int hz) {
+  ledc_timer_config_t t = {};
+  t.speed_mode = LEDC_LOW_SPEED_MODE;
+  t.duty_resolution = LEDC_TIMER_10_BIT;
+  t.timer_num = timer;
+  t.freq_hz = hz;
+  t.clk_cfg = LEDC_AUTO_CLK;
+  ESP_ERROR_CHECK(ledc_timer_config(&t));
+  ledc_channel_config_t c = {};
+  c.gpio_num = pin;
+  c.speed_mode = LEDC_LOW_SPEED_MODE;
+  c.channel = channel;
+  c.timer_sel = timer;
+  ESP_ERROR_CHECK(ledc_channel_config(&c));
+}
+void tone_on(int hz) {
+  ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_0, hz);
+  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 128);
+  ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
+void tone_off() { ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0); }
+
+bool pressed(gpio_num_t pin) {
+  if (gpio_get_level(pin)) return false;
+  esp_rom_delay_us(200);  // B's pin dips by itself now and then
+  return !gpio_get_level(pin);
+}
+
+void light_sleep(int ms) {
+  for (auto p : {PIN_A, PIN_B, PIN_C}) {
+    if (pressed(p)) gpio_wakeup_disable(p);  // else it would not sleep at all
+    else gpio_wakeup_enable(p, GPIO_INTR_LOW_LEVEL);
+  }
+  esp_sleep_enable_gpio_wakeup();
+  esp_sleep_enable_timer_wakeup(ms * 1000LL);
+  uart_wait_tx_idle_polling((uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM);
+  esp_light_sleep_start();
+}
+
+void board_init() {
+  gpio_set_direction(PIN_HOLD, GPIO_MODE_OUTPUT);
+  gpio_set_level(PIN_HOLD, 1);
+  gpio_hold_en(PIN_HOLD);  // also while asleep
+  for (auto p : {PIN_A, PIN_B, PIN_C}) gpio_set_direction(p, GPIO_MODE_INPUT);  // the board has pull-ups
+  screen_init();
+  i2c_init();
+  battery_init();
+  pwm(LEDC_TIMER_0, LEDC_CHANNEL_0, PIN_BUZZ, 1000);
+  pwm(LEDC_TIMER_1, LEDC_CHANNEL_1, PIN_BL, 1000);
+}

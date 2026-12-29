@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stickagotchi</title>
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/base.css">
+<style>
+main { max-width: 420px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-12); }
+h1 { font-size: var(--fs-xl); line-height: var(--lh-xl); }
+#about { margin-bottom: var(--space-6); }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-6); }
+form { display: grid; gap: var(--space-8); }
+.group { display: grid; gap: var(--space-4); }
+.input { font-size: var(--fs-base); }
+.with { position: relative; }
+.with .input { padding-right: var(--space-12); }
+.icon { width: var(--control-h); padding: 0; }
+.with .icon { position: absolute; right: 0; top: 0; }
+.icon[aria-pressed="true"], .icon[aria-expanded="true"] { color: var(--accent-text); }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+select.input { appearance: none; }
+.with .chev { position: absolute; right: var(--space-3); top: var(--space-3); color: var(--text-muted); pointer-events: none; }
+fieldset { display: flex; align-items: center; justify-content: space-between; border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { float: left; padding: 0; }
+.seg { display: flex; border: var(--border-width) solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.seg label { position: relative; display: grid; place-items: center; width: 56px; height: var(--control-h); font-size: var(--fs-sm); color: var(--text-muted); border-radius: var(--radius-md); cursor: pointer; }
+.seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.seg label:hover { background: var(--surface-hover); }
+.seg label:has(:checked) { background: var(--surface-active); color: var(--text); font-weight: 600; }
+.seg label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn { font-size: var(--fs-base); }
+[hidden] { display: none !important; }
+.error { font-size: var(--fs-sm); color: var(--danger-text); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 4s; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Stickagotchi</h1>
+  <button class="btn btn-ghost icon" id="info" type="button" aria-label="About" aria-expanded="false" aria-controls="about">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg></button>
+</header>
+<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. Your Wi-Fi password stays on the stick.</p>
+<form id="form" novalidate>
+  <div class="group">
+    <div class="field">
+      <label class="label" for="net">Wi-Fi</label>
+      <div class="with"><select class="input" id="net"></select>
+        <svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></div>
+      <input class="input" id="other" aria-label="Network name" maxlength="32" placeholder="Network name" autocapitalize="off" autocorrect="off" spellcheck="false" hidden>
+      <p class="error" id="e-net" role="alert" hidden></p>
+    </div>
+    <div class="field" id="passrow">
+      <label class="label" for="pass">Password</label>
+      <div class="with"><input class="input" id="pass" type="password" maxlength="64" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="btn btn-ghost icon" id="eye" type="button" aria-label="Show password" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <p class="error" id="e-pass" role="alert" hidden></p>
+    </div>
+    <div class="field">
+      <label class="label" for="place">Town</label>
+      <input class="input" id="place" maxlength="60" placeholder="Lisbon" autocomplete="off" autocorrect="off" spellcheck="false">
+      <p class="error" id="e-place" role="alert" hidden></p>
+    </div>
+  </div>
+  <div class="group">
+    <fieldset><legend class="label">Sound</legend><div class="seg">
+      <label><input type="radio" name="sound" value="0">Off</label>
+      <label><input type="radio" name="sound" value="1">On</label></div></fieldset>
+    <fieldset><legend class="label">Brightness</legend><div class="seg">
+      <label><input type="radio" name="bright" value="1">Low</label>
+      <label><input type="radio" name="bright" value="2">Mid</label>
+      <label><input type="radio" name="bright" value="3">High</label></div></fieldset>
+    <fieldset><legend class="label">Screen off after</legend><div class="seg">
+      <label><input type="radio" name="sleep" value="30">30 s</label>
+      <label><input type="radio" name="sleep" value="60">1 min</label>
+      <label><input type="radio" name="sleep" value="120">2 min</label></div></fieldset>
+  </div>
+  <div class="group">
+    <button class="btn btn-primary" id="save">
+      <svg class="spin" id="busy" viewBox="0 0 24 24" hidden><path d="M12 3a9 9 0 1 0 9 9"/></svg><span id="verb">Save</span></button>
+    <p class="alert alert-success" id="done" role="status" hidden></p>
+    <p class="alert alert-danger" id="fail" role="alert" hidden></p>
+  </div>
+</form>
+</main>
+<script>
+const $ = id => document.getElementById(id), show = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
+const OTHER = '\n', SKY = ['clear', 'some clouds', 'overcast', 'fog', 'rain', 'snow', 'storm'];
+let old = {}, open = {};
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function get(path, options = {}) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 5000);
+  try {
+    const r = await fetch(path, { cache: 'no-store', signal: c.signal, ...options });
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+const ssid = () => $('net').value === OTHER ? $('other').value : $('net').value;
+function network() {
+  $('other').hidden = $('net').value !== OTHER;
+  $('passrow').hidden = !ssid() && $('net').value !== OTHER || !!open[ssid()];
+  $('pass').placeholder = old.has_pass && ssid() === old.ssid ? '••••••••' : '';
+}
+let picked = false;
+function networks(list) {
+  const chosen = picked ? $('net').value : old.ssid || '';
+  const names = [...new Set([old.ssid, ...list.map(n => n.ssid)].filter(Boolean))];
+  open = Object.fromEntries(list.filter(n => n.open && !list.some(m => m.ssid === n.ssid && !m.open)).map(n => [n.ssid, true]));
+  $('net').replaceChildren(new Option('None', ''), ...names.map(n => new Option(n, n)), new Option('Other…', OTHER));
+  $('net').value = chosen;
+  network();
+}
+async function load() {
+  for (;;) try { old = await get('/settings'); break; } catch { await wait(1000); }
+  $('place').value = old.place;
+  for (const k of ['sound', 'bright', 'sleep']) for (const r of document.getElementsByName(k)) r.checked = +r.value === old[k];
+  networks([]);
+  for (let i = 0; i < 8; i++) {
+    try { const list = await get('/scan'); if (list.length) return networks(list); } catch {}
+    await wait(1500);
+  }
+}
+function busy(on) { $('busy').hidden = !on; $('save').disabled = on; $('verb').textContent = on ? 'Connecting' : 'Save'; }
+async function follow() {
+  for (let quiet = 0, i = 0; i < 90; i++) {
+    await wait(1000);
+    let s;
+    try { s = await get('/status'); quiet = 0; } catch { if (++quiet > 6) return show('fail', 'Lost the stick. Join its Wi-Fi again, or look at its screen: a tick means it worked.'); continue; }
+    switch (s.step) {
+      case 'busy': continue;
+      case 'ok': return show('done', s.found ? `${s.found}: ${SKY[s.sky]}` : 'Saved');
+      case 'pass': $('pass').focus(); return show('e-pass', 'Wrong password. Type it again.');
+      case 'wifi': return show('e-net', 'Cannot find this network. It must be 2.4 GHz and near.');
+      case 'place': $('place').focus(); return show('e-place', 'No such town. Check the spelling.');
+      default: return show('fail', 'On the Wi-Fi, but the weather did not answer. Saved; the stick tries again later.');
+    }
+  }
+  show('fail', 'No answer. Try again.');
+}
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  for (const id of ['e-net', 'e-pass', 'e-place', 'done', 'fail']) show(id);
+  if ($('net').value === OTHER && !ssid()) return show('e-net', 'Type the network name.');
+  if (!ssid() && $('place').value.trim()) return show('e-net', 'The weather needs a Wi-Fi network.');
+  if ($('pass').value && $('pass').value.length < 8) return show('e-pass', 'At least 8 characters.');
+  const f = new URLSearchParams({ ssid: ssid(), place: $('place').value.trim(),
+    utc: Math.floor(Date.now() / 1000), off: -60 * new Date().getTimezoneOffset() });
+  if ($('pass').value && !open[ssid()]) f.set('pass', $('pass').value);
+  for (const k of ['bright', 'sleep']) f.set(k, document.querySelector(`[name=${k}]:checked`).value);
+  if (document.querySelector('[name=sound]:checked').value === '1') f.set('sound', 1);
+  busy(true);
+  try { await get('/save', { method: 'POST', body: f }); await follow(); old = await get('/settings').catch(() => old); network(); }
+  catch { show('fail', 'The stick did not take it. Try again.'); }
+  busy(false);
+};
+$('net').onchange = () => { picked = true; network(); };
+$('other').oninput = network;
+$('eye').onclick = () => { const on = $('pass').type === 'password'; $('pass').type = on ? 'text' : 'password'; $('eye').setAttribute('aria-pressed', on); };
+$('info').onclick = () => { $('about').hidden = !$('about').hidden; $('info').setAttribute('aria-expanded', !$('about').hidden); };
+load();
+</script>
+</body>
+</html>
