@@ -121,6 +121,15 @@ int main() {
   g = at(1, 380); g.asleep = true; shot(g, late, next("mail").c_str());
   g = at(1, JETTY); g.span = 600; g.trip = 300; g.place = 1; shot(g, post, next("mail").c_str()); shot(g, late, next("mail").c_str());
   g = at(0, 380); g.screen = Screen::Mail; shot(g, post, next("letter").c_str());
+  for (Claude k : {Claude::Idle, Claude::Working, Claude::Waiting, Claude::Done}) {
+    Input i = day; i.claude = k;
+    g = at(1, 380); g.work = k == Claude::Working; g.front = g.work; g.cheer = k == Claude::Done; shot(g, i, next("claude").c_str());
+    g = home(2, 160); g.work = k == Claude::Working; g.front = g.work; shot(g, i, next("claude").c_str());
+  }
+  { Input i = late; i.claude = Claude::Waiting; g = home(2, BED); g.asleep = true; shot(g, i, next("claude").c_str());
+    i = post; i.claude = Claude::Waiting; g = at(1, JETTY); g.span = 600; g.trip = 300; g.place = 1; shot(g, i, next("claude").c_str());
+    g = at(1, 60); g.guest = 30; g.guest_x = 106; shot(g, i, next("claude").c_str());
+    i = day; i.pair = 40718; shot(g, i, next("claude").c_str()); }
   post.mail = "ABCDEFGHIJKLM NOPQRSTUVWXYZ abcdefghijklm nopqrstuvwxyz 0123456789 !\"#$%&'()*+,-./ :;<=>?@[\\]^_`{|}~ and a second page"; shot(g, post, next("letter").c_str()); g.page = 1; shot(g, post, next("letter").c_str());
   for (int s = 0; s < 3; s++) for (const Input &i : {day, night}) { g = at(s, 380); g.guest = 30; g.guest_x = 426; g.dir = 1; shot(g, i, next("visit").c_str()); }
   g = at(1, 380); g.guest = 59.6f; g.guest_x = 334; g.dir = -1; shot(g, day, next("visit").c_str());

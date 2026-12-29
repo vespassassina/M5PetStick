@@ -109,8 +109,8 @@ static esp_err_t on_settings(httpd_req_t *r) {
   if (!json_text(s.ssid, ssid, sizeof ssid) || !json_text(s.place, place, sizeof place)) return ESP_FAIL;
   char host[sizeof b.host + 16];
   brain_url(b, host, sizeof host);
-  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"bright\":%d,\"sleep\":%d,\"brain\":\"%s\",\"paired\":%s}", ssid,
-           s.pass[0] ? "true" : "false", place, s.sound, s.bright, s.sleep, host, b.token[0] && !refused ? "true" : "false");
+  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"claude\":%d,\"bright\":%d,\"sleep\":%d,\"brain\":\"%s\",\"paired\":%s}", ssid,
+           s.pass[0] ? "true" : "false", place, s.sound, s.claude, s.bright, s.sleep, host, b.token[0] && !refused ? "true" : "false");
   return json(r, out);
 }
 static esp_err_t on_scan(httpd_req_t *r) {

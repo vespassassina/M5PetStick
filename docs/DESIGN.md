@@ -53,7 +53,7 @@ The house outside grows with it.
 |---|---|---|
 | AgentChan | Wi-Fi | An envelope over his head, at sea too. It hears about the pet's big moments |
 | StackChan | through AgentChan | The robot slides in, they face each other for a minute, hearts; the real one reacts |
-| Claude | Bluetooth | Pet sits down while Claude works, holds a sign when Claude waits |
+| Claude | Bluetooth | Idle: a spark floats by. Working: he sits at a laptop. Waiting: a sign with "!". Done: a hop and a tick |
 
 The pet is whole with no network. Friends add, never gate.
 

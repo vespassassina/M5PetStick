@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "claude.h"
 #include "clock.h"
 constexpr int W = 240, H = 135, WORLD = 720, MAX_APPLES = 4;
 constexpr int ROOM = 480;  // indoors, and where he stands there
@@ -34,6 +35,8 @@ struct Input {
   const uint8_t *qr = nullptr;  // on Screen::Setup: what to scan,
   int code = 0;                 // the password of the stick's own Wi-Fi, 8 digits,
   Link link = Link::None;       // and how it went
+  Claude claude = Claude::Off;  // what the one on your computer is up to
+  int pair = -1;                // the code to type there, 6 digits, below 0: none
 };
 struct Apple { float x, y; bool on; bool in = false; };  // in: it lies indoors
 struct Ball { float x, y, vx, vy, home; bool on, held; };
@@ -86,6 +89,9 @@ struct Game {
   bool guest_in = false;      // indoors
   int page = 0;               // of the mail being read
   uint8_t heard = 0;          // how many letters he has told you of
+  Claude claude = Claude::Off;  // what he last knew of it
+  bool work = false;          // sits with it, laptop out
+  float cheer = 0;            // seconds left: it is done
   bool wasA = false, wasB = false, wasC = false;
   uint32_t rng = 12345;
   Apple apples[MAX_APPLES] = {};

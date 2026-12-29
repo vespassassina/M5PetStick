@@ -6,7 +6,7 @@
 // What the setup page and the weather service say, read with care. No device code here.
 struct Settings {  // stored as it is: a change of layout needs a new version
   uint8_t version = 1, bright = 2, sound = 1, located = 0;  // bright 1..3
-  int16_t sleep = 60, rise = 7 * 60, set = 19 * 60, spare = 0;
+  int16_t sleep = 60, rise = 7 * 60, set = 19 * 60, claude = 0;  // claude: listen for it over Bluetooth
   int32_t shift = 0;  // seconds from the Central European wall clock
   float lat = 0, lon = 0;
   char ssid[33] = {}, pass[65] = {}, place[64] = {}, found[64] = {};  // found: as inside a JSON string

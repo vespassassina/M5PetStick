@@ -82,6 +82,12 @@ Known: the brain refuses a message while the stick is offline, it does not queue
 - S6.1 Pairs over Bluetooth with the Claude desktop app, using the protocol of `claude-desktop-buddy` (needs the app's developer mode).
 - S6.2 Idle, working, waiting for you and done each show as something the pet does.
 - S6.3 Shows only. Approving from the stick is a separate decision.
+- S6.4 Working: he sits still at a small laptop, when nothing else is on. His wants, his bed, an errand and your buttons come first. At sea it looks like idle.
+- S6.5 Waiting for you: a sign with "!" beside him, and he asks once. Asleep the sign stands there and he is silent. It wins over the envelope beside a sleeper.
+- S6.6 Done: a hop, a happy sound and a tick for 8 s. Idle: a small spark floats near him.
+- S6.7 The pairing code covers the screen, lights it, and stops the game until it is typed or given up.
+- S6.8 Off by default, on the setup page. Bluetooth runs only on USB. Nothing heard for 30 s: Claude is gone, he plays on.
+- S6.9 Claude waiting lights a dark screen once per wait. Never at his bedtime, nor in the first hour of a nap.
 
 ## Later, each needs its own yes
 - It hears you: blow and clap, screen lit only, sound never stored or sent.
@@ -90,6 +96,8 @@ Known: the brain refuses a message while the stick is offline, it does not queue
 
 ## Security
 Wi-Fi password, and from Sprint 5 the token, live in the stick's flash, never in git or logs. The flash is not encrypted: who holds the stick can read them. The link to the brain is plain HTTP on the home network, like the robot's. The desk token opens nothing else and can be revoked.
+
+Bluetooth is encrypted and needs the 6-digit code shown on the stick. The app sends more than we use, message previews included: only the counts are read, the rest is dropped at once, never stored, shown or logged. The stick never approves anything.
 
 ## Not doing
 Death, meters, shop, currency, menus of mini-games, accounts, voice chat on the stick. StackChan talks better.

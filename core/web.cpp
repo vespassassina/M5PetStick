@@ -40,6 +40,7 @@ bool parse_form(const char *body, size_t len, Form &f) {
   Form n = f;
   n.utc = n.offset = 0;
   n.s.sound = 0;  // a box left empty is not sent
+  n.s.claude = 0;
   n.code[0] = 0;
   bool has_pass = false;
   for (const char *p = body, *stop = body + len; p < stop;) {
@@ -56,6 +57,7 @@ bool parse_form(const char *body, size_t len, Form &f) {
       else if (is("pass")) { if (eq + 1 < end) { ok = text(n.s.pass, sizeof n.s.pass) && strlen(n.s.pass) >= 8; has_pass = true; } }
       else if (is("place")) ok = text(n.s.place, sizeof n.s.place);
       else if (is("sound")) n.s.sound = 1;
+      else if (is("claude")) n.s.claude = 1;
       else if (is("bright")) { ok = number(1, 3); n.s.bright = uint8_t(v); }
       else if (is("sleep")) { ok = number(30, 120); n.s.sleep = int16_t(v); }
       else if (is("utc")) { ok = number(1767225600, 4102444800); n.utc = v; }  // 2026 .. 2099

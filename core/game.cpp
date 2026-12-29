@@ -462,7 +462,11 @@ static void act(Game &g, const Input &in, float dt) {
     case Want::Food: wander(g, g.inside ? STOVE : TREES[g.x > (TREES[0] + TREES[1]) / 2], 28, 28, 3, dt); break;  // waits where food comes from
     case Want::Play: wander(g, std::clamp(g.x, lo(g.inside) + 80, hi(g.inside) - 80), 80, 55, .3f, dt); break;
     case Want::Love: g.front = true; g.goal = g.x; break;  // stands and looks at you
-    default: idle(g, in, dt);
+    default:
+      if (in.claude != Claude::Working) { idle(g, in, dt); break; }
+      g.work = g.front = true;  // he works along
+      g.cross = false;
+      g.goal = g.x;
   }
 }
 
@@ -520,6 +524,17 @@ static void letters(Game &g, const Input &in, bool quiet) {  // he tells you onc
   if (in.unread <= g.heard) g.heard = in.unread;
   else if (!quiet && g.sound == Sound::None && g.talk <= 0) { g.heard = in.unread; say(g, Sound::Mail); }
 }
+static void colleague(Game &g, const Input &in, bool quiet) {  // Claude, on your computer
+  g.work = false;
+  if (in.claude == g.claude) return;
+  const bool ask = in.claude == Claude::Waiting, done = in.claude == Claude::Done;
+  if ((ask || done) && !quiet) {
+    if (g.sound != Sound::None || g.talk > 0) return;  // in a moment
+    if (done) g.cheer = 2;
+    say(g, ask ? Sound::Ask : Sound::Happy);
+  }
+  g.claude = in.claude;
+}
 static void open_mail(Game &g) { g.screen = Screen::Mail; g.page = 0; }
 
 static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, bool b, bool c) {
@@ -547,6 +562,7 @@ static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, b
   if (sail_on(g, dt)) { if (!night) say(g, Sound::Gift); }
   else if (!was && asking(g) && !night) say(g, Sound::Ask);
   letters(g, in, night);
+  colleague(g, in, night);
 }
 
 static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
@@ -556,7 +572,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (night) g.nap = false;
   else g.goodnight = false;
   if (g.trip > 0) {
-    for (float *v : {&g.heart, &g.smile, &g.tools, &g.talk, &g.fade, &g.greet}) *v = std::max(0.f, *v - dt);
+    for (float *v : {&g.heart, &g.smile, &g.tools, &g.talk, &g.fade, &g.greet, &g.cheer}) *v = std::max(0.f, *v - dt);
     return sea_update(g, in, dt, night, a, b, c);
   }
   if (g.card && (a || b || c)) { g.card = 0; g.touched = true; a = b = c = false; }
@@ -569,9 +585,10 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.doing <= 0 && g.dance <= 0) g.praised = false;
   if (g.asleep) g.guest = 0;
   const bool leaves = g.guest > 0 && g.guest <= dt;
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.taught, &g.learnt, &g.guest}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.taught, &g.learnt, &g.guest, &g.cheer}) *v = std::max(0.f, *v - dt);
   if (leaves) { g.heart = 1.5f; g.touched = true; if (!night) say(g, Sound::Happy); }
   letters(g, in, g.asleep || night || g.nap);
+  colleague(g, in, g.asleep || night || g.nap);
   g.moving = g.front = false;
 
   if (g.casts > 0 && (b || c)) {
@@ -621,7 +638,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   }
   if (g.hug > 0) { g.hug = std::max(0.f, g.hug - dt); g.front = true; return; }
   g.grass = std::max(0.f, g.grass - dt / 60);
-  if (g.greet > 0) { g.front = true; return; }
+  if (g.greet > 0 || (g.cheer > 0 && !g.moving && g.casts == 0)) { g.front = true; return; }
   if (g.inside && !night && g.seen < home_level(g)) {  // look what is new
     g.seen = home_level(g);
     g.party = 4;
@@ -701,6 +718,7 @@ void update(Game &g, const Input &in, float dt) {
   g.wasA = in.a;
   g.wasB = in.b;
   g.wasC = in.c;
+  if (in.pair >= 0) { g.hold = 0; return; }  // the code covers the screen
   if (g.screen == Screen::Clock) return clock_update(g, in, dt, a, b, c);
   if (g.screen == Screen::Setup) return setup_update(g, in, dt, a || b || c);
   if (a || b) g.hold = 0;

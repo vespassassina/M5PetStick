@@ -42,8 +42,9 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
   - [ ] Written postcards (S5.6)
 
 - [ ] **Sprint 6: Claude**
-  - [ ] Probe: Bluetooth with the desktop app, and memory left with Wi-Fi on
-  - [ ] Four states (S6.1, S6.2)
+  - [x] Probe: memory left with Wi-Fi and Bluetooth on
+  - [ ] Paired with the real Claude app
+  - [x] Four states, on the island, at home and at sea (S6.2 to S6.9)
 
 Sprints 5 and 6 do not need 3 or 4. They can move up.
 
@@ -56,6 +57,6 @@ Blow and clap, visits, family. Rename Pip, and maybe the game, before anything p
 | Battery: 200 mAh, no published figures | Probe first in Sprint 2. Goal: a day in the pocket |
 | Steps need the chip awake | Probe. Trips run on time, steps only speed them |
 | Wi-Fi drains 200 mAh | Always on only with USB, short visits otherwise |
-| Wi-Fi, Bluetooth and graphics share memory | Measure in the Sprint 6 probe; if tight, one radio at a time |
+| Wi-Fi, Bluetooth and graphics share memory | Measured: 10 KB left without PSRAM, 78 KB with it. PSRAM is on |
 | Save change loses the pet | Migration test with a real v1 save; NVS partition stays where it is |
 | Too many features | Five pillars, one sprint at a time |

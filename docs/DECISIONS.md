@@ -1,4 +1,12 @@
 # Decisions
+- 2026-12-30: only a computer that typed the 6-digit code is remembered. The Bluetooth library also keeps ones that paired without it, and three of those would push yours out. Found in review.
+- 2026-12-30: Claude talks to the stick over Bluetooth with the public Hardware Buddy protocol. Written from its description, no code copied. It shows, it never approves.
+- 2026-12-30: Bluetooth is off by default and runs only on USB. 200 mAh does not carry a second radio.
+- 2026-12-30: the external memory (PSRAM) is on. With both radios 10 KB were left without it, 78 KB with it.
+- 2026-12-30: the program's partition grows from 1.5 to 3 MB. Bluetooth filled the old one. Storage keeps its address, so the pet stays.
+- 2026-12-30: the Claude switch takes a spare byte in the settings. Same size, old settings load, switch off.
+- 2026-12-30: a small spark stands for Claude, drawn for the game, not the logo.
+- 2026-12-30: Claude waiting beats an envelope beside a sleeper: someone is held up.
 - 2026-12-30: a full mailbox drops the oldest letter he is not reading, so nothing waits in memory where a power-off would lose it. Holding a button works over a letter as it does on the island.
 - 2026-12-30: the websocket library is silent in the log. On a failed connect it prints the whole request, token included.
 - 2026-12-29: moments go to the brain over the desk's own line, as event frames. One token. Supersedes "body events use a second token": a desk cannot hold a body token, and two secrets on a page typed by phone is one too many. AgentChan ignores these frames until it learns them; that change is small, additive and not made yet.

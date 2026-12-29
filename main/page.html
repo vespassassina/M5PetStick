@@ -45,7 +45,7 @@ legend { float: left; padding: 0; }
   <button class="btn btn-ghost icon" id="info" type="button" aria-label="About" aria-expanded="false" aria-controls="about">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg></button>
 </header>
-<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. AgentChan, if you add it, hears when he hatches, grows, sails, comes back, finds something or misses you. Your Wi-Fi password stays on the stick.</p>
+<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. AgentChan, if you add it, hears when he hatches, grows, sails, comes back, finds something or misses you. Claude, if on, shows him what the Claude desktop app does: working, waiting for you, done. Bluetooth, on USB power only. The stick keeps the counts and no words, and approves nothing. To connect, turn on Developer Mode in the app, open Hardware Buddy and type the code the stick shows. Your Wi-Fi password stays on the stick.</p>
 <form id="form" novalidate>
   <div class="group">
     <div class="field">
@@ -81,6 +81,9 @@ legend { float: left; padding: 0; }
     </div>
   </div>
   <div class="group">
+    <fieldset><legend class="label">Claude on your computer</legend><div class="seg">
+      <label><input type="radio" name="claude" value="0">Off</label>
+      <label><input type="radio" name="claude" value="1">On</label></div></fieldset>
     <fieldset><legend class="label">Sound</legend><div class="seg">
       <label><input type="radio" name="sound" value="0">Off</label>
       <label><input type="radio" name="sound" value="1">On</label></div></fieldset>
@@ -139,7 +142,7 @@ async function load() {
   $('place').value = old.place;
   $('brain').value = old.brain || '';
   brain();
-  for (const k of ['sound', 'bright', 'sleep']) for (const r of document.getElementsByName(k)) r.checked = +r.value === old[k];
+  for (const k of ['claude', 'sound', 'bright', 'sleep']) for (const r of document.getElementsByName(k)) r.checked = +r.value === old[k];
   networks([]);
   for (let i = 0; i < 8; i++) {
     try { const list = await get('/scan'); if (list.length) return networks(list); } catch {}
@@ -179,7 +182,7 @@ $('form').onsubmit = async e => {
   if (at && code) f.set('code', code);
   if ($('pass').value && !open[ssid()]) f.set('pass', $('pass').value);
   for (const k of ['bright', 'sleep']) f.set(k, document.querySelector(`[name=${k}]:checked`).value);
-  if (document.querySelector('[name=sound]:checked').value === '1') f.set('sound', 1);
+  for (const k of ['claude', 'sound']) if (document.querySelector(`[name=${k}]:checked`).value === '1') f.set(k, 1);
   busy(true);
   try { await get('/save', { method: 'POST', body: f }); await follow(); old = await get('/settings').catch(() => old); if (old.paired) $('code').value = ''; brain(); network(); }
   catch { show('fail', 'The stick did not take it. Try again.'); }

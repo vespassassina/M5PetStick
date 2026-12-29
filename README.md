@@ -20,6 +20,13 @@ Hold A. Scan the first code to join the stick, the second to open the page. With
 
 The Wi-Fi password is stored unencrypted on the stick. The page never shows it again.
 
+## Claude
+He keeps the Claude desktop app company: sits at a laptop while it works, puts up a sign when it waits for you. On USB only.
+
+1. Setup page: Claude on your computer, On.
+2. Claude app: Help, Troubleshooting, Enable Developer Mode. Then Developer, Open Hardware Buddy, Connect.
+3. Type the code the stick shows.
+
 ## Build
 - Test: `test/run.sh`
 - Preview on the Mac: `sim/run.sh` (writes `sim/out/*.png`)

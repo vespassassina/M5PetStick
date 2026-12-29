@@ -287,6 +287,43 @@ void envelope(Canvas &c, int x, int y) {  // 15x11, from its middle
   for (int i = 0; i < 6; i++) { c.rect(x - 6 + i, y - 4 + i * 4 / 5, 1, 1, C(0x9a6a3c)); c.rect(x + 6 - i, y - 4 + i * 4 / 5, 1, 1, C(0x9a6a3c)); }
   c.rect(x - 1, y - 1, 3, 3, RED);
 }
+void spark(Canvas &c, int x, int y, int r) {  // Claude
+  constexpr uint16_t HOT = C(0xff9a62);
+  c.rect(x - r, y, r * 2 + 1, 1, HOT);
+  c.rect(x, y - r, 1, r * 2 + 1, HOT);
+  c.rect(x - 1, y - 1, 3, 3, HOT);
+  if (r > 4) c.rect(x - 2, y - 1, 5, 3, HOT), c.rect(x - 1, y - 2, 3, 5, HOT);
+  c.rect(x, y, 1, 1, WHITE);
+}
+void sign(Canvas &c, int x, int y, bool done) {  // a board on a post that stands on y: it waits for you, or it is done
+  c.rect(x - 1, y - 18, 3, 18, WOOD);
+  c.rect(x - 12, y - 39, 25, 22, WOOD);
+  c.rect(x - 10, y - 37, 21, 18, C(0xfff4dc));
+  if (done) {
+    for (int i = 0; i < 4; i++) c.rect(x - 6 + i, y - 29 + i, 3, 3, C(0x3f8f34));
+    for (int i = 0; i < 7; i++) c.rect(x - 2 + i, y - 26 - i, 3, 3, C(0x3f8f34));
+  } else {
+    c.rect(x - 1, y - 35, 4, 9, RED);
+    c.rect(x - 1, y - 24, 4, 3, RED);
+  }
+}
+void beside_him(Canvas &c, const Game &g, const Input &in, int x, int y) {  // beside him, his feet on y
+  if (in.claude == Claude::Waiting || (in.claude == Claude::Done && !g.asleep)) return sign(c, x, y, in.claude == Claude::Done);
+  if (g.asleep || g.work || in.claude == Claude::Off) return;
+  spark(c, x + std::lround(3 * std::sin(g.t * .9f)), y - 34 + std::lround(3 * std::sin(g.t * 1.7f)), 4 + (std::fmod(g.t, 3.f) < .3f));
+}
+void laptop(Canvas &c, float t, int x, int y) {  // its back to you
+  c.rect(x - 13, y + 1, 27, 13, C(0x8b93a6));
+  c.rect(x - 12, y + 2, 25, 11, C(0xc9cfdc));
+  c.rect(x - 15, y + 13, 31, 3, C(0x8b93a6));
+  spark(c, x, y + 7, 3 + int(t * 2) % 2);
+}
+void pair_face(Canvas &c, int code) {  // type it on the computer
+  c.rect(0, 0, W, H, C(0x141a3a));
+  spark(c, W / 2, 30, 9);
+  number(c, code / 1000 % 1000, 3, 16, 60, 8, WHITE);
+  number(c, code % 1000, 3, 136, 60, 8, WHITE);
+}
 void mail_face(Canvas &c, const Game &g, const Input &in) {
   c.rect(4, 4, W - 8, H - 6, C(0x0c1026));
   c.rect(3, 2, W - 6, H - 6, C(0xfff1dc));
@@ -984,15 +1021,16 @@ void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
     c.oval(x, 106, 8, 1, WHITE);
   }
   const int bob = std::lround(2 * std::sin(g.t * 1.7f)), px = 104, py = 92 + bob;
-  const Face face = g.smile > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal;
+  const Face face = g.smile > 0 || g.cheer > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal;
   creature(c, g.species, px, py, g.asleep, false, g.talk > 0, g.t, ask ? 0 : dir, face);
   dress(c, g.species, px, py, age(g), false, g.form);
+  beside_him(c, g, in, px + dir * 30, py + 14);
   boat(c, px, py + 7, 32, dir, skill(g.trips));
   for (int i = 0; i < 6; i++) c.rect(px - 32 + i * 12 - int(g.t * 6 * dir) % 6, 113 + i % 2, 7, 1, WHITE);  // foam
   if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + (dir > 0 ? 14 : -26) + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
   falling(c, g, in, -100);
   if (g.heart > 0) heart(c, px, py - 26 - int((1.5f - g.heart) * 8));
-  else if (in.mail && g.asleep) envelope(c, px + (dir > 0 ? -30 : 30), 74);
+  else if (in.mail && g.asleep && in.claude != Claude::Waiting) envelope(c, px + (dir > 0 ? -30 : 30), 74);
   else if (in.mail && !ask) { bubble(c, px + 16, 42, 26, 22); envelope(c, px + 28, 53); }
   if (ask)  // one for each button, on its side
     for (int i : {0, 1}) {
@@ -1043,7 +1081,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
   const bool sunk = busy && g.x == FIRE;  // eyes shut, warm
   const Face face = g.sulk > 0 && !g.asleep   ? Face::Back
                     : g.refuse > 0            ? Face::No
-                    : g.smile > 0 || sunk || g.dance > 0 || g.haul_t > 0 ? Face::Smile
+                    : g.smile > 0 || sunk || g.dance > 0 || g.haul_t > 0 || g.cheer > 0 ? Face::Smile
                     : busy && g.x == SHELF    ? Face::Back
                     : yawning(g, in)          ? Face::Yawn
                                               : Face::Normal;
@@ -1059,11 +1097,12 @@ void island(Canvas &c, const Game &g, const Input &in) {
     robot(c, sx(g.guest_x) + side * away, g.t, -side * 2, std::fmod(g.guest, 7.f) < 2, o.n, shade);
   }
   if (py == 104) c.oval(px, py + 11, 12, 2, shade);
-  if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
+  if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
   creature(c, g.species, px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? 1 : g.dir, face);
   dress(c, g.species, px, py - (g.moving ? int(g.t * 8) % 2 : 0), age(g), bed, g.form);
   if (bed) blanket(c, g, px, dark);
   if (busy) doing(c, g, px, py);
+  if (g.work) laptop(c, g.t, px, py);
   if (fishes) {
     const bool tug = g.bite > 0, up = g.haul_t > 0;
     const int tx = px + 27 - up * 8, ty = py - 16 - up * 8 + tug * 3, bx = px + 35, by = 107 + (tug ? 2 + int(g.t * 12) % 2 : int(1.4f * std::sin(g.t * 2)));
@@ -1144,8 +1183,9 @@ void island(Canvas &c, const Game &g, const Input &in) {
                      g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0;
   const Want w = want(g);
   const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end
+  if (g.hug == 0) beside_him(c, g, in, px + (g.guest > 0 && g.guest_x < g.x ? 30 : -30), 116);
   if (in.mail && g.asleep) {
-    envelope(c, px - 30, 74);
+    if (in.claude != Claude::Waiting) envelope(c, px - 30, 74);
   } else if (!quiet && in.mail) {
     bubble(c, tx, 46, 26, 22);
     envelope(c, tx + 12, 57);
@@ -1163,6 +1203,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
 
 void render(const Game &g, const Input &in, uint16_t *fb) {
   Canvas c{fb};
+  if (in.pair >= 0) return pair_face(c, in.pair);
   if (g.screen == Screen::Island) {
     const bool away = g.trip > 0;
     if (away) sea(c, g, in);

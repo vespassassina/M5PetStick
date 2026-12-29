@@ -1,4 +1,5 @@
 #include "../core/brain.h"
+#include "../core/claude.h"
 #include "../core/clock.h"
 #include "../core/game.h"
 #include "../core/save.h"
@@ -586,7 +587,89 @@ static void visit() {  // S5.5
   g = island(); run(g, at(23), 60); CHECK(g.asleep); g.guest = 30; update(g, at(23), .05f); CHECK(g.guest == 0);
 }
 
+static bool hear(const std::string &s, Said &o) { return claude_line(s.data(), s.size(), o); }
+static void claude() {  // S6.1, S6.2
+  Said s;
+  CHECK(hear(R"({"total":3,"running":1,"waiting":2,"msg":"say \"hi\"","entries":["a",{"b":[1]}],"tokens":184502,"prompt":{"id":"x","running":9}})", s));
+  CHECK(s.beat && s.total == 3 && s.running == 1 && s.waiting == 2 && !*s.cmd);
+  CHECK(hear(R"({"total":0,"running":0,"waiting":0})", s) && s.beat && s.total == 0);
+  CHECK(hear(R"({"evt":"turn","role":"assistant","content":[{"type":"text","text":"x"}]})", s) && !s.beat && !*s.cmd);
+  CHECK(hear(R"({"time":[1775731234,-25200]})", s) && !s.beat);
+  CHECK(hear(R"({"running":-4,"total":99999999999999,"waiting":1})", s) && s.running == 0 && s.total == 9999);
+  CHECK(hear(R"({"running":1.5,"total":1,"waiting":0})", s) && !s.beat);
+  CHECK(!hear(R"({"running":1,"total":1,"waiting":0)", s) && !hear("", s) && !hear("[]", s) && !hear(R"({} {})", s));
+  // Answers
+  char out[256];
+  const Self me{"Claude-1A2B", 87, true, 12, 50000};
+  CHECK(hear(R"({"cmd":"status"})", s) && !strcmp(s.cmd, "status"));
+  CHECK(claude_answer(s, me, out, sizeof out) == int(strlen(out)) && strstr(out, R"("ack":"status","ok":true)") && strstr(out, R"("name":"Claude-1A2B")") && strstr(out, R"("sec":true)") && strstr(out, R"("pct":87)") && out[strlen(out) - 1] == '\n');
+  for (const char *c : {"name", "owner", "unpair"}) {
+    CHECK(hear(std::string("{\"cmd\":\"") + c + "\",\"name\":\"D\"}", s) && claude_answer(s, me, out, sizeof out) > 0);
+    CHECK(std::string(out) == std::string("{\"ack\":\"") + c + "\",\"ok\":true,\"n\":0}\n");
+  }
+  for (const char *c : {"char_begin", "permission", "a\\\"b", "averyveryverylongcommand"}) CHECK(hear(std::string("{\"cmd\":\"") + c + "\"}", s) && !claude_answer(s, me, out, sizeof out));
+  CHECK(hear(R"({"cmd":"status"})", s) && claude_answer(s, me, out, 20) == 0);
+  // Pieces
+  static char buf[CLAUDE_LINE];
+  Reader r{buf};
+  std::vector<std::string> got;
+  auto keep = [&](const char *p, size_t n) { got.push_back(std::string(p, n)); };
+  r.feed("{\"a\"", 4, keep); r.feed(":1}\n\n{\"b\":2}\n{", 14, keep);
+  CHECK(got.size() == 2 && got[0] == "{\"a\":1}" && got[1] == "{\"b\":2}" && r.n == 1);
+  const std::string big(CLAUDE_LINE + 5, 'x'), after = "\nok\n";
+  r.feed(big.data(), big.size(), keep); CHECK(got.size() == 2);
+  r.feed(after.data(), after.size(), keep); CHECK(got.size() == 3 && got[2] == "ok");
+  // What it means
+  Watch w;
+  auto see = [&](int run, int wait, double now, double age = 0) { Said k; k.beat = true; k.total = 2; k.running = run; k.waiting = wait; return follow(w, k, age, now); };
+  CHECK(see(0, 0, 0, -1) == Claude::Off && see(0, 0, 1) == Claude::Idle && see(1, 0, 2) == Claude::Working);
+  CHECK(see(0, 1, 3) == Claude::Waiting && see(1, 1, 4) == Claude::Waiting);  // it stopped to ask: not done
+  CHECK(see(1, 0, 5) == Claude::Working && see(0, 0, 6) == Claude::Done && see(0, 0, 9) == Claude::Done && see(0, 0, 20) == Claude::Idle);
+  CHECK(see(2, 0, 21) == Claude::Working && see(1, 0, 22) == Claude::Done && see(1, 0, 40) == Claude::Working);  // one of two
+  CHECK(see(0, 0, 41) == Claude::Done && see(0, 1, 42) == Claude::Waiting);  // you come first
+  CHECK(see(1, 0, 60) == Claude::Working && see(1, 0, 61, 31) == Claude::Off);  // gone quiet
+  CHECK(see(0, 0, 62) == Claude::Idle);  // what it missed is not news
+}
+static void colleague() {  // S6.4 to S6.8
+  auto with = [](Claude k, int hour = 12) { Input i = at(hour); i.claude = k; return i; };
+  auto count = [](Game &g, Input i, float s, Sound want) { int n = 0; for (float t = 0; t < s; t += .05f) { g.sound = Sound::None; update(g, i, .05f); n += g.sound == want; } return n; };
+  // Content, he works along. A want, an errand or his bed come first
+  Game g = island(); run(g, with(Claude::Working), 1); const float x = g.x; run(g, with(Claude::Working), 9);
+  CHECK(g.work && g.x == x && g.front && !g.moving);
+  Game h = g; update(h, with(Claude::Idle), .05f); CHECK(!h.work);
+  h = g; h.hunger = 70; update(h, with(Claude::Working), .05f); CHECK(!h.work);
+  h = g; h.errand = Go::Door; update(h, with(Claude::Working), .05f); CHECK(!h.work); run(h, with(Claude::Working), 30); CHECK(h.inside);
+  h = g; update(h, with(Claude::Working, 23), .05f); CHECK(!h.work); run(h, with(Claude::Working, 23), 60); CHECK(h.asleep && !h.work);
+  h = g; h.tools = 0; Input c = with(Claude::Working); c.c = true; update(h, c, .05f); CHECK(h.tools > 0);  // the buttons still work
+  // It waits for you: he asks once for each time
+  g = island(); run(g, {}, 5); g.chat = 1000;
+  CHECK(count(g, with(Claude::Waiting), 20, Sound::Ask) == 1); g.chat = 1000;
+  CHECK(count(g, with(Claude::Working), 2, Sound::Ask) == 0 && count(g, with(Claude::Waiting), 5, Sound::Ask) == 1);
+  // Asleep: a sign, not a sound, nor later
+  g = island(); run(g, at(23), 60); CHECK(g.asleep);
+  CHECK(count(g, with(Claude::Waiting, 23), 5, Sound::Ask) == 0 && count(g, with(Claude::Done, 23), 5, Sound::Happy) == 0 && g.asleep && g.cheer == 0);
+  CHECK(pic(g, with(Claude::Done, 23)) == pic(g, at(23)));  // asleep only the one that waits for you shows
+  CHECK(pic(g, with(Claude::Waiting, 23)) != pic(g, at(23)) && pic(g, with(Claude::Working, 23)) == pic(g, at(23)));
+  Input post = at(23); post.mail = "x"; post.unread = 1; Input both = post; both.claude = Claude::Waiting; CHECK(pic(g, both) == pic(g, with(Claude::Waiting, 23)));
+  // Done: a hop, and gone
+  g = island(); run(g, {}, 5); run(g, with(Claude::Working), 3); g.chat = 1000; g.talk = 0;
+  CHECK(count(g, with(Claude::Done), 1, Sound::Happy) == 1 && g.cheer > 0); run(g, with(Claude::Done), 3); CHECK(g.cheer == 0);
+  // Each looks different, at home, outside and at sea
+  for (int where = 0; where < 3; where++) {
+    g = island(); g.x = where == 1 ? SOFA : 380; g.inside = where == 1; if (where == 2) { g.trip = 300; g.span = 600; g.place = 1; }
+    std::vector<std::vector<uint16_t>> all; for (int k = 0; k < 5; k++) { g.work = Claude(k) == Claude::Working && where < 2; all.push_back(pic(g, with(Claude(k)))); }
+    for (int i = 0; i < 5; i++) for (int j = 0; j < i; j++) CHECK(all[i] != all[j] || (where == 2 && i == 2 && j == 1));
+  }
+  g = island(); g.trip = 300; g.span = 600; g.place = 1; g.chat = 1000; CHECK(count(g, with(Claude::Waiting), 5, Sound::Ask) == 1 && !g.work);
+  // The code to type covers everything, and nothing happens under it
+  g = island(); Input p; p.pair = 7; const auto seven = pic(g, p); CHECK(seven != pic(g)); p.pair = 700000; CHECK(seven != pic(g, p)); p.pair = 7;
+  g.asleep = true; CHECK(seven == pic(g, p)); g.asleep = false; g.screen = Screen::Mail; CHECK(seven == pic(g, p)); g.screen = Screen::Island;
+  h = g; p.a = p.b = true; run(h, p, 5); CHECK(h.screen == Screen::Island && h.tools == g.tools && h.x == g.x);
+  // Off unless you say so; what was stored before still reads
+  Settings s; CHECK(!s.claude && valid(s) && sizeof s == 252); Form f; CHECK(form("claude=1&bright=2", f) && f.s.claude == 1 && form("bright=2", f) && f.s.claude == 0);
+}
 int main() {
+  claude(); colleague();
   brain(); paging(); box(); moments(); mail(); visit();
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();

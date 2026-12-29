@@ -5,6 +5,7 @@
 #include <cstring>
 #include <ctime>
 #include "board.h"
+#include "claude.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -33,6 +34,7 @@ static Input in;
 static int64_t now;                       // microseconds since the start, sleep included
 static int64_t hand;                      // when somebody last touched it
 static bool on_usb, news;                 // news: something came that he has not shown
+static bool shown;                        // the sign that Claude waits, lit at least once
 static int64_t sky_at = -24 * 3600 * SEC, try_at = -24 * 3600 * SEC, fresh_at = -24 * 3600 * SEC;
 
 // ---- storage
@@ -209,6 +211,26 @@ static void keep_line(int64_t woke, bool dark) {
   const bool there = g.screen == Screen::Island || g.screen == Screen::Mail;
   net_stay(B.token[0] && S.ssid[0] && there && (on_usb || (!dark && now - woke < 20 * SEC)));
 }
+static void keep_claude(bool dark) {  // Bluetooth only on USB
+  static Watch watch;
+  static int64_t retry = 0, tick = 0;
+  const bool there = g.screen == Screen::Island || g.screen == Screen::Mail, wanted = S.claude && on_usb && there && !setup_up();
+  if (claude_on() && !wanted) claude_stop();
+  if (!claude_on() && wanted && now >= retry && !claude_start(in.battery, on_usb)) {
+    retry = now + 60 * SEC;
+    ESP_LOGE(TAG, "no Bluetooth, again in a minute");
+  }
+  Heard h;
+  if (claude_on()) {
+    if (now - tick > SEC) { tick = now; claude_tick(in.battery, on_usb); }
+    h = claude_heard();
+  }
+  in.claude = follow(watch, h.last, h.age, now / 1e6);
+  in.pair = h.code;
+  if (dark && in.claude != Claude::Waiting) g.claude = in.claude;  // over before he could tell you
+  if (in.claude != Claude::Waiting) shown = false;
+  else if (!dark) shown = true;
+}
 static void tell() {
   static bool missed;
   if (now - hand < 24 * 3600 * SEC) missed = false;
@@ -272,19 +294,20 @@ extern "C" void app_main() {
 
   for (;;) {
     if (dark) {
-      if (net_awake()) vTaskDelay(pdMS_TO_TICKS(50));
+      if (net_awake() || claude_on()) vTaskDelay(pdMS_TO_TICKS(50));
       else light_sleep(500);
       now = esp_timer_get_time();
       read_news(dark_since);
       feel_usb();
       read_mail();
       keep_line(woke, true);
+      keep_claude(true);
       if (now - looked > SEC) {
         looked = now;
         read_clock();
         tell();
         const int64_t t = rtc_read(), gone = t && dark_since ? t - dark_since : 0;
-        call = on_usb && g.screen == Screen::Island && (news || (g.trip > 0 && gone >= g.trip)) && !pet_night(in.hour) && (!g.nap || gone > 3600);
+        call = on_usb && g.screen == Screen::Island && (news || (in.claude == Claude::Waiting && !shown) || (g.trip > 0 && gone >= g.trip)) && !pet_night(in.hour) && (!g.nap || gone > 3600);
       }
       if (now - hour > 3600 * SEC) {
         read_battery(true);
@@ -298,7 +321,7 @@ extern "C" void app_main() {
         felt = now;
       }
       if (button || up) hand = now;
-      if (!button && !up && !call) continue;
+      if (!button && !up && !call && in.pair < 0) continue;
       call = false;
       const int64_t t = rtc_read();
       read_clock();
@@ -352,6 +375,8 @@ extern "C" void app_main() {
     feel_usb();
     read_mail();
     keep_line(woke, false);
+    keep_claude(false);
+    if (in.pair >= 0) active = now;  // time to read the code
     news = false;
 
     bool off = now - active > idle_max;
