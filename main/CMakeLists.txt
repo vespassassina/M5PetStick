@@ -1,4 +1,4 @@
-idf_component_register(SRCS "main.cpp" "board.cpp" "net.cpp" "desk.cpp" "claude.cpp" "../core/game.cpp" "../core/render.cpp" "../core/clock.cpp"
+idf_component_register(SRCS "main.cpp" "board.cpp" "net.cpp" "desk.cpp" "claude.cpp" "../core/game.cpp" "../core/life.cpp" "../core/render.cpp" "../core/pet.cpp" "../core/scenes.cpp" "../core/clock.cpp"
                             "../core/save.cpp" "../core/sense.cpp" "../core/web.cpp" "../core/qr.cpp" "../core/voice.cpp" "../core/brain.cpp" "../core/claude.cpp"
                        INCLUDE_DIRS "../core"
                        EMBED_TXTFILES "page.html" "../design/tokens.css" "../design/base.css"

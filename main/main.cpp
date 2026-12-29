@@ -57,7 +57,7 @@ static void set_blob(const char *space, const void *data, size_t len) {
   if (e != ESP_OK) ESP_LOGE(TAG, "%s not saved: %s", space, esp_err_to_name(e));
 }
 static void save() {
-  if (g.screen == Screen::Eggs || g.screen == Screen::Hatch) return;  // no pet yet
+  if ((g.screen == Screen::Eggs || g.screen == Screen::Hatch) && !g.l.pasts) return;  // no pet yet
   uint8_t b[SAVE_SIZE];
   pack(g, rtc_read(), b);
   set_blob("pet", b, sizeof b);

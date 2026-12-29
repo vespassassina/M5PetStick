@@ -1,0 +1,62 @@
+#pragma once
+#include "game.h"
+#include <algorithm>
+#include <cmath>
+// Drawing, shared by render.cpp, pet.cpp and scenes.cpp. Colours only through C().
+namespace draw {
+constexpr uint16_t C(uint32_t h) {
+  return ((h >> 8) & 0xF800) | ((h >> 5) & 0x07E0) | ((h >> 3) & 0x001F);
+}
+struct Canvas {
+  uint16_t *fb;
+  int zoom = 1, ox = 0, oy = 0;  // bigger around one point
+  int x0 = 0, y0 = 0, x1 = W, y1 = H;  // nothing is drawn outside
+  void rect(int x, int y, int w, int h, uint16_t c) {
+    if (zoom > 1) { x = ox + (x - ox) * zoom; y = oy + (y - oy) * zoom; w *= zoom; h *= zoom; }
+    for (int j = std::max(y0, y); j < std::min(y1, y + h); j++)
+      for (int i = std::max(x0, x); i < std::min(x1, x + w); i++) fb[j * W + i] = c;
+  }
+  void oval(int cx, int cy, int rx, int ry, uint16_t c) {
+    for (int y = -ry; y <= ry; y++) {
+      int w = std::lround(rx * std::sqrt(1.f - float(y * y) / (ry * ry)));
+      rect(cx - w, cy + y, w * 2 + 1, 1, c);
+    }
+  }
+};
+constexpr uint16_t INK = C(0x222222), BLUSH = C(0xf5a3a3), WHITE = C(0xffffff), RED = C(0xe8483b), YELLOW = C(0xffd93b), NAVY = C(0x222b52);
+constexpr uint16_t WOOD = C(0x8a5a32), DARK = C(0x5a3a22), PALE = C(0xb98a4a), STONE = C(0x8d8d98), SOOT = C(0x2a2320);
+
+// pet.cpp
+struct Look { uint16_t body, belly, mark, shell, spot, wool, knit; };
+enum class Face { Normal, Smile, Back, Yawn, No };
+Look look(Kin k);
+void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,
+              Face face = Face::Normal, int st = Grown);
+void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form = 0);  // he wears more as he grows
+void mortar(Canvas &c, int x, int y);  // the square cap, y is where it sits
+void egg(Canvas &c, Kin k, int x, int y, int r);
+
+// render.cpp
+void heart(Canvas &c, int x, int y);
+void apple(Canvas &c, int x, int y);
+void sparkle(Canvas &c, int x, int y);
+void bubble(Canvas &c, int x, int y, int w, int h);
+void digit(Canvas &c, int n, int x, int y, int s, uint16_t col);
+void number(Canvas &c, int v, int digits, int x, int y, int s, uint16_t col);
+void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk, int sun = 202, int low = 74);
+
+struct Light { bool n, dusk; };
+Light light(const Input &in);
+void cottage(Canvas &c, int x, int y);
+void boat(Canvas &c, int x, int y, int half, int dir, int sailor = 0);  // y is the top of the hull
+void note(Canvas &c, int x, int y, uint16_t col);
+void fish(Canvas &c, int x, int y, int kind, int dir);
+void keepsake(Canvas &c, Keep k, int x, int y);
+
+// scenes.cpp
+void go_icon(Canvas &c, Go what, int x, int y);  // 20x16 round its middle
+void schoolhouse(Canvas &c, int x, bool n);
+void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st);  // stands on y, who looks out
+void pasts(Canvas &c, const Game &g, int cam);     // those in space, as stars
+void scene(Canvas &c, const Game &g, const Input &in);
+}  // namespace draw

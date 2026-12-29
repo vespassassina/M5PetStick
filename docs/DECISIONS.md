@@ -1,4 +1,9 @@
 # Decisions
+
+- 2026-12-30: He never dies and nothing wipes him. An elder finds a ship that waits; it goes only when you put him in and press again. A+B for 3 s calls the ship at any age, where it used to start over. House, finds and caps stay; he stays as a star. Why: a pet you love must not be lost to a slip of the thumb.
+- 2026-12-30: Save version 6 is version 5 with 56 bytes for the rest of his life behind it. Versions 1 to 5 still load, and a pet from before gets no party for what he already is.
+- 2026-12-30: The bottom row shows only what he can do now, five in view. Why: a grown pet can do sixteen things, a baby four.
+- 2026-12-30: Drawing split in three files: `pet.cpp` who, `scenes.cpp` away from home, `render.cpp` the island and the house.
 - 2026-12-30: nobody dies. An old pet leaves for space when you put him in the ship, and A+B no longer wipes: it calls the ship. The house and a star stay.
 - 2026-12-30: grown is now 12 days, not 7, with six stages in place of three. Eight kinds of egg, four coats.
 - 2026-12-30: one new save version, 6, for all of Sprints 7, 8 and 9. One change of format, one risk. Versions 1 to 5 load.

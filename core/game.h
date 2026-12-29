@@ -2,6 +2,7 @@
 #include <cstdint>
 #include "claude.h"
 #include "clock.h"
+#include "life.h"
 constexpr int W = 240, H = 135, WORLD = 720, MAX_APPLES = 4;
 constexpr int ROOM = 480;  // indoors, and where he stands there
 constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED = 430, HUT = 286;  // HUT: the door from outside
@@ -12,13 +13,14 @@ constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places:
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Space, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Count };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
+enum class Scene : uint8_t { None, School, Space };
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Input {
   bool a = false, b = false, c = false;  // held; c is the bottom button
@@ -42,7 +44,7 @@ struct Apple { float x, y; bool on; bool in = false; };  // in: it lies indoors
 struct Ball { float x, y, vx, vy, home; bool on, held; };
 struct Game {
   Screen screen = Screen::Eggs;
-  int species = 0;            // 0 Pip, 1 Ember, 2 Bubble
+  int species = 0;            // Pip, Ember, Bubble, Clover, Plum, Pebble, Buzz, Mochi
   float hunger = 65, energy = 10, fun = 40, love = 30;  // wants: 0 content .. 100 badly
   float x = WORLD / 2, goal = WORLD / 2;
   int dir = 1;
@@ -92,6 +94,17 @@ struct Game {
   Claude claude = Claude::Off;  // what he last knew of it
   bool work = false;          // sits with it, laptop out
   float cheer = 0;            // seconds left: it is done
+  Life l;
+  Kin nest[SPECIES + KIDS] = {0, 4, 8, 12, 16, 20, 24, 28};  // the eggs to choose from,
+  int eggs = SPECIES, egg = 0;  // how many, and which one
+  bool laid = false;          // they have their coats
+  Scene scene = Scene::None;  // he is somewhere else for a minute
+  float scene_t = 0;          // seconds since it began, at school since the sum was asked
+  int sum = 0, right = 0;     // at school: which of three, and how many he knew
+  uint8_t some = 0, more = 0, top = 0, bottom = 0;  // apples on the board, and the two answers
+  bool minus = false, good = false;
+  float told = 0;             // seconds to look at the answer
+  float boards = 0;           // seconds he sits in the ship, waiting for you
   bool wasA = false, wasB = false, wasC = false;
   uint32_t rng = 12345;
   Apple apples[MAX_APPLES] = {};
@@ -123,5 +136,5 @@ float liking(const Game &g, Act a);              // 1: as likely as any other
 void seed_traits(Game &g);
 int season(int month, bool south);               // 0 winter, 1 spring, 2 summer, 3 autumn
 float wind(const Input &in);                     // 0..1
-int age(const Game &g);                          // 0 baby, 1 young, 2 grown
+int age(const Game &g);                          // 0 small, 1 young, 2 grown
 void render(const Game &g, const Input &in, uint16_t *fb);  // RGB565, W*H
