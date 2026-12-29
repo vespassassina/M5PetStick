@@ -1,0 +1,19 @@
+# PPM frames -> one PNG contact sheet, 3x, two columns. Stdlib only.
+import glob, struct, zlib
+frames = []
+for p in sorted(glob.glob("sim/out/*.ppm")):
+    data = open(p, "rb").read().split(b"\n", 1)[1]
+    frames.append([data[y * 720:(y + 1) * 720] for y in range(135)])
+S, G = 3, 12
+W, H = 2 * 240 * S + 3 * G, 3 * 135 * S + 4 * G
+img = [bytearray(b"\x80\x80\x80" * W) for _ in range(H)]
+for i, f in enumerate(frames):
+    x0, y0 = G + (i % 2) * (240 * S + G), G + (i // 2) * (135 * S + G)
+    for y in range(135 * S):
+        row = f[y // S]
+        line = b"".join(row[x * 3:x * 3 + 3] * S for x in range(240))
+        img[y0 + y][x0 * 3:x0 * 3 + len(line)] = line
+def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+open("sim/out/sheet.png", "wb").write(b"\x89PNG\r\n\x1a\n"
+    + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(b"".join(b"\0" + bytes(r) for r in img))) + chunk(b"IEND", b""))

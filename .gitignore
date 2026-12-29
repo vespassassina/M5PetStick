@@ -1,0 +1,7 @@
+build/
+sdkconfig
+sim/out/
+*.bin
+test/t
+sim/sim
+.DS_Store
