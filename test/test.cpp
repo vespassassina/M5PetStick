@@ -3,6 +3,7 @@
 #include "../core/save.h"
 #include "../core/qr.h"
 #include "../core/sense.h"
+#include "../core/voice.h"
 #include "../core/web.h"
 #include <cmath>
 #include <cstdio>
@@ -26,7 +27,7 @@ static void eggs() {
   CHECK(g.rng != 12345); run(g, i, 1); CHECK(g.screen == Screen::Eggs);
 }
 static void sleep() {  // S2.1
-  Game g = island(); Input i = at(23); run(g, i, 1); CHECK(g.asleep); float x = g.x;
+  Game g = island(); Input i = at(23); run(g, i, 60); CHECK(g.asleep); float x = g.x;
   i.tilt = 1; run(g, i, 20); CHECK(g.x == x);
   g = island(); i = {}; i.tilt = 1; x = g.x; run(g, i, 1); CHECK(g.x > x + 10); run(g, i, 60); CHECK(g.x < WORLD - 40);
 }
@@ -56,7 +57,7 @@ static void food() {  // S2.4
 }
 static void petting() {  // S2.5
   Game g = island(); g.love = 80; use(g, Tool::Hand); CHECK(g.love < 60 && g.heart > 0);
-  g = island(); run(g, at(23), 1); g.love = 80; use(g, Tool::Hand, at(23));
+  g = island(); run(g, at(23), 60); g.love = 80; use(g, Tool::Hand, at(23));
   CHECK(g.love > 79 && g.heart == 0 && g.smile > 0);
 }
 static void tools() {  // S2.6
@@ -67,8 +68,8 @@ static void tools() {  // S2.6
   press(g, false); CHECK(g.tools > 0 && g.tool == Tool::Apple);
   for (float x : {60.f, 360.f, 660.f}) for (int d : {-1, 1}) {
     g = island(); g.fun = 80; g.x = g.goal = x; g.dir = d; use(g, Tool::Ball); CHECK(g.ball.on);
-    bool held = false; for (int k = 0; k < 400; k++) { update(g, {}, .05f); held |= g.ball.held; }
-    CHECK(held && !g.ball.on && g.fun < 55 && std::fabs(g.x - x) < 130);
+    bool held = false; int k = 0; for (; k < 400 && g.ball.on; k++) { update(g, {}, .05f); held |= g.ball.held; }
+    CHECK(held && k < 400 && g.fun < 55 && g.x == x);  // back where you threw it from
   }
 }
 static void greeting() {  // S2.7, S2.12
@@ -91,10 +92,15 @@ static void saving() {  // S2.8
   uint8_t buf[SAVE_SIZE]; pack(g, 5000000000LL, buf);
   Game r; CHECK(unpack(buf, SAVE_SIZE, r, when) && when == 5000000000LL);
   CHECK(r.species == 1 && r.hunger == 11 && r.energy == 22 && r.fun == 33 && r.love == 44 && r.x == 200 && r.grass == .5f);
+  // version 2, as the second firmware wrote it: nothing lost
+  { uint8_t v2[40] = {2, 1, 0, 0}; float f[5] = {11, 22, 33, 44, 200}; memcpy(v2 + 4, f, 20); int64_t w = 7000; memcpy(v2 + 32, &w, 8);
+    Game o; CHECK(unpack(v2, 40, o, when) && when == 7000 && o.species == 1 && o.hunger == 11 && o.love == 44 && o.x == 200 && !o.inside && o.kept == 1); }
+  { Game o = g, q; o.life = 700000; o.fed = 12; o.petted = 65535; o.fetched = 3; o.kept = 0x55; o.seen = 2; o.inside = true; o.x = SOFA;
+    uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 3; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 2;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 4; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 3;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -197,9 +203,100 @@ static void setup() {  // hold A 3 s
   i.a = true; run(g, i, 3.2f); i.a = false; run(g, i, 1); press(g, false); CHECK(g.screen == Screen::Island);
   g = island(); i = {}; i.b = true; run(g, i, 2.5f); i.a = true; run(g, i, 2); CHECK(g.screen == Screen::Island);  // new egg needs its own 3 s
 }
+static void home() {  // S3.1, S3.2: he lives, we follow
+  // bedtime: he walks home and gets into bed, from anywhere
+  for (float x : {60.f, 360.f, 660.f}) {
+    Game g = island(); g.x = g.goal = x; Input n = at(22); update(g, n, .05f); CHECK(!g.asleep && !g.inside);
+    run(g, n, 60); CHECK(g.inside && g.asleep && g.x == BED);
+    run(g, at(8), 1); CHECK(!g.asleep && g.inside);           // morning: he gets up at home
+  }
+  // away at night, or a restart: he is in bed at once
+  Game g = island(); elapse(g, 50, 23); run(g, at(23), .1f); CHECK(g.asleep && g.inside && g.x == BED);
+  g = island(); g.inside = true; g.x = g.goal = SOFA; Input t; t.tilt = 1; run(g, t, 60); CHECK(g.x <= ROOM && g.inside);
+  // each thing feeds its want, once it is bad enough that you did not come
+  struct { float Game::*want; float spot; } feeds[] = {{&Game::hunger, STOVE}, {&Game::fun, SOFA}, {&Game::love, FIRE}};
+  for (auto &f : feeds) {
+    g = island(); g.*f.want = 90; bool there = false;
+    for (int k = 0; k < 1600; k++) { update(g, {}, .05f); there |= g.inside && g.doing > 0 && g.x == f.spot; }
+    CHECK(there && g.*f.want < 60);
+  }
+  g = island(); g.hunger = 70; run(g, {}, 20); CHECK(g.hunger > 69);  // before that it is yours to feed him
+  // a day with no input: every want met, in and out
+  g = island(); bool in = false, out = false, did[3] = {}; float worst = 0;
+  for (int k = 0; k < 14 * 3600 * 5; k++) {
+    update(g, at(7 + k / 18000), .2f); in |= g.inside; out |= !g.inside;
+    if (g.doing > 0) for (int s = 0; s < 3; s++) did[s] |= g.x == feeds[s].spot;
+    worst = std::max({worst, g.hunger, g.fun, g.love, g.energy});
+  }
+  CHECK(in && out && did[0] && did[1] && did[2] && worst < 95);
+  // rain keeps him in more than sun does
+  int wet = 0, dry = 0; Game a = island(), b = a; Input r; r.sky = Sky::Storm;
+  for (int k = 0; k < 72000; k++) { a.hunger = a.fun = a.love = a.energy = b.hunger = b.fun = b.love = b.energy = 30; update(a, r, .05f); update(b, {}, .05f); wet += a.inside; dry += b.inside; }
+  CHECK(wet > dry * 3 / 2 && dry > 0);
+  // food and ball work indoors, and nothing crosses the wall
+  g = island(); g.inside = true; g.x = g.goal = SOFA; g.hunger = 60; use(g, Tool::Apple); CHECK(g.apples[0].in); run(g, {}, 15); CHECK(g.hunger < 40);
+  g = island(); g.hunger = 60; g.apples[0] = {200, 108, true, true}; run(g, {}, 20); CHECK(g.hunger > 59);
+  for (float x : {40.f, 240.f, BED}) { g = island(); g.inside = true; g.fun = 80; g.x = g.goal = x; use(g, Tool::Ball); run(g, {}, 20); CHECK(!g.ball.on && g.fun < 55); }
+}
+static void growing() {
+  Game g = island(); CHECK(home_level(g) == 0 && age(g) == 0); auto small = pic(g);
+  int last = 0; Game h = g; h.inside = true; h.x = h.goal = FIRE;
+  std::vector<std::vector<uint16_t>> seen{pic(h)};
+  for (int d = 1; d <= 8; d++) {
+    elapse(g, 24 * 3600, 12); CHECK(home_level(g) >= last);
+    if (home_level(g) > last) { h.life = g.life; seen.push_back(pic(h)); CHECK(seen.back() != seen[seen.size() - 2]); }
+    last = home_level(g);
+  }
+  CHECK(last == 3 && age(g) == 2);
+  Game c = island(); elapse(c, 30.f * 24 * 3600, 12); CHECK(age(c) == 2);        // he grows while you are gone
+  // new things at home are shown off once
+  g = island(); g.life = 2 * 86400; g.inside = true; g.x = g.goal = SOFA; run(g, {}, .1f); CHECK(g.party > 0); run(g, {}, 10); CHECK(g.party == 0 && g.seen == home_level(g));
+}
+static void mementos() {
+  Game g = island(); CHECK(g.kept == 1);  // his eggshell
+  g.fed = 9; g.hunger = 60; use(g, Tool::Apple); run(g, {}, 20); CHECK(g.kept & 1 << int(Keep::Apple)); CHECK(g.fed == 10);
+  g = island(); g.petted = 19; use(g, Tool::Hand); run(g, {}, .1f); CHECK(g.kept & 1 << int(Keep::Heart) && g.found > 0);
+  run(g, {}, 6); CHECK(g.found == 0);
+  g = island(); g.fetched = 9; g.fun = 80; use(g, Tool::Ball); run(g, {}, 20); CHECK(g.kept & 1 << int(Keep::Ball));
+  g = island(); Input s; s.sky = Sky::Snow; run(g, s, 1); CHECK(g.kept & 1 << int(Keep::Snow));
+  g = island(); s.sky = Sky::Storm; run(g, s, 1); CHECK(g.kept & 1 << int(Keep::Storm));
+  g = island(); g.life = 7 * 86400; run(g, {}, 1); CHECK(g.kept & 1 << int(Keep::Photo));
+  g = island(); g.life = 30 * 86400; run(g, {}, 20); CHECK(g.kept & 1 << int(Keep::Star));
+  g.inside = true; g.x = g.goal = SHELF; g.moving = false; auto full = pic(g); g.kept = 1; CHECK(pic(g) != full);
+}
+static void talking() {  // every meaning sounds different; asleep he is silent
+  std::vector<std::vector<int>> all;
+  for (int s = 1; s < int(Sound::Count); s++) {
+    std::vector<int> v; bool sweeps = false; const float len = voice_length(Sound(s)); CHECK(len > .1f && len < 2);
+    for (float t = 0; t < len; t += .01f) { const int hz = voice(Sound(s), 0, 0, t); CHECK(hz == 0 || (hz >= 200 && hz <= 6000)); if (!v.empty() && hz && v.back() && hz != v.back()) sweeps = true; v.push_back(hz); }
+    CHECK(sweeps && voice(Sound(s), 0, 0, len + .01f) == 0); for (auto &o : all) CHECK(o != v); all.push_back(v);
+  }
+  CHECK(voice_length(Sound::None) == 0 && voice(Sound::None, 0, 0, 0) == 0);
+  CHECK(voice(Sound::Hello, 1, 0, .01f) < voice(Sound::Hello, 0, 0, .01f) && voice(Sound::Hello, 2, 0, .01f) > voice(Sound::Hello, 0, 0, .01f));
+  auto says = [](Game g, float s, Input i = {}) { std::vector<int> n(size_t(Sound::Count), 0); for (float t = 0; t < s; t += .05f) { g.sound = Sound::None; update(g, i, .05f); n[int(g.sound)]++; } return n; };
+  Game g = island(); g.hunger = 70; auto n = says(g, 60); CHECK(n[int(Sound::Hungry)] >= 2 && n[int(Sound::Hungry)] <= 6);
+  g = island(); g.fun = 70; CHECK(says(g, 5)[int(Sound::Bored)] == 1);
+  g = island(); g.love = 70; CHECK(says(g, 5)[int(Sound::Lonely)] == 1);
+  g = island(); CHECK(says(g, 120)[int(Sound::Chat)] >= 2);
+  g = island(); run(g, at(23), 60); CHECK(g.asleep); n = says(g, 300, at(23)); CHECK(n[0] == 6000 || n[0] == 6001);
+  CHECK(says(island(), 60, at(23))[int(Sound::Night)] == 1);
+  g = island(); g.tools = 3; g.tool = Tool::Hand; g.love = 80; Input a; a.a = true; update(g, a, .05f); CHECK(g.talk > 0);
+}
+static void corners() {
+  for (bool in : {false, true}) for (float tilt : {-1.f, 1.f}) {  // tilted to the wall, he can leave it again
+    Game g = island(); g.inside = in; g.x = g.goal = 200; Input i; i.tilt = tilt; run(g, i, 45);
+    const float x = g.x; float far = 0;
+    for (int k = 0; k < 2400; k++) { g.hunger = g.energy = g.fun = g.love = 30; update(g, {}, .05f); if (g.inside != in) far = 99; else far = std::max(far, std::fabs(g.x - x)); }
+    CHECK(far > 10);
+  }
+  Game g = island(); g.inside = g.cross = true; g.x = g.goal = 60; Input s; s.sky = Sky::Storm; run(g, s, 10); CHECK(g.inside);  // a storm changes his mind
+  g = island(); g.inside = true; g.x = g.goal = BED; g.party = 3; run(g, at(23), 5); CHECK(g.asleep && g.party == 0);
+  g = island(); uint8_t b[SAVE_SIZE]; pack(g, 1, b); const uint32_t old = 0xFFFFFFFF; memcpy(b + 28, &old, 4);  // a broken age
+  int64_t w; CHECK(unpack(b, sizeof b, g, w) && g.life < 4e9);
+}
 int main() {
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
-  forms(); weather(); portal(); codes(); setup();
+  forms(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   puts("all tests passed");
 }

@@ -46,7 +46,7 @@ int main() {
   g.sulk = 0; g.hug = 2; g.front = true; shot(g, day, "14-hug");
   Input low = day; low.battery = 9;
   g = at(2, 360); g.t = .5f; shot(g, low, "15-battery");
-  g = at(1, 290); g.asleep = true; g.smile = 1; shot(g, night, "16-night");
+  g = at(1, BED); g.inside = g.asleep = true; g.smile = 1; shot(g, night, "16-night");
   g.screen = Screen::Clock; g.field = 1; shot(g, day, "17-clock");
   Input w = day;
   g = at(2, 520);
@@ -55,7 +55,7 @@ int main() {
   w.sky = Sky::Fog; shot(g, w, "20-fog");
   w.sky = Sky::Overcast; shot(g, w, "21-overcast");
   w.sky = Sky::Clear; w.hour = 19; shot(g, w, "22-dusk");
-  w = night; w.sky = Sky::Snow; g.asleep = true; shot(g, w, "23-snow-night");
+  w = night; w.sky = Sky::Snow; shot(g, w, "23-snow-night");
   w.sky = Sky::Storm; g.t = 9.1f; shot(g, w, "24-storm-night");
   uint8_t code[QR * QR];
   qr("WIFI:T:WPA;S:Stickagotchi;P:40718265;;", code);
@@ -64,4 +64,27 @@ int main() {
   w.link = Link::Busy; shot(g, w, "26-setup-busy");
   w.link = Link::Ok; shot(g, w, "27-setup-ok");
   w.link = Link::Bad; shot(g, w, "28-setup-bad");
+  // his home, at each stage
+  const float days[4] = {.5f, 1.5f, 4, 8};
+  auto home = [&](int level, float x) {
+    Game h = at(1, x);
+    h.inside = true;
+    h.life = days[level] * 86400;
+    h.kept = level == 3 ? 255 : level == 2 ? 0x37 : level == 1 ? 3 : 1;
+    return h;
+  };
+  int n = 29;
+  auto next = [&](const char *what) { return std::to_string(n++) + "-" + what; };
+  for (int l = 0; l < 4; l++)
+    for (float x : {SOFA, SHELF, BED}) shot(home(l, x), day, next(("home" + std::to_string(l)).c_str()).c_str());
+  for (int l = 0; l < 4; l++) { g = home(l, BED); g.asleep = true; shot(g, night, next("asleep").c_str()); }
+  for (int l : {0, 3}) for (int k = 0; k < 4; k++) { g = home(l, BED); g.asleep = true; g.t = 12.3f + k * 16; shot(g, night, next("dream").c_str()); }
+  for (int l : {0, 3}) for (float x : {SOFA, FIRE, SHELF, STOVE}) { g = home(l, x); g.doing = 5; shot(g, day, next("busy").c_str()); }
+  for (int l : {1, 2}) { g = home(l, FIRE); g.doing = 5; shot(g, night, next("evening").c_str()); }
+  g = home(2, SOFA); w = day; w.sky = Sky::Rain; shot(g, w, next("rain-in").c_str());
+  g = home(3, FIRE); g.party = 3; g.front = true; shot(g, day, next("new").c_str());
+  g = home(2, SHELF); g.found = 2; g.gift = Keep::Snow; shot(g, day, next("found").c_str());
+  g = home(2, DOOR); g.door = .25f; shot(g, day, next("wipe").c_str());
+  for (int l = 0; l < 4; l++) { g = at(l % 3, 330); g.life = days[l] * 86400; shot(g, l == 3 ? night : day, next("hut").c_str()); }
+  for (int s = 0; s < 3; s++) { g = at(s, 240); g.life = 8 * 86400; g.talk = 1; g.t = 1.2f; shot(g, day, next("grown").c_str()); }
 }

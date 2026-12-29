@@ -11,10 +11,11 @@ constexpr uint16_t C(uint32_t h) {
 struct Canvas {
   uint16_t *fb;
   int zoom = 1, ox = 0, oy = 0;  // bigger around one point
+  int x0 = 0, y0 = 0, x1 = W, y1 = H;  // nothing is drawn outside
   void rect(int x, int y, int w, int h, uint16_t c) {
     if (zoom > 1) { x = ox + (x - ox) * zoom; y = oy + (y - oy) * zoom; w *= zoom; h *= zoom; }
-    for (int j = std::max(0, y); j < std::min(H, y + h); j++)
-      for (int i = std::max(0, x); i < std::min(W, x + w); i++) fb[j * W + i] = c;
+    for (int j = std::max(y0, y); j < std::min(y1, y + h); j++)
+      for (int i = std::max(x0, x); i < std::min(x1, x + w); i++) fb[j * W + i] = c;
   }
   void oval(int cx, int cy, int rx, int ry, uint16_t c) {
     for (int y = -ry; y <= ry; y++) {
@@ -34,7 +35,7 @@ constexpr uint16_t INK = C(0x222222), BLUSH = C(0xf5a3a3), WHITE = C(0xffffff), 
 
 enum class Face { Normal, Smile, Back, Yawn, No };
 
-void creature(Canvas &c, int sp, int x, int y, bool asleep, bool moving, bool eating, float t, int dir,
+void creature(Canvas &c, int sp, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,
               Face face = Face::Normal) {
   const Look &l = LOOKS[sp];
   if (face == Face::No) dir = int(t * 6) % 2 ? 3 : -3;
@@ -87,7 +88,27 @@ void creature(Canvas &c, int sp, int x, int y, bool asleep, bool moving, bool ea
     }
     c.rect(x - 10, y + 1, 3, 2, BLUSH);
     c.rect(x + 8, y + 1, 3, 2, BLUSH);
-    c.rect(x - 1, y + 2, 3, eating && int(t * 8) % 2 ? 4 : 1, INK);
+    c.rect(x - 1, y + 2, 3, mouth && int(t * 8) % 2 ? 4 : 1, INK);
+  }
+}
+
+void dress(Canvas &c, int sp, int x, int y, int age, bool bed) {  // he wears more as he grows
+  static constexpr uint16_t WOOL[3] = {C(0xd8483b), C(0x2f8f8a), C(0xffc93b)};
+  static constexpr uint16_t KNIT[3] = {C(0xb0352c), C(0x24706c), C(0xe0a520)};
+  if (age >= 1 && !bed) {
+    c.rect(x - 10, y + 5, 21, 3, WOOL[sp]);
+    c.rect(x - 9, y + 8, 19, 1, KNIT[sp]);
+    c.rect(x + 5, y + 8, 4, 6, WOOL[sp]);
+    c.rect(x + 5, y + 14, 4, 1, KNIT[sp]);
+  }
+  if (bed) {  // nightcap
+    for (int i = 0; i < 9; i++) c.rect(x - 7 + i, y - 8 - i, 15 - i * 3 / 2, 1, C(0x5b78d8));
+    c.rect(x - 8, y - 8, 17, 3, WHITE);
+    c.oval(x + 7, y - 15, 2, 2, WHITE);
+  } else if (age >= 2) {
+    c.oval(x, y - 10, 8, 4, WOOL[sp]);
+    c.rect(x - 9, y - 9, 19, 3, KNIT[sp]);
+    c.oval(x, y - 15, 2, 2, WHITE);
   }
 }
 
@@ -151,6 +172,47 @@ void moon(Canvas &c, int x, int y, uint16_t around) {
   c.oval(x, y, 6, 6, C(0x6d7fd0));
   c.oval(x + 3, y - 2, 5, 5, around);
 }
+void keepsake(Canvas &c, Keep k, int x, int y) {  // 11 wide, stands on y
+  switch (k) {
+    case Keep::Egg:
+      c.oval(x, y - 4, 5, 4, C(0xfff1dc));
+      for (int i = 0; i < 6; i++) c.rect(x - 5 + i * 2, y - 7 - i % 2 * 2, 2, 3, C(0xfff1dc));
+      c.rect(x - 2, y - 3, 2, 2, C(0xe8a070));
+      break;
+    case Keep::Apple:  // of gold
+      c.oval(x, y - 4, 4, 4, C(0xffc93b));
+      c.rect(x - 2, y - 6, 2, 2, C(0xfff3b0));
+      c.rect(x, y - 10, 1, 3, C(0x3f8f34));
+      break;
+    case Keep::Ball: ball(c, x, y - 5); break;
+    case Keep::Heart: heart(c, x, y - 7); break;
+    case Keep::Storm:  // a bolt in a jar
+      c.rect(x - 4, y - 10, 9, 10, C(0x33406e));
+      c.rect(x - 3, y - 12, 7, 2, C(0xb98a4a));
+      for (int i = 0; i < 4; i++) { c.rect(x + 1 - i / 2, y - 9 + i, 2, 1, YELLOW); c.rect(x + 1 - i / 2, y - 5 + i, 2, 1, YELLOW); }
+      c.rect(x - 2, y - 6, 5, 1, YELLOW);
+      break;
+    case Keep::Snow:  // a snow globe
+      c.oval(x, y - 7, 5, 5, C(0x9fd8f0));
+      c.oval(x, y - 4, 4, 2, WHITE);
+      c.rect(x - 1, y - 8, 3, 3, WHITE);
+      c.rect(x - 4, y - 2, 9, 2, C(0x8a5a32));
+      break;
+    case Keep::Star:
+      c.rect(x - 1, y - 11, 3, 3, YELLOW);
+      c.rect(x - 5, y - 8, 11, 2, YELLOW);
+      c.rect(x - 3, y - 6, 7, 3, YELLOW);
+      c.rect(x - 4, y - 3, 3, 2, YELLOW);
+      c.rect(x + 2, y - 3, 3, 2, YELLOW);
+      break;
+    case Keep::Photo:  // you two
+      c.rect(x - 5, y - 11, 11, 11, C(0xb98a4a));
+      c.rect(x - 4, y - 10, 9, 9, C(0xcdeefb));
+      c.oval(x - 1, y - 4, 2, 2, C(0xf2822e));
+      c.rect(x + 2, y - 7, 2, 2, RED);
+      break;
+  }
+}
 void bubble(Canvas &c, int x, int y, int w, int h) {
   c.rect(x + 2, y, w - 4, h, WHITE);
   c.rect(x, y + 2, w, h - 4, WHITE);
@@ -202,17 +264,17 @@ void setup_face(Canvas &c, const Game &g, const Input &in) {  // scan it, or typ
     if (in.qr[i]) c.rect(W - H + 10 + i % QR * 4, 10 + i / QR * 4, 4, 4, 0);
 }
 
-void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk) {
+void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk, int sun = 202, int low = 74) {
   const bool grey = in.sky >= Sky::Overcast;
   const uint16_t air = n ? (grey ? C(0x20263c) : C(0x141a3a)) : grey ? C(0x93a4b5) : dusk ? C(0xf7a072) : C(0x8fd3f4);
   c.rect(0, 0, W, 74, air);
-  if (dusk && !grey) c.rect(0, 48, W, 26, C(0xffc98a));
+  if (dusk && !grey) c.rect(0, low - 26, W, 26, C(0xffc98a));
   if (n && !grey) {
-    c.oval(202, 20, 9, 9, C(0xf4f1d0));
-    c.oval(198, 17, 8, 8, air);
+    c.oval(sun, 20, 9, 9, C(0xf4f1d0));
+    c.oval(sun - 4, 17, 8, 8, air);
     for (int i = 0; i < 30; i++) c.rect((i * 67) % 236, (i * 23) % 61, 1, 1, C(0xcfd6ff));
   } else if (!grey) {
-    c.oval(202, dusk ? 58 : 20, 10, 10, dusk ? C(0xfff0b0) : YELLOW);
+    c.oval(sun, dusk ? low - 16 : 20, 10, 10, dusk ? C(0xfff0b0) : YELLOW);
   }
   const int clouds = in.sky == Sky::Clear ? (n ? 0 : 3) : in.sky == Sky::Clouds ? 6 : 9;
   const uint16_t puff = n ? C(0x39415e) : grey ? C(0xb9c5d1) : dusk ? C(0xffe3cf) : WHITE;
@@ -250,13 +312,43 @@ void tool_row(Canvas &c, const Game &g) {
   ball(c, 147, 18);
 }
 
-void island(Canvas &c, const Game &g, const Input &in) {
+struct Light { bool n, dusk; };
+Light light(const Input &in) {
   const int m = in.hour * 60 + in.now.mi;
   const bool n = m < in.rise - 30 || m >= in.set + 30;
-  const bool dusk = !n && (m < in.rise + 30 || m >= in.set - 30);
-  const bool snow = in.sky == Sky::Snow;
+  return {n, !n && (m < in.rise + 30 || m >= in.set - 30)};
+}
+
+void hut(Canvas &c, const Game &g, int x, bool n) {  // the door stays where it is, the house grows round it
+  const int lv = home_level(g);
+  const uint16_t wall = n ? C(0x4f3926) : lv < 1 ? C(0xc58a52) : C(0xf0dcb8), roof = n ? C(0x57241c) : C(0xb5452f);
+  const uint16_t lit = n ? C(0xffcf5a) : C(0x8fd3f4), wood = n ? C(0x33241a) : C(0x8a5a32);
+  const int l = lv < 2 ? 0 : 14, r = lv < 1 ? 32 : lv < 3 ? 42 : 56, top = lv < 3 ? 86 : 80;
+  c.rect(x + r - 11, top - 16, 6, 14, n ? C(0x3a3a44) : C(0x8d8d98));  // chimney
+  for (int i = 0; i < 4; i++) {
+    const float k = std::fmod(g.t * .35f + i * .25f, 1.f);
+    c.oval(x + r - 8 + int(k * 9), top - 19 - int(k * 22), 1 + int(k * 3), 1 + int(k * 3), n ? C(0x4a5270) : C(0xe6ecf2));
+  }
+  c.rect(x - l, top, l + r, 106 - top, wall);
+  for (int i = 0; i < 13; i++) c.rect(x - l - 4 + i * 3 / 2, top - i, l + r + 8 - i * 3, 1, roof);
+  c.rect(x + 11, 92, 10, 14, n ? C(0xffcf5a) : C(0x5a3a22));
+  auto window = [&](int wx) {
+    c.rect(wx, 90, 9, 8, wood);
+    c.rect(wx + 1, 91, 7, 6, lit);
+    c.rect(wx + 4, 91, 1, 6, wood);
+  };
+  if (lv >= 1) window(x + 27);
+  if (lv >= 2) {
+    window(x - 9);
+    for (int k : {27, -9}) for (int i = 0; i < 3; i++) c.rect(x + k + i * 3, 98, 2, 2, n ? C(0x7a4a6a) : C(0xff6fa8));
+  }
+  if (lv >= 3) window(x + 42);
+}
+
+int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
+  const bool n = o.n, snow = in.sky == Sky::Snow;
   const int cam = std::clamp(int(g.x) - W / 2, 0, WORLD - W);
-  sky(c, g, in, cam, n, dusk);
+  sky(c, g, in, cam, n, o.dusk);
   c.rect(0, 74, W, H - 74, n ? C(0x10305c) : C(0x2a9fd6));
   for (int i = 0; i < 30; i++)
     c.rect((i * 41 + int(g.t * 6)) % 250 - 8, 78 + (i * 17) % 56, 6, 1, n ? C(0x2b5288) : C(0x7fd0ee));
@@ -277,31 +369,285 @@ void island(Canvas &c, const Game &g, const Input &in) {
   tree(c, sx(455), n);
   palm(c, sx(625), n);
   c.oval(sx(548), 108, 26, 8, n ? C(0x1a3f6e) : C(0x55bce8));  // pond
-  int hx = sx(270);                                            // hut
-  c.rect(hx, 86, 32, 20, n ? C(0x4f3926) : C(0xc58a52));
-  for (int i = 0; i < 13; i++) c.rect(hx - 4 + i * 1.5f, 86 - i, 40 - i * 3, 1, n ? C(0x57241c) : C(0xb5452f));
-  c.rect(hx + 11, 92, 10, 14, n ? C(0xffcf5a) : C(0x5a3a22));
+  hut(c, g, sx(270), n);
+  return cam;
+}
+
+constexpr uint16_t shade(uint16_t p, int r, int g, int b) {  // each out of 16
+  return ((p >> 11) * r >> 4) << 11 | ((p >> 5 & 63) * g >> 4) << 5 | ((p & 31) * b >> 4);
+}
+constexpr uint16_t dim(uint16_t p) { return shade(p, 8, 8, 11); }
+
+constexpr uint16_t WOOD = C(0x8a5a32), DARK = C(0x5a3a22), PALE = C(0xb98a4a), STONE = C(0x8d8d98), SOOT = C(0x2a2320);
+
+void fire(Canvas &c, int x, int y, int size, float t) {
+  static constexpr uint16_t HEAT[3] = {C(0xe8542b), C(0xff9a35), C(0xffe27a)};
+  c.rect(x - size, y - 2, size * 2 + 1, 3, DARK);
+  for (int k = 0; k < 3; k++)
+    for (int i = -size + k * 2; i <= size - k * 2; i++) {
+      const float edge = 1 - std::fabs(float(i)) / (size + 1);
+      const int h = edge * (size * 2 - k * size / 2) * (.75f + .25f * std::sin(t * (9 + k) + i * 1.7f));
+      c.rect(x + i, y - 2 - h, 1, h, HEAT[k]);
+    }
+}
+
+int hearth(int lv) { return lv < 3 ? 226 : 230; }
+
+int indoors(Canvas &c, const Game &g, const Input &in, Light o) {
+  const int lv = home_level(g), cam = std::clamp(int(g.x) - W / 2, 0, ROOM - W);
+  auto sx = [&](float wx) { return int(wx) - cam; };
+  constexpr int FLOOR = 94;
+  static constexpr uint16_t WALL[4] = {C(0xa9763f), C(0xf5dab4), C(0xcfe3cf), C(0xf3d3c4)};
+  static constexpr uint16_t LINE[4] = {C(0x936434), C(0xecd0a2), C(0xbfd8c0), C(0xeac3b2)};
+  static constexpr uint16_t CLOTH[4] = {C(0x9a7a4a), C(0xc9556a), C(0x3f8f8a), C(0x7a5bb0)};
+  c.rect(0, 0, W, FLOOR, WALL[lv]);
+  if (lv == 0) for (int y = 12; y < FLOOR; y += 14) c.rect(0, y, W, 1, LINE[0]);  // bare planks
+  else for (int x = 6; x < ROOM; x += 20) c.rect(sx(x), 0, lv == 2 ? 8 : 3, FLOOR, LINE[lv]);
+  if (lv > 0) c.rect(0, FLOOR - 5, W, 5, lv == 3 ? WHITE : PALE);
+  c.rect(0, FLOOR, W, H - FLOOR, lv < 3 ? C(0xa9703a) : C(0x9a5f35));
+  for (int y = FLOOR; y < H; y += 10) c.rect(0, y, W, 1, C(0x8a5629));
+  for (int x = 0; x < ROOM; x += 30) for (int k = 0; k < 4; k++) c.rect(sx(x + k * 17), FLOOR + k * 10, 1, 10, C(0x8a5629));
+
+  // the window: the same sky as outside
+  const int ww = lv < 1 ? 30 : lv < 3 ? 42 : 60, wx = sx(SOFA) - ww / 2, wy = 12, wh = lv < 1 ? 30 : 42;
+  c.rect(wx - 3, wy - 3, ww + 6, wh + 6, lv == 3 ? WHITE : WOOD);
+  c.x0 = std::max(0, wx); c.x1 = std::min(W, wx + ww); c.y0 = wy; c.y1 = wy + wh;
+  sky(c, g, in, cam, o.n, o.dusk, wx + ww / 2 + 9, 54);
+  c.rect(0, wy + wh - 10, W, 10, o.n ? C(0x10305c) : C(0x2a9fd6));
+  falling(c, g, in, -99);
+  c.x0 = c.y0 = 0; c.x1 = W; c.y1 = H;
+  c.rect(wx + ww / 2 - 1, wy, 2, wh, lv == 3 ? WHITE : WOOD);
+  c.rect(wx - 5, wy + wh + 3, ww + 10, 2, lv == 3 ? WHITE : DARK);
+  if (lv >= 1) {
+    c.rect(wx - 10, wy - 6, ww + 20, 2, DARK);
+    for (int i = 0; i < wh + 4; i++) {
+      const int w = 11 - (i > 18 && i < 30 ? 3 : 0);
+      c.rect(wx - 8, wy - 4 + i, w, 1, CLOTH[lv]);
+      c.rect(wx + ww + 8 - w, wy - 4 + i, w, 1, CLOTH[lv]);
+    }
+  }
+
+  // door
+  c.rect(sx(DOOR) - 13, 52, 27, 52, DARK);
+  c.rect(sx(DOOR) - 11, 54, 23, 50, lv < 2 ? WOOD : C(0x3f8f6a));
+  c.oval(sx(DOOR), 66, 5, 5, o.n ? C(0x27315e) : C(0x8fd3f4));
+  c.rect(sx(DOOR) + 7, 80, 2, 3, YELLOW);
+  c.rect(sx(DOOR) - 15, 104, 31, 4, C(0x7a8a4a));  // mat
+
+  if (lv >= 1) {
+    c.oval(sx(FIRE), 117, 46, 9, CLOTH[lv]);  // rug
+    c.oval(sx(FIRE), 117, 39, 7, C(0xf6e3bd));
+    c.oval(sx(FIRE), 117, 35, 6, CLOTH[lv]);
+  }
+
+  // somewhere to sit
+  const int s = sx(SOFA);
+  if (lv == 0) {
+    c.oval(s, 108, 17, 5, C(0xb0413a));
+    c.oval(s, 106, 15, 4, C(0xd0594e));
+  } else {
+    const int hw = lv < 2 ? 18 : 31;
+    c.rect(s - hw + 2, 74, hw * 2 - 3, 24, dim(CLOTH[lv]));
+    c.rect(s - hw + 4, 76, hw * 2 - 7, 20, CLOTH[lv]);
+    c.rect(s - hw, 94, hw * 2 + 1, 12, dim(CLOTH[lv]));
+    c.rect(s - hw + 5, 93, hw * 2 - 9, 7, CLOTH[lv]);
+    for (int k : {-1, 1}) c.oval(s + k * (hw - 2), 91, 4, 5, CLOTH[lv]), c.rect(s + k * (hw - 2) - 4, 91, 9, 14, CLOTH[lv]);
+    for (int k : {-hw + 1, hw - 3}) c.rect(s + k, 106, 3, 3, DARK);
+    if (lv >= 2) c.rect(s - 24, 83, 10, 10, YELLOW), c.rect(s + 15, 83, 10, 10, WHITE);
+  }
+  if (lv >= 2) {  // plant, lamp
+    const int p = sx(74);
+    c.rect(p - 5, 94, 11, 11, C(0xc9693f));
+    for (int k : {-1, 0, 1}) c.oval(p + k * 6, 84 - (k == 0) * 7, 4, 9, k ? C(0x3f8f34) : C(0x4fae4a));
+    const int q = sx(162);
+    c.rect(q, 66, 2, 38, DARK);
+    c.rect(q - 5, 103, 12, 2, DARK);
+    for (int i = 0; i < 12; i++) c.rect(q - 3 - i / 2, 54 + i, 8 + i / 2 * 2, 1, C(0xffe9a8));
+  }
+  if (lv == 3) {  // books
+    const int b = sx(172);
+    c.rect(b, 40, 27, 65, WOOD);
+    static constexpr uint16_t SPINE[5] = {RED, C(0x3f7fd0), C(0x4fae4a), YELLOW, C(0x7a5bb0)};
+    for (int r = 0; r < 4; r++) {
+      c.rect(b + 2, 43 + r * 15, 23, 13, DARK);
+      for (int i = 0; i < 6 - r % 2; i++) c.rect(b + 3 + i * 4 - (r % 2 && i > 3), 45 + r * 15 + (i * r) % 3, 3, 11 - (i * r) % 3, SPINE[(i * 2 + r) % 5]);
+    }
+  }
+
+  // fireplace
+  const int f = sx(hearth(lv)), hw = lv < 1 ? 14 : lv < 3 ? 19 : 23;
+  const uint16_t brick = lv < 1 ? STONE : lv < 3 ? C(0xb5563f) : C(0xe9e2d8), joint = lv < 1 ? C(0x75757f) : lv < 3 ? C(0x96442f) : C(0xcfc6ba);
+  c.rect(f - hw + 7, 0, hw * 2 - 13, 68, brick);
+  c.rect(f - hw, 68, hw * 2 + 1, 38, brick);
+  for (int y = 4; y < 106; y += 6) {
+    const int w = y < 68 ? hw - 7 : hw;
+    c.rect(f - w, y, w * 2 + 1, 1, joint);
+    for (int x = -w + (y % 12 ? 3 : 8); x < w; x += 10) c.rect(f + x, y, 1, 6, joint);
+  }
+  c.oval(f, 86, hw - 6, 9, SOOT);
+  c.rect(f - hw + 6, 86, hw * 2 - 11, 20, SOOT);
+  fire(c, f, 104, hw - 10, g.t);
+  c.rect(f - hw - 3, 64, hw * 2 + 7, 5, lv < 1 ? C(0x75757f) : WOOD);
+  c.rect(f - hw - 2, 106, hw * 2 + 5, 3, lv < 1 ? C(0x75757f) : STONE);
+  if (lv == 3) {  // on the mantel
+    c.rect(f - 15, 57, 3, 7, WHITE); c.rect(f - 14, 54, 1, 3, C(0xff9a35));
+    c.rect(f + 13, 57, 3, 7, WHITE); c.rect(f + 14, 54, 1, 3, C(0xff9a35));
+    c.rect(f - 10, 34, 21, 17, YELLOW); c.rect(f - 8, 36, 17, 13, C(0x8fd3f4));
+    c.oval(f, 47, 6, 3, C(0x69b84a)); c.rect(f - 8, 47, 17, 2, C(0x2a9fd6));
+  }
+
+  // his shelf
+  for (int r = 0; r < 2; r++) {
+    c.rect(sx(SHELF) - 30, 45 + r * 20, 61, 3, lv < 1 ? DARK : WOOD);
+    for (int k : {-24, 22}) c.rect(sx(SHELF) + k, 48 + r * 20, 2, 3, DARK);
+  }
+  for (int k = 0; k < 8; k++)
+    if (g.kept >> k & 1) keepsake(c, Keep(k), sx(SHELF) - 22 + k % 4 * 15, 45 + k / 4 * 20);
+
+  // kitchen
+  const int k = sx(STOVE + 28);
+  const uint16_t iron = lv < 1 ? C(0x4a4a55) : lv < 3 ? C(0x5b6480) : C(0xd9e2ea);
+  if (lv < 1) c.rect(k + 6, 0, 5, 76, C(0x3a3a44));  // stove pipe
+  c.rect(k - 14, 76, 29, 29, iron);
+  c.rect(k - 15, 74, 31, 3, lv < 3 ? C(0x2c303c) : C(0x8f9bab));
+  c.rect(k - 9, 85, 19, 13, C(0x20222c));
+  c.rect(k - 6, 91, 13, 5, int(g.t * 5) % 3 ? C(0xff9a35) : C(0xe8742b));
+  for (int i = 0; i < 3; i++) c.rect(k - 8 + i * 7, 80, 2, 2, lv < 3 ? YELLOW : RED);
+  c.rect(k - 8, 65, 15, 9, lv < 3 ? C(0xa8b0c0) : RED);  // pot
+  c.rect(k - 10, 67, 19, 2, C(0x6a7284));
+  c.rect(k - 9, 64, 17, 1, C(0x6a7284));
+  if (lv >= 2) {  // cupboards
+    c.rect(k - 22, 14, 44, 24, lv < 3 ? C(0xe9c58a) : WHITE);
+    for (int i : {-21, 0}) {
+      c.rect(k + i + 1, 16, 19, 20, lv < 3 ? C(0xd9ae6c) : C(0xe6ecf2));
+      c.rect(k + i + (i ? 16 : 4), 26, 2, 3, DARK);
+    }
+  } else if (lv == 1) {
+    c.rect(k - 18, 38, 36, 3, WOOD);
+    for (int i = 0; i < 3; i++) c.rect(k - 14 + i * 11, 30, 7, 8, i == 1 ? RED : WHITE);
+  }
+
+  // bed: he lies in it, the blanket comes after him
+  const int b = sx(BED);
+  if (lv == 0) {
+    c.oval(b, 109, 27, 7, C(0xc9a245));
+    c.oval(b, 106, 24, 6, C(0xe3c265));
+    for (int i = 0; i < 12; i++) c.rect(b - 26 + i * 37 % 52, 101 + i * 5 % 10, 4, 1, C(0xb48c35));
+  } else {
+    c.rect(b - 28, 66, 57, 40, DARK);
+    c.rect(b - 26, 68, 53, 30, WOOD);
+    if (lv == 3) {  // four posts and a canopy
+      for (int p : {-30, 28}) c.rect(b + p, 22, 3, 86, DARK);
+      c.rect(b - 32, 20, 65, 7, CLOTH[3]);
+      for (int i = 0; i < 8; i++) c.oval(b - 28 + i * 8, 27, 4, 3, CLOTH[3]);
+      for (int p : {-27, 22}) c.rect(b + p, 27, 6, 40, dim(CLOTH[3]));
+    }
+    c.rect(b - 26, 86, 53, 18, WHITE);
+    c.oval(b, 84, 17, 6, C(0xe3ecf6));
+  }
+  if (lv == 3)  // fairy lights
+    for (int i = 0; i < 40; i++) {
+      static constexpr uint16_t LAMP[4] = {YELLOW, C(0xff6fa8), C(0x55c4e8), C(0x69d84a)};
+      const int y = 3 + int(4 * std::fabs(std::sin(i * .52f)));
+      c.rect(sx(i * 12), y, 12, 1, C(0x4f6a4a));
+      c.rect(sx(i * 12) + 5, y + 1, 2, 2, LAMP[(i + int(g.t * 2)) % 4]);
+    }
+  return cam;
+}
+
+void blanket(Canvas &c, const Game &g, int x, bool dark) {
+  static constexpr uint16_t WARM[4] = {C(0x8a9a5a), C(0xc9556a), C(0x3f8f8a), C(0x7a5bb0)};
+  const int lv = home_level(g), y = lv ? 93 : 105, w = lv ? 27 : 17;
+  auto col = [&](uint16_t p) { return dark ? dim(p) : p; };
+  c.rect(x - w, y, w * 2 + 1, lv ? 15 : 8, col(WARM[lv]));
+  c.rect(x - w, y, w * 2 + 1, 2, col(WHITE));
+  for (int i = 0; i < w / 5; i++) c.rect(x - w + 4 + i * 10, y + 4 + i % 2 * 4, 3, 3, col(YELLOW));
+}
+
+void lamplight(Canvas &c, const Game &g, int cam) {  // dark, but for the fire
+  const int lv = home_level(g), low = g.asleep ? 6 : 10;
+  struct { int x, y, r; } lamps[2] = {{hearth(lv) - cam, 98, 76 + int(3 * std::sin(g.t * 7)) + int(2 * std::sin(g.t * 11))},
+                                     {163 - cam, 62, lv >= 2 && !g.asleep ? 66 : 0}};
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      int k = low;
+      for (auto &l : lamps) {
+        const int d = (x - l.x) * (x - l.x) + (y - l.y) * (y - l.y), rr = l.r * l.r;
+        if (d < rr) k = std::max(k, low + (16 - low) * (rr - d) / rr);
+      }
+      uint16_t &p = c.fb[y * W + x];
+      p = shade(p, k, std::max(low, k - (k > low)), std::max(low + 2, k - 2));
+    }
+}
+
+void doing(Canvas &c, const Game &g, int px, int py) {  // busy at home
+  if (g.x == STOVE) {
+    c.rect(px - 7, py - 15, 15, 4, WHITE);  // cook's hat
+    for (int i : {-5, 0, 5}) c.oval(px + i, py - 18, 4, 4, WHITE);
+    c.rect(px + 13, py - 2, 2, 8, PALE);
+    c.oval(px + 14, py - 4, 2, 3, PALE);
+    for (int i = 0; i < 4; i++) {
+      const float k = std::fmod(g.t * .6f + i * .25f, 1.f);
+      c.oval(px + 28 + int(4 * std::sin(g.t * 2 + i * 2)), 61 - int(k * 22), 1 + int(k * 3), 1 + int(k * 2), WHITE);
+    }
+  } else if (g.x == SOFA) {
+    c.rect(px - 11, py + 5, 23, 10, C(0x3f7fd0));
+    c.rect(px - 10, py + 4, 10, 9, WHITE);
+    c.rect(px + 1, py + 4, 10, 9, WHITE);
+    for (int i = 0; i < 3; i++) c.rect(px - 8, py + 6 + i * 2, 6, 1, STONE), c.rect(px + 3, py + 6 + i * 2, 6, 1, STONE);
+    const float turn = std::fmod(g.t, 3.f);
+    if (turn < .3f) c.rect(px + 4 - int(turn * 30), py + 1, 2, 11, WHITE);
+  } else if (g.x == FIRE) {
+    c.rect(px + 9, py + 4, 7, 7, WHITE);  // something hot
+    c.rect(px + 16, py + 6, 2, 3, WHITE);
+    c.rect(px + 10, py + 5, 5, 1, WOOD);
+    c.rect(px + 11 + int(g.t * 2) % 2, py - 1, 1, 3, WHITE);
+  }
+}
+
+void wipe(Canvas &c, float k, int x, int y) {  // black but for a circle, 0 shut .. 1 open
+  const int r = k * 215;
+  for (int j = 0; j < H; j++) {
+    const int d = r * r - (j - y) * (j - y), w = d > 0 ? int(std::sqrt(float(d))) : -1;
+    c.rect(0, j, w < 0 ? W : x - w, 1, 0);
+    if (w >= 0) c.rect(x + w, j, W, 1, 0);
+  }
+}
+
+void island(Canvas &c, const Game &g, const Input &in) {
+  const Light o = light(in);
+  const int lv = home_level(g), cam = g.inside ? indoors(c, g, in, o) : outdoors(c, g, in, o);
+  const bool dark = g.inside && (o.n || g.asleep), bed = g.asleep && g.inside, busy = g.inside && g.doing > 0;
+  if (dark) lamplight(c, g, cam);
+  auto sx = [&](int wx) { return wx - cam; };
+  const uint16_t blade = o.n ? C(0x1b3a27) : C(0x3f8f34);
+  const int tall = g.inside ? 0 : std::lround(g.grass * 10);
 
   for (auto &a : g.apples)
-    if (a.on) apple(c, sx(a.x), a.y);
+    if (a.on && a.in == g.inside) apple(c, sx(a.x), a.y);
   const int px = sx(g.x);
-  int py = 104;
-  const Face face = g.sulk > 0 && !g.asleep ? Face::Back
-                    : g.refuse > 0          ? Face::No
-                    : g.smile > 0           ? Face::Smile
-                    : yawning(g, in)        ? Face::Yawn
-                                            : Face::Normal;
+  int py = bed ? (lv ? 86 : 99) : busy && g.x == SOFA ? (lv ? 86 : 97) : 104;
+  const bool sunk = busy && g.x == FIRE;  // eyes shut, warm
+  const Face face = g.sulk > 0 && !g.asleep   ? Face::Back
+                    : g.refuse > 0            ? Face::No
+                    : g.smile > 0 || sunk     ? Face::Smile
+                    : busy && g.x == SHELF    ? Face::Back
+                    : yawning(g, in)          ? Face::Yawn
+                                              : Face::Normal;
   if (g.hug > 0 && !g.asleep) {  // it runs up to you
     c.zoom = g.hug > 2.5f ? 1 : 2;
     c.ox = px;
     c.oy = 112;
   }
-  c.oval(px, py + 11, 12, 2, blade);
-  if ((g.greet > 0 || g.hug > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
-  creature(c, g.species, px, py, g.asleep, g.moving, g.eat > 0, g.t, g.front ? 0 : g.dir, face);
+  if (py == 104) c.oval(px, py + 11, 12, 2, !g.inside ? blade : dark ? C(0x3a2716) : C(0x7a4c25));
+  if ((g.greet > 0 || g.hug > 0 || g.party > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
+  creature(c, g.species, px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : g.dir, face);
+  dress(c, g.species, px, py - (g.moving ? int(g.t * 8) % 2 : 0), age(g), bed);
+  if (bed) blanket(c, g, px, dark);
+  if (busy) doing(c, g, px, py);
   if (g.hug > 0 && !g.asleep && c.zoom > 1) heart(c, px + 20, py - 18);
   c.zoom = 1;
-  if (!g.asleep && (in.sky == Sky::Rain || in.sky == Sky::Storm) && g.hug == 0) {  // a leaf keeps it dry
+  if (!g.inside && !g.asleep && (in.sky == Sky::Rain || in.sky == Sky::Storm) && g.hug == 0) {  // a leaf keeps it dry
     c.rect(px + 15, 78, 2, 34, C(0x3f8f34));
     c.oval(px + 4, 76, 24, 6, C(0x4fae4a));
     c.rect(px - 19, 76, 46, 1, C(0x2f8f4a));
@@ -310,17 +656,45 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (g.ball.on) ball(c, g.ball.held ? px + g.dir * 14 : sx(g.ball.x), g.ball.held ? py + 4 : int(g.ball.y));
   if (tall)
     for (int i = 0; i < 160; i++) c.rect(sx(60 + (i * 97) % 600), 118 - tall + (i * 5) % 6, 1, tall, blade);
-  if (g.asleep)
-    for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
-  falling(c, g, in, px);
+  if (g.asleep) {
+    const float t = std::fmod(g.t, 16.f);
+    if (t < 9) {
+      for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
+    } else {  // he dreams
+      bubble(c, px + 13, 34, 32, 26);
+      const int bx = px + 29, by = 48 + int(2 * std::sin(g.t * 3));
+      switch (int(g.t / 16) % 4) {
+        case 0: apple(c, bx - 7, by); apple(c, bx + 7, by + 2); break;
+        case 1: ball(c, bx + int(7 * std::sin(g.t * 2)), 53 - std::abs(int(9 * std::sin(g.t * 4)))); break;
+        case 2:  // off to sea
+          c.rect(bx - 13, 53, 27, 4, C(0x2a9fd6));
+          c.rect(bx - 7, by + 2, 15, 4, WOOD);
+          c.rect(bx, by - 9, 1, 11, DARK);
+          for (int i = 0; i < 9; i++) c.rect(bx + 1, by - 8 + i, i, 1, RED);
+          break;
+        case 3: heart(c, bx, by - 2); break;
+      }
+    }
+  }
+  if (!g.inside) falling(c, g, in, px);
 
+  if (g.party > 0)  // something new at home
+    for (int i = 0; i < 40; i++) {
+      static constexpr uint16_t BIT[4] = {YELLOW, C(0xff6fa8), C(0x55c4e8), C(0x69d84a)};
+      c.rect((i * 53 + int(5 * std::sin(g.t * 3 + i))) % W, (i * 37 + int(g.t * 55)) % H, 3, 2, BIT[i % 4]);
+    }
+  if (g.found > 0 && !g.asleep) {
+    bubble(c, px + 13, 44, 26, 24);
+    keepsake(c, g.gift, px + 26, 62);
+  }
   if (g.heart > 0) heart(c, px, py - 30 - int((1.5f - g.heart) * 8));
   if (g.greet > 0 && !g.asleep) heart(c, px, 66);
   if (g.sulk > 0 && !g.asleep) {  // a small dark cloud of its own
     c.oval(px, 70, 11, 5, C(0x59627a));
     c.oval(px + 6, 66, 7, 5, C(0x59627a));
   }
-  const bool quiet = g.asleep || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 || g.ball.on;
+  const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
+                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0;
   const Want w = want(g);
   if (!quiet && w != Want::None) {
     bubble(c, px + 16, 46, 24, 22);
@@ -330,6 +704,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     if (w == Want::Play) ball(c, bx, by);
     if (w == Want::Love) heart(c, bx, by - 2);
   }
+  if (g.door > 0) wipe(c, std::fabs(g.door / (DOOR_TIME / 2) - 1), px, 100);
   if (g.tools > 0) tool_row(c, g);
   if (in.battery < 15) {
     c.rect(6, 6, 16, 9, WHITE);

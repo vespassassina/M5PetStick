@@ -31,10 +31,22 @@ It picks what to do from its wants, its character and what is near.
 |---|---|
 | Hunger | Apple, stove |
 | Energy | Bed |
-| Fun | Ball, books, fishing, adventures |
-| Company | You, friends |
+| Fun | Ball, a book on the sofa, fishing, adventures |
+| Company | You, friends; alone, the fire |
 
 It would manage without you. With you it is happier, braver, and learns faster.
+
+## Home
+One room, two screens wide: door, window, seat, fire, shelf, stove, bed. The window shows the real sky.
+
+| Days | Walls | Seat | Bed | New |
+|---|---|---|---|---|
+| 0 | Planks | Cushion | Straw | Small fire, stove, shelf |
+| 1 | Cream | Armchair | Wooden | Brick fireplace, rug, curtains |
+| 3 | Green | Sofa | Wooden | Plant, lamp, cupboard |
+| 7 | Rose | Velvet sofa | Four-poster | Bookshelf, painting, fairy lights |
+
+The house outside grows with it.
 
 ## Friends
 | Who | Link | What you see |
@@ -74,6 +86,7 @@ Two QR codes: join the stick, then open the page. The page follows the root `DES
 - Icons 11 to 13 px, readable at arm's length.
 - Tool row: navy plate, yellow frame on the chosen one.
 - The pet is the brightest thing on screen, day or night.
-- Sound: two or three beeps, never at night.
+- Sound: sweeps, never single beeps. Rising asks or is glad, falling is sad or tired. Pip in the middle, Ember low, Bubble high. Silent asleep.
+- Indoors at night: dim blue, warm near the fire. The fire is the only thing that moves when it sleeps.
 
 Icon meanings are not explained on the stick. Test: hand it to someone, they feed it within 30 s.

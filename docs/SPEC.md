@@ -19,7 +19,7 @@ Three eggs, island three screens wide, day and night, feed, pet, shake, tilt, hu
 | R9 | The shake that wakes it also drops apples | read |
 | R10 | Clock cannot be set on the stick; no summer time | read |
 
-Not confirmed on the device: tilt direction, clock, sound.
+Not confirmed on the device: tilt direction, sound.
 
 ## Sprint 2: it's alive
 - S2.1 Asleep, it does not move. Tilt has no effect. (R1)
@@ -40,8 +40,14 @@ Not confirmed on the device: tilt direction, clock, sound.
 - S2.16 The page never gets the stored password back, and no log holds it. A failed change keeps the old network.
 
 ## Sprint 3: home and adventures
-- S3.1 It goes in the house by itself. Bed, stove, shelf and rug each feed a want. You can watch or call it out.
+- S3.1 It goes in the house by itself and the camera follows. Bed, stove, sofa and fire each feed a want. Above 85 it helps itself, down to 45, less than you give.
 - S3.2 Over a simulated day with no input, every want is met at least once and it uses at least three things.
+- S3.1a It sleeps in its bed only. At bedtime it walks home first. A storm sends it home, rain keeps it in.
+- S3.1b Four homes, by age: 0, 1, 3 and 7 days. The first time it sees the new one, it shows you.
+- S3.1c Eight mementos on the shelf: egg shell; 10 apples; 10 balls fetched; 20 pets; a storm; snow; 7 days; 30 days. Each found once, kept in the save.
+- S3.1d A scarf from day 1, a cap from day 7, a nightcap in bed. It dreams of what it knows.
+- S3.1e It speaks in sweeps: twelve meanings, one pitch per species, small talk never twice the same. Silent asleep, and with sound off in setup.
+- S3.1f Version 1 and 2 saves load; the pet keeps its wants. Its age starts at the update.
 - S3.3 It asks to sail (bubble with a boat). A says go. Trip: 30 min to 8 h of real time, also while off.
 - S3.4 One or two choices per trip, left or right. No answer in 2 h: it chooses, by character.
 - S3.5 It returns with a postcard and one of 24 finds, no duplicate before half are found. No trip can fail or hurt it.

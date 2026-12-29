@@ -1,17 +1,29 @@
 #include "game.h"
+#include "voice.h"
 #include <algorithm>
 #include <cmath>
 
 static constexpr float LEFT = 60, RIGHT = WORLD - 60, GROUND = 108;
-static constexpr float HUT = 286, TREES[2] = {130, 455};
+static constexpr float TREES[2] = {130, 455};
 static constexpr float HOUR = 3600, AWAY_MAX = 48 * HOUR;
 static constexpr float WANTS = 60;  // above this it shows and acts
+static constexpr float SELF = 85, CARED = 45, CARE_TIME = 8;  // above SELF he helps himself, down to CARED
 
 static float rnd(Game &g) {  // 0..1
   g.rng = g.rng * 1103515245u + 12345u;
   return (g.rng >> 16 & 0x7fff) / 32767.f;
 }
 static void add(float &want, float v) { want = std::clamp(want + v, 0.f, 100.f); }
+
+static float lo(bool in) { return in ? DOOR : LEFT; }
+static float hi(bool in) { return in ? ROOM - 30 : RIGHT; }
+static void say(Game &g, Sound s) { g.sound = s; g.talk = voice_length(s); }
+
+int home_level(const Game &g) {
+  const double days = g.life / 86400;
+  return (days >= 1) + (days >= 3) + (days >= 7);
+}
+int age(const Game &g) { return (g.life >= 86400) + (g.life >= 7 * 86400); }
 
 bool pet_night(int hour) { return hour >= 21 || hour < 7; }
 
@@ -31,8 +43,12 @@ bool yawning(const Game &g, const Input &in) {
 }
 
 static void drop(Game &g, float x, float height) {
+  Apple *spot = nullptr;
   for (auto &a : g.apples)
-    if (!a.on) { a = {std::clamp(x, LEFT, RIGHT), height, true}; g.touched = true; return; }
+    if (!a.on || (!spot && a.in != g.inside)) { spot = &a; if (!a.on) break; }  // none free: the one he cannot reach
+  if (!spot) return;
+  *spot = {std::clamp(x, lo(g.inside), hi(g.inside)), height, true, g.inside};
+  g.touched = true;
 }
 
 static void live(Game &g, float s, bool night) {  // wants grow, sleep mends
@@ -46,11 +62,28 @@ static void live(Game &g, float s, bool night) {  // wants grow, sleep mends
   if (g.nap && g.energy < 20) g.nap = false;
 }
 
+static void put(Game &g, bool inside, float x) {  // he is there now, no walking
+  g.inside = inside;
+  g.x = g.goal = x;
+  g.door = g.doing = g.wait = 0;
+  g.cross = false;
+  g.ball = {};
+}
+
 void elapse(Game &g, float seconds, int hour) {
   if (!(seconds > 0)) return;
+  g.life += std::min(seconds, 60 * 24 * HOUR);  // a clock set wrong does not make him ancient
   for (float left = std::min(seconds, AWAY_MAX); left > 0; left -= 600) {
-    live(g, std::min(left, 600.f), pet_night(((hour - int(std::ceil(left / HOUR))) % 24 + 24) % 24));
-    if (want(g) == Want::Rest) { g.nap = true; g.x = g.goal = HUT; }
+    const bool night = pet_night(((hour - int(std::ceil(left / HOUR))) % 24 + 24) % 24);
+    live(g, std::min(left, 600.f), night);
+    if (want(g) == Want::Rest) g.nap = true;
+    if (!night && !g.nap)
+      for (float *v : {&g.hunger, &g.fun, &g.love}) if (*v > SELF) *v = CARED;
+  }
+  if (pet_night(hour) || g.nap) put(g, true, BED);
+  else if (seconds > 600) {  // he did not stand still
+    const bool in = rnd(g) < .5f;
+    put(g, in, lo(in) + rnd(g) * (hi(in) - lo(in)));
   }
 }
 
@@ -58,7 +91,7 @@ void welcome(Game &g, float away, int hour) {
   if (g.screen != Screen::Island || away < 600) return;
   const bool sleeps = pet_night(hour) || g.nap;
   if (away >= AWAY_MAX) { g.sulk = 10; g.grass = 1; }  // asleep, it sulks when it wakes
-  else if (!sleeps) { g.greet = 2.5f; g.sound = Sound::Happy; }
+  else if (!sleeps) { g.greet = 2.5f; say(g, Sound::Hello); }
   if (sleeps) g.smile = 2;
 }
 
@@ -70,31 +103,39 @@ static bool walk(Game &g, float to, float speed, float dt) {  // true when there
   g.moving = true;
   return false;
 }
+static bool reach(Game &g, bool inside, float x, float speed, float dt) {  // through the door if need be
+  if (g.inside == inside) return walk(g, x, speed, dt);
+  if (walk(g, g.inside ? DOOR : HUT, speed, dt)) g.door = DOOR_TIME;
+  return false;
+}
 static void wander(Game &g, float centre, float range, float speed, float pause, float dt) {
   if (std::fabs(g.goal - centre) > range) g.goal = centre;
   if (!walk(g, g.goal, speed, dt) || (g.wait += dt) < pause) return;
   g.wait = 0;
-  g.goal = std::clamp(centre + (rnd(g) * 2 - 1) * range, LEFT, RIGHT);
+  g.goal = std::clamp(centre + (rnd(g) * 2 - 1) * range, lo(g.inside), hi(g.inside));
 }
+
+static void count(uint16_t &n) { n += n < 65535; }
 
 static void use(Game &g) {
   switch (g.tool) {
     case Tool::Apple:
-      if (g.hunger < 20 && !g.asleep) { g.refuse = 1.4f; g.sound = Sound::No; }
+      if (g.hunger < 20 && !g.asleep) { g.refuse = 1.4f; say(g, Sound::No); }
       else drop(g, g.x + g.dir * 45, 20);
       break;
     case Tool::Hand:
       if (g.asleep) { g.smile = 2; break; }
       g.heart = 1.5f;
       add(g.love, -25);
-      g.sound = Sound::Happy;
+      count(g.petted);
+      say(g, Sound::Happy);
       g.touched = true;
       break;
     case Tool::Ball:
       if (g.asleep && !g.nap) { g.smile = 2; break; }
-      if (g.ball.on) break;
-      if (g.x < LEFT + 130) g.dir = 1;
-      if (g.x > RIGHT - 130) g.dir = -1;
+      if (g.ball.on || g.door > 0) break;
+      if (g.x < lo(g.inside) + 130) g.dir = 1;
+      if (g.x > hi(g.inside) - 130) g.dir = -1;
       g.ball = {g.x + g.dir * 14, 90, g.dir * 130.f, -80, g.x, true, false};
       g.touched = true;
       break;
@@ -105,7 +146,7 @@ static void things_move(Game &g, const Input &in, float dt) {
   for (auto &ap : g.apples) {
     if (!ap.on) continue;
     if (ap.y < GROUND) ap.y = std::min(GROUND, ap.y + 90 * dt);
-    else ap.x = std::clamp(ap.x + in.tilt * 30 * dt, LEFT, RIGHT);
+    else ap.x = std::clamp(ap.x + in.tilt * 30 * dt, lo(ap.in), hi(ap.in));
   }
   Ball &b = g.ball;
   if (!b.on || b.held) return;
@@ -113,12 +154,36 @@ static void things_move(Game &g, const Input &in, float dt) {
   b.y += b.vy * dt;
   if (b.y > GROUND) { b.y = GROUND; b.vy *= -.5f; }
   b.vx -= b.vx * std::min(1.f, 1.1f * dt);
-  b.x = std::clamp(b.x + b.vx * dt, LEFT, RIGHT);
+  b.x = std::clamp(b.x + b.vx * dt, lo(g.inside), hi(g.inside));
+}
+
+static float *feeds(Game &g, float spot) {  // what each place at home is good for
+  return spot == STOVE ? &g.hunger : spot == SOFA ? &g.fun : spot == FIRE ? &g.love : nullptr;
+}
+
+static void idle(Game &g, const Input &in, float dt) {  // content: he comes and goes as he likes
+  if (g.inside && in.sky == Sky::Storm) g.cross = false;
+  if (g.cross) { reach(g, !g.inside, 0, 28, dt); return; }
+  if (!walk(g, g.goal, 28, dt)) return;
+  if (g.inside && g.wait == 0 && (feeds(g, g.x) || g.x == SHELF)) { g.doing = 6 + rnd(g) * 6; g.care = false; g.wait = 3; return; }
+  if ((g.wait += dt) < 3) return;
+  g.wait = 0;
+  const float r = rnd(g);
+  if (g.inside) {
+    g.cross = in.sky != Sky::Storm && r < (in.sky == Sky::Rain ? .06f : .25f);
+    static constexpr float SPOTS[] = {SOFA, FIRE, SHELF, STOVE};
+    const int k = int(rnd(g) * 5);
+    g.goal = k < 4 ? SPOTS[k] : DOOR + rnd(g) * (BED - DOOR);
+  } else {
+    g.cross = r < (in.sky == Sky::Rain ? .35f : .08f);
+    g.goal = std::clamp(g.x + (rnd(g) * 2 - 1) * 100, LEFT, RIGHT);
+  }
 }
 
 static void act(Game &g, const Input &in, float dt) {
   Ball &b = g.ball;
   if (b.on) {
+    g.doing = 0;
     if (!b.held) {
       if (walk(g, b.x, 75, dt)) b.held = true;
     } else if (walk(g, b.home, 60, dt)) {
@@ -126,7 +191,8 @@ static void act(Game &g, const Input &in, float dt) {
       g.goal = g.x;
       g.heart = 1.2f;
       add(g.fun, -30);
-      g.sound = Sound::Happy;
+      count(g.fetched);
+      say(g, Sound::Happy);
       g.touched = true;
     }
     return;
@@ -134,39 +200,102 @@ static void act(Game &g, const Input &in, float dt) {
   Apple *food = nullptr;
   if (g.hunger >= 20)
     for (auto &ap : g.apples)
-      if (ap.on && ap.y >= GROUND && (!food || std::fabs(ap.x - g.x) < std::fabs(food->x - g.x))) food = &ap;
+      if (ap.on && ap.in == g.inside && ap.y >= GROUND && (!food || std::fabs(ap.x - g.x) < std::fabs(food->x - g.x))) food = &ap;
   if (food) {
+    g.doing = 0;
     if (walk(g, food->x, g.hunger > 75 ? 18 : 28, dt)) {
       food->on = false;
       g.eat = 1.5f;
       add(g.hunger, -30);
-      g.sound = Sound::Eat;
+      count(g.fed);
+      say(g, Sound::Eat);
       g.touched = true;
     }
     return;
   }
+  if (pet_night(in.hour)) { g.doing = 0; reach(g, true, BED, 24, dt); return; }
   if (std::fabs(in.tilt) > .25f) {
-    g.x += in.tilt * 40 * dt;
+    g.doing = 0;
+    g.x = std::clamp(g.x + in.tilt * 40 * dt, lo(g.inside), hi(g.inside));
     g.goal = g.x;
     g.dir = in.tilt > 0 ? 1 : -1;
     return;
   }
-  switch (want(g)) {
-    case Want::Food: wander(g, TREES[g.x > (TREES[0] + TREES[1]) / 2], 28, 28, 3, dt); break;  // waits under the tree
-    case Want::Rest: if (walk(g, HUT, 16, dt)) { g.nap = true; g.goal = g.x; } break;
-    case Want::Play: wander(g, std::clamp(g.x, LEFT + 80, RIGHT - 80), 80, 55, .3f, dt); break;
-    case Want::Love: g.front = true; g.goal = g.x; break;                                        // stands and looks at you
-    case Want::None: wander(g, g.x, 100, 28, 3, dt); break;
+  if (g.doing > 0) {
+    float *v = g.care ? feeds(g, g.x) : nullptr;
+    if (v) add(*v, -dt * (100 - CARED) / CARE_TIME);
+    g.doing = v && *v <= CARED ? 0 : std::max(0.f, g.doing - dt);
+    g.dir = 1;
+    return;
+  }
+  const Want w = want(g);
+  if (w == Want::Rest) g.nap = true;
+  if (g.nap) { reach(g, true, BED, 24, dt); return; }
+  for (float spot : {STOVE, SOFA, FIRE})
+    if (w != Want::None && *feeds(g, spot) > SELF && *feeds(g, spot) == std::max({g.hunger, g.fun, g.love})) {
+      if (reach(g, true, spot, 28, dt)) { g.doing = CARE_TIME; g.care = true; g.goal = g.x; }
+      return;
+    }
+  if (in.sky == Sky::Storm && !g.inside) { reach(g, true, DOOR, 45, dt); return; }
+  switch (w) {
+    case Want::Food: wander(g, g.inside ? STOVE : TREES[g.x > (TREES[0] + TREES[1]) / 2], 28, 28, 3, dt); break;  // waits where food comes from
+    case Want::Play: wander(g, std::clamp(g.x, lo(g.inside) + 80, hi(g.inside) - 80), 80, 55, .3f, dt); break;
+    case Want::Love: g.front = true; g.goal = g.x; break;  // stands and looks at you
+    default: idle(g, in, dt);
+  }
+}
+
+static void earn(Game &g, const Input &in) {  // one thing at a time for the shelf
+  if (g.found > 0) return;
+  const struct { Keep k; bool now; } all[] = {
+      {Keep::Apple, g.fed >= 10}, {Keep::Ball, g.fetched >= 10}, {Keep::Heart, g.petted >= 20},
+      {Keep::Storm, in.sky == Sky::Storm}, {Keep::Snow, in.sky == Sky::Snow},
+      {Keep::Photo, g.life >= 7 * 86400}, {Keep::Star, g.life >= 30 * 86400}};
+  for (auto &e : all)
+    if (e.now && !(g.kept >> int(e.k) & 1)) {
+      g.kept |= 1 << int(e.k);
+      g.gift = e.k;
+      g.found = 3;
+      g.touched = true;
+      say(g, Sound::Gift);
+      return;
+    }
+}
+
+static void speak(Game &g, bool night, float dt) {  // awake only
+  g.chat -= dt;
+  if (g.sound != Sound::None || g.talk > 0) return;
+  if (night) {
+    if (!g.goodnight) say(g, Sound::Night);
+    g.goodnight = true;
+    return;
+  }
+  const Want w = want(g);
+  const bool fresh = w != g.said;
+  g.said = w;
+  if (w == Want::None) {
+    if (g.chat <= 0) say(g, Sound::Chat);
+    if (g.chat <= 0 || fresh) g.chat = 20 + rnd(g) * 20;
+  } else if (fresh || g.chat <= 0) {
+    static constexpr Sound SAYS[] = {Sound::None, Sound::Hungry, Sound::Tired, Sound::Bored, Sound::Lonely};
+    say(g, SAYS[int(w)]);
+    g.chat = 25;
   }
 }
 
 static void island_update(Game &g, const Input &in, float dt, bool a, bool b) {
   const bool night = pet_night(in.hour);
+  g.life += dt;
   live(g, dt, night);
+  if (night) g.nap = false;
+  else g.goodnight = false;
   bool busy = g.ball.on;
-  for (auto &ap : g.apples) busy |= ap.on && g.hunger >= 20;
-  g.asleep = night || (g.nap && !busy);
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools}) *v = std::max(0.f, *v - dt);
+  for (auto &ap : g.apples) busy |= ap.on && ap.in == g.inside && g.hunger >= 20;
+  const bool slept = g.asleep, bed = g.inside && g.x == BED && g.door == 0 && !g.ball.on;
+  g.asleep = bed && (night || (g.nap && !busy));
+  if (g.asleep) g.goodnight = true;
+  if (slept && !g.asleep && !busy) say(g, Sound::Hello);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk}) *v = std::max(0.f, *v - dt);
   g.moving = g.front = false;
 
   if (a || b) {
@@ -175,25 +304,42 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b) {
     else use(g);
     g.tools = 3;
   }
-  if (in.shake && apple_count(g) < 2) {
+  int near = 0;
+  for (auto &ap : g.apples) near += ap.on && ap.in == g.inside;
+  if (in.shake && near < 2) {
     drop(g, g.x - 30, 55);
     drop(g, g.x + 35, 45);
   }
   things_move(g, in, dt);
-  if (g.asleep) {
-    g.x = std::clamp(g.x, LEFT, RIGHT);
-    g.goal = g.x;
+  if (g.asleep) { g.goal = g.x; g.doing = g.talk = g.party = 0; return; }
+  if (g.door > 0) {
+    const float was = g.door;
+    g.door = std::max(0.f, was - dt);
+    if (was > DOOR_TIME / 2 && g.door <= DOOR_TIME / 2) {
+      const float left = g.door;
+      put(g, !g.inside, g.inside ? HUT : DOOR);
+      g.door = left;
+    }
     return;
   }
+  earn(g, in);
+  speak(g, night, dt);
   if (g.sulk > 0) {
-    if ((g.sulk = std::max(0.f, g.sulk - dt)) == 0) { g.hug = 3; g.sound = Sound::Happy; }
+    if ((g.sulk = std::max(0.f, g.sulk - dt)) == 0) { g.hug = 3; say(g, Sound::Happy); }
     return;
   }
   if (g.hug > 0) { g.hug = std::max(0.f, g.hug - dt); g.front = true; return; }
   g.grass = std::max(0.f, g.grass - dt / 60);
   if (g.greet > 0) { g.front = true; return; }
+  if (g.inside && !night && g.seen < home_level(g)) {  // look what is new
+    g.seen = home_level(g);
+    g.party = 4;
+    g.touched = true;
+    say(g, Sound::Gift);
+  }
+  if (g.party > 0) { g.party = std::max(0.f, g.party - dt); g.front = true; return; }
   if (g.eat == 0 && g.refuse == 0) act(g, in, dt);
-  g.x = std::clamp(g.x, LEFT, RIGHT);
+  g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
 }
 
 static void clock_step(Game &g) {
@@ -214,7 +360,7 @@ static void clock_update(Game &g, const Input &in, float dt, bool a, bool b) {
   if (a && ++g.field > 4) {
     g.screen = Screen::Island;
     g.clock_set = g.touched = true;
-    g.sound = Sound::Happy;
+    say(g, Sound::Happy);
     g.hold = 0;
   }
 }
@@ -245,10 +391,10 @@ void update(Game &g, const Input &in, float dt) {
   switch (g.screen) {
     case Screen::Eggs:
       if (b) g.species = (g.species + 1) % 3;
-      if (a) { g.screen = Screen::Hatch; g.hatch = 0; g.sound = Sound::Egg; }
+      if (a) { g.screen = Screen::Hatch; g.hatch = 0; say(g, Sound::Egg); }
       break;
     case Screen::Hatch:
-      if ((g.hatch += dt) >= 3) { g.screen = Screen::Island; g.sound = Sound::Happy; g.touched = true; }
+      if ((g.hatch += dt) >= 3) { g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; }
       break;
     default:
       island_update(g, in, dt, a, b);

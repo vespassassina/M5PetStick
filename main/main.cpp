@@ -10,6 +10,7 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "game.h"
 #include "net.h"
@@ -18,6 +19,7 @@
 #include "qr.h"
 #include "save.h"
 #include "sense.h"
+#include "voice.h"
 #include "web.h"
 
 static const char *TAG = "stick";
@@ -93,12 +95,53 @@ static void read_battery(bool keep) {
 
 // ---- sound
 
-static int tone_left;
+// The timer plays, the loop starts and stops: the lock keeps a late note from sounding after the stop.
+static SemaphoreHandle_t mouth;
+static esp_timer_handle_t singing;
+static Sound said;
+static uint32_t phrase;
+static int64_t said_at;
+static int note;
+
+static void sing(void *) {
+  xSemaphoreTake(mouth, portMAX_DELAY);
+  if (said != Sound::None) {
+    const float t = (esp_timer_get_time() - said_at) / 1e6f;
+    const int hz = voice(said, g.species, phrase, t);
+    if (hz != note) hz ? tone_on(hz) : tone_off();
+    note = hz;
+    if (t >= voice_length(said)) {
+      said = Sound::None;
+      esp_timer_stop(singing);
+    }
+  }
+  xSemaphoreGive(mouth);
+}
+static void hush() {
+  esp_timer_stop(singing);  // an error only says it was not running
+  xSemaphoreTake(mouth, portMAX_DELAY);
+  said = Sound::None;
+  note = 0;
+  tone_off();
+  xSemaphoreGive(mouth);
+}
 static void play(Sound s) {
-  static const int hz[] = {0, 900, 1200, 2000, 400};
-  if (s == Sound::None || !S.sound || pet_night(in.hour)) return;
-  tone_on(hz[int(s)]);
-  tone_left = 3;
+  hush();
+  if (s == Sound::None || !S.sound) return;
+  xSemaphoreTake(mouth, portMAX_DELAY);
+  phrase = esp_random();
+  said_at = esp_timer_get_time();
+  said = s;
+  xSemaphoreGive(mouth);
+  ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_start_periodic(singing, 10000));
+}
+static void voice_init() {
+  mouth = xSemaphoreCreateMutex();
+  esp_timer_create_args_t t = {};
+  t.callback = sing;
+  t.name = "voice";
+  configASSERT(mouth);
+  ESP_ERROR_CHECK(esp_timer_create(&t, &singing));
 }
 
 // ---- network
@@ -150,6 +193,7 @@ static void setup_input() {
 
 extern "C" void app_main() {
   board_init();
+  voice_init();
   esp_err_t e = nvs_flash_init();
   if (e != ESP_OK) ESP_LOGE(TAG, "storage: %s. Nothing is kept", esp_err_to_name(e));  // never erase: the pet lives there
   auto *fb = (uint16_t *)heap_caps_malloc(W * H * 2, MALLOC_CAP_DMA);
@@ -169,6 +213,7 @@ extern "C" void app_main() {
   bool dark = false, unlit = true, swallow = true, was_c = false;
   int64_t dark_since = 0, idle_max = S.sleep * SEC;
   int64_t last = esp_timer_get_time(), active = last, woke = last, saved = last, minute = last, hour = last, felt = last;
+  int slowest = 0;
   now = last;
   TickType_t tick = xTaskGetTickCount();
 
@@ -228,6 +273,8 @@ extern "C" void app_main() {
     if (g.screen == Screen::Setup) active = now;
     if (now - minute > 60 * SEC) {
       read_battery(false);
+      ESP_LOGI(TAG, "slowest picture %d us", slowest);
+      slowest = 0;
       minute = now;
     }
     if (now - hour > 3600 * SEC) {
@@ -270,7 +317,6 @@ extern "C" void app_main() {
       play(g.sound);
       g.sound = Sound::None;
     }
-    if (tone_left && !--tone_left) tone_off();
     if ((g.touched && now - saved > 2 * SEC) || now - saved > 60 * SEC) {
       save();
       g.touched = false;
@@ -279,8 +325,7 @@ extern "C" void app_main() {
     if (off) {
       save();
       g.touched = false;
-      tone_off();
-      tone_left = 0;
+      hush();
       screen_power(false);
       dark = true;
       dark_since = rtc_read();
@@ -288,7 +333,9 @@ extern "C" void app_main() {
       was_c = false;
       continue;
     }
+    const int64_t t0 = esp_timer_get_time();
     render(g, in, fb);
+    slowest = std::max(slowest, int(esp_timer_get_time() - t0));
     screen_show(fb);
     static int light;
     if (unlit || light != S.bright) screen_light(light = S.bright);  // after the first picture

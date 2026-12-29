@@ -6,13 +6,33 @@
 namespace {
 struct V1 { uint8_t version, species; float hunger; int64_t when; };
 struct V2 { uint8_t version, species, nap, spare; float hunger, energy, fun, love, x, grass, spare2; int64_t when; };
-static_assert(sizeof(V1) == 16 && sizeof(V2) == SAVE_SIZE && std::is_trivially_copyable<V2>::value, "save layout");
+struct V3 {  // V2 and his home; the first 28 bytes are the same
+  uint8_t version, species, nap, inside;
+  float hunger, energy, fun, love, x, grass;
+  uint32_t life;
+  int64_t when;
+  uint16_t fed, fetched, petted;
+  uint8_t kept, seen;
+};
+static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == SAVE_SIZE && std::is_trivially_copyable<V3>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V2 s = {2, uint8_t(g.species), g.nap, 0, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, 0, when};
+  V3 s = {3, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+          g.fed, g.fetched, g.petted, g.kept, g.seen};
   memcpy(out, &s, sizeof s);
+}
+
+template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 and 3
+  n.nap = s.nap;
+  n.hunger = sane(s.hunger, 0, 100, n.hunger);
+  n.energy = sane(s.energy, 0, 100, n.energy);
+  n.fun = sane(s.fun, 0, 100, n.fun);
+  n.love = sane(s.love, 0, 100, n.love);
+  n.x = n.goal = n.inside ? sane(s.x, DOOR, ROOM - 30, DOOR) : sane(s.x, 60, WORLD - 60, n.x);
+  n.grass = sane(s.grass, 0, 1, 0);
+  when = s.when;
 }
 
 bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
@@ -29,14 +49,18 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
   } else if (in[0] == 2 && len == sizeof(V2)) {
     V2 s;
     memcpy(&s, in, sizeof s);
-    n.nap = s.nap;
-    n.hunger = sane(s.hunger, 0, 100, n.hunger);
-    n.energy = sane(s.energy, 0, 100, n.energy);
-    n.fun = sane(s.fun, 0, 100, n.fun);
-    n.love = sane(s.love, 0, 100, n.love);
-    n.x = n.goal = sane(s.x, 60, WORLD - 60, n.x);
-    n.grass = sane(s.grass, 0, 1, 0);
-    when = s.when;
+    common(s, n, when);
+  } else if (in[0] == 3 && len == sizeof(V3)) {
+    V3 s;
+    memcpy(&s, in, sizeof s);
+    n.inside = s.inside;
+    common(s, n, when);
+    n.life = std::fmin(s.life, 100 * 365 * 86400.);  // a broken save is not older than 100 years
+    n.fed = s.fed;
+    n.fetched = s.fetched;
+    n.petted = s.petted;
+    n.kept = s.kept | 1;
+    n.seen = s.seen > 3 ? 3 : s.seen;
   } else {
     return false;
   }

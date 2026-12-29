@@ -14,10 +14,13 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
   - [x] Real sleep, battery, clock (S2.9, S2.10, S2.11)
   - [x] Weather, sun and time of your town (S2.13, S2.14)
   - [x] Setup page from the stick's own Wi-Fi (S2.15, S2.16)
-  - [ ] Diego: tilt, sound, joining the Wi-Fi, a day on battery
+  - [x] Diego: joining the Wi-Fi
+  - [ ] Diego: tilt, a day on battery
 
 - [ ] **Sprint 3: home and adventures**
-  - [ ] House with four things it uses by itself (S3.1, S3.2)
+  - [x] House with four things it uses by itself (S3.1, S3.2), four homes, mementos, clothes, dreams (S3.1a to S3.1d)
+  - [x] Voice of sweeps (S3.1e)
+  - [ ] Diego: the voice by ear, an evening and a morning with it
   - [ ] Boat, timed trip, choices (S3.3, S3.4)
   - [ ] Postcard, finds, placing them (S3.5, S3.6)
   - [ ] Probe: 200 steps in hand and in pocket, with battery cost. Passes: steps speed the boat (S3.7). Fails twice: dropped

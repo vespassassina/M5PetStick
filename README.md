@@ -1,5 +1,5 @@
 # Stickagotchi
-A small creature on a pixel island, for the M5StickC Plus2. It gets hungry, tired, bored and lonely, never dies, and lives under your town's sky.
+A small creature on a pixel island, for the M5StickC Plus2. It gets hungry, tired, bored and lonely, never dies, and lives under your town's sky. It has a home that gets better as it grows, and a voice.
 
 | Do | Get |
 |---|---|

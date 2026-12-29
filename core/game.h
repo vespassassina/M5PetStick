@@ -2,12 +2,16 @@
 #include <cstdint>
 #include "clock.h"
 constexpr int W = 240, H = 135, WORLD = 720, MAX_APPLES = 4;
+constexpr int ROOM = 480;  // indoors, and where he stands there
+constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED = 430, HUT = 286;  // HUT: the door from outside
+constexpr float DOOR_TIME = .8f;
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup };
 enum class Tool : uint8_t { Apple, Hand, Ball };
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Count };
+enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Input {
   bool a = false, b = false;  // held
   bool shake = false;
@@ -21,7 +25,7 @@ struct Input {
   int code = 0;                 // the password of the stick's own Wi-Fi, 8 digits,
   Link link = Link::None;       // and how it went
 };
-struct Apple { float x, y; bool on; };
+struct Apple { float x, y; bool on; bool in = false; };  // in: it lies indoors
 struct Ball { float x, y, vx, vy, home; bool on, held; };
 struct Game {
   Screen screen = Screen::Eggs;
@@ -34,6 +38,18 @@ struct Game {
   float t = 0, hatch = 0, wait = 0, hold = 0;
   float eat = 0, heart = 0, refuse = 0, smile = 0, greet = 0, sulk = 0, hug = 0, tools = 0;  // seconds left
   float grass = 0;            // 0 short .. 1 long, after a long absence
+  bool inside = false;        // at home; x then runs along the room
+  bool cross = false;         // on his way to the other side of the door
+  bool care = false;          // what he does now is because nobody came
+  float door = 0, doing = 0, party = 0, found = 0, talk = 0;  // seconds left
+  float chat = 20;            // until he says something
+  Want said = Want::None;
+  bool goodnight = false;
+  double life = 0;            // seconds since he hatched
+  uint16_t fed = 0, fetched = 0, petted = 0;
+  uint8_t kept = 1;           // a bit for each Keep
+  uint8_t seen = 0;           // the home level he has shown you
+  Keep gift = Keep::Egg;      // the one just found
   Tool tool = Tool::Apple;
   bool wasA = false, wasB = false;
   uint32_t rng = 12345;
@@ -47,10 +63,12 @@ struct Game {
   Sound sound = Sound::None;
 };
 void update(Game &g, const Input &in, float dt);
-void elapse(Game &g, float seconds, int hour);   // time passed unwatched; hour = now. Stops after 48 h
+void elapse(Game &g, float seconds, int hour);   // time passed unwatched; hour = now. Wants stop after 48 h, his age does not
 void welcome(Game &g, float away, int hour);     // you are back after this many seconds
 Want want(const Game &g);
 bool yawning(const Game &g, const Input &in);
 bool pet_night(int hour);                        // its bedtime
 int apple_count(const Game &g);
+int home_level(const Game &g);                   // 0..3, better as he grows
+int age(const Game &g);                          // 0 baby, 1 young, 2 grown
 void render(const Game &g, const Input &in, uint16_t *fb);  // RGB565, W*H

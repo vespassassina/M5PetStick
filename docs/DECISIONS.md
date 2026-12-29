@@ -1,4 +1,8 @@
 # Decisions
+- 2026-12-29: the pet lives in and out of one room and the camera follows. It sleeps only in its bed. The home gets better with age alone, never with chores: no guilt.
+- 2026-12-29: left alone it cares for itself, down to 45, not to 0. You are still the better cook.
+- 2026-12-29: the voice is sweeps played by a 10 ms timer, not by the picture loop, whose 50 ms steps are audible. Sound is no longer cut off by the clock: asleep it is silent, awake at night it may say good night.
+- 2026-12-29: save version 3, 48 bytes. Versions 1 and 2 load. Older firmware cannot read version 3, so storage is backed up before the flash.
 - 2026-12-29: weather and sun come from Open-Meteo, time from pool.ntp.org. No key, no account. The stick sends the town's coordinates to two decimals, nothing else.
 - 2026-12-29: setup runs on the stick's own Wi-Fi, WPA2, new 8-digit password each time, shown as a QR code. Someone near who records that short session could crack 8 digits and read the home password from it. Accepted: it needs a person at the door in those minutes. Address 172.29.71.1, because 192.168.4.1 is also what some home routers use.
 - 2026-12-29: the home Wi-Fi password is stored unencrypted in the stick's flash. Encrypting flash is one-way and would end easy restores.

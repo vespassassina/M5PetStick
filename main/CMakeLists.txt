@@ -1,5 +1,5 @@
 idf_component_register(SRCS "main.cpp" "board.cpp" "net.cpp" "../core/game.cpp" "../core/render.cpp" "../core/clock.cpp"
-                            "../core/save.cpp" "../core/sense.cpp" "../core/web.cpp" "../core/qr.cpp"
+                            "../core/save.cpp" "../core/sense.cpp" "../core/web.cpp" "../core/qr.cpp" "../core/voice.cpp"
                        INCLUDE_DIRS "../core"
                        EMBED_TXTFILES "page.html" "../design/tokens.css" "../design/base.css"
                        REQUIRES esp_lcd esp_driver_gpio esp_driver_spi esp_driver_i2c esp_driver_ledc esp_driver_uart nvs_flash
