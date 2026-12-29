@@ -1,0 +1,74 @@
+# Design
+
+![Mock-ups, true pixels](mock/screens.png)
+
+Left to right, top to bottom: found something, tools, rain, ages, night, blow, lived-in island, Claude waits.
+Frames come from `docs/mock/mock.cpp`, drawn with the game's own renderer. Nothing in them works yet.
+
+![Second sheet](mock/life.png)
+
+House, choice at sea, postcard, StackChan visits.
+
+## Idea
+A Tamagotchi that has a life. It lives on its island like a Sim: it cooks, sleeps, reads, sails off and comes back with a story. You are its friend, not its nurse.
+
+## Pillars
+1. **Alive.** Reacts at once. Has wants, not meters.
+2. **Has adventures.** It sails out, asks you left or right, sends a postcard. Your steps speed the boat.
+3. **Grows.** Body, character, skills, house, island. All shaped by how you two live.
+4. **Has friends.** StackChan, Claude, later another stick.
+5. **No guilt.** It never dies. Leave it, it sulks and the grass grows. Come back, it runs to you.
+
+A feature that serves none of the five does not get in.
+
+## Loop, 20 seconds
+Pick up. It greets you and shows what it found. Do one thing. Put down.
+
+## A life of its own
+It picks what to do from its wants, its character and what is near.
+
+| Want | Fed by |
+|---|---|
+| Hunger | Apple, stove |
+| Energy | Bed |
+| Fun | Ball, books, fishing, adventures |
+| Company | You, friends |
+
+It would manage without you. With you it is happier, braver, and learns faster.
+
+## Friends
+| Who | Link | What you see |
+|---|---|---|
+| AgentChan | Wi-Fi | Its messages arrive as mail. It hears about the pet's big moments |
+| StackChan | through AgentChan | Robot walks onto the island; the real one reacts |
+| Claude | Bluetooth | Pet sits down while Claude works, holds a sign when Claude waits |
+
+The pet is whole with no network. Friends add, never gate.
+
+## Controls
+| Do | Get |
+|---|---|
+| B | Next tool: apple, hand, ball, bag |
+| A | Use it |
+| B or A at a choice | Left or right |
+| C short | Sleep, wake |
+| A+B 3 s | New egg |
+| Pick up | It looks at you |
+| Shake | Dizzy |
+| Face down | Tucked in |
+| Rock gently | Lullaby |
+| Blow | Seeds fly, it chases |
+| Clap | It comes |
+
+First press shows the tools, 3 s later they leave.
+
+## Look
+- 240x135, whole pixels, no smoothing. Colours come from `core/render.cpp`; add there, nowhere else.
+- No text on the island. Mail is the one place with words. No bars. A want is a bubble with one icon in it.
+- One bubble at a time. Strongest want wins.
+- Icons 11 to 13 px, readable at arm's length.
+- Tool row: navy plate, yellow frame on the chosen one.
+- The pet is the brightest thing on screen, day or night.
+- Sound: two or three beeps, never at night.
+
+Icon meanings are not explained on the stick. Test: hand it to someone, they feed it within 30 s.

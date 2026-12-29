@@ -1,4 +1,51 @@
 # Plan
-- [ ] Sprint 1: eggs, island, feed, sleep, tilt, save, on the stick
-- [ ] Sprint 2: island grows, more things to do
-- [ ] Sprint 3: two sticks visit
+
+Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each sprint ends on the stick, in your hand.
+
+- [ ] **Sprint 1: the island.** Built and flashed. Open: Diego confirms tilt direction, clock and sound.
+
+- [ ] **Sprint 2: it's alive**
+  - [ ] Probe: light sleep, wake and battery log on the stick. Sets what the radio and steps may cost
+  - [ ] Save v2 with v1 migration, saved on action (S2.8). First, so your pet survives
+  - [ ] Sleep still, random walk, refuse food (S2.1, S2.2, S2.4)
+  - [ ] Drives and bubbles (S2.3, S2.5)
+  - [ ] Tool row and ball (S2.6)
+  - [ ] Greeting, sulk and welcome (S2.7, S2.12)
+  - [ ] Real sleep, battery, clock (S2.9, S2.10, S2.11)
+
+- [ ] **Sprint 3: home and adventures**
+  - [ ] House with four things it uses by itself (S3.1, S3.2)
+  - [ ] Boat, timed trip, choices (S3.3, S3.4)
+  - [ ] Postcard, finds, placing them (S3.5, S3.6)
+  - [ ] Probe: 200 steps in hand and in pocket, with battery cost. Passes: steps speed the boat (S3.7). Fails twice: dropped
+
+- [ ] **Sprint 4: it grows**
+  - [ ] Ages and grown forms (S4.1)
+  - [ ] Traits, learning, skills (S4.2, S4.3)
+  - [ ] Island levels, weather, seasons, moon (S4.4)
+
+- [ ] **Sprint 5: AgentChan and StackChan**
+  - [ ] Probe: stick pairs as a desk and shows one message
+  - [ ] Setup page and a small font for mail (S5.1)
+  - [ ] Mail and moments (S5.2, S5.3, S5.4, S5.7, S5.8)
+  - [ ] StackChan visits (S5.5)
+  - [ ] Written postcards (S5.6)
+
+- [ ] **Sprint 6: Claude**
+  - [ ] Probe: Bluetooth with the desktop app, and memory left with Wi-Fi on
+  - [ ] Four states (S6.1, S6.2)
+
+Sprints 5 and 6 do not need 3 or 4. They can move up.
+
+## Later
+Blow and clap, visits, family. Rename Pip, and maybe the game, before anything public.
+
+## Risks
+| Risk | Answer |
+|---|---|
+| Battery: 200 mAh, no published figures | Probe first in Sprint 2. Goal: a day in the pocket |
+| Steps need the chip awake | Probe. Trips run on time, steps only speed them |
+| Wi-Fi drains 200 mAh | Always on only with USB, short visits otherwise |
+| Wi-Fi, Bluetooth and graphics share memory | Measure in the Sprint 6 probe; if tight, one radio at a time |
+| Save change loses the pet | Migration test with a real v1 save; NVS partition stays where it is |
+| Too many features | Five pillars, one sprint at a time |

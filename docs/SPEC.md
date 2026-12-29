@@ -1,14 +1,79 @@
-# Spec, MVP (2026-12-29)
-- First start: three eggs. Pick one, it hatches: Pip, Ember or Bubble. Each looks different.
-- Island three screens wide; the view follows the creature.
-- Day/night from the clock. It sleeps 21:00-07:00.
-- A drops an apple; it walks there and eats. B pets it (heart).
-- Shake: apples fall. Tilt: it slides.
-- Hunger grows with time, also while off. Never dies.
-- Species and hunger survive power off.
-- A+B 3 s: new egg.
-- Screen off after 60 s idle; a button or a shake wakes it.
+# Spec (2026-12-29, proposed)
 
-Not yet: growing island, sound beyond beeps, meeting another stick.
+Why and look: `DESIGN.md`. Sources: `RESEARCH.md`.
 
-Design: 240x135 pixel art, one core renderer used by both Mac preview and stick.
+## Built (Sprint 1)
+Three eggs, island three screens wide, day and night, feed, pet, shake, tilt, hunger, save, new egg, screen off after 60 s.
+
+## Review of what is built
+| # | Finding | How found |
+|---|---|---|
+| R1 | Tilt drags it around while asleep: 100 px in 5 s | simulated |
+| R2 | Hunger only slows it. Starving, it walked 4444 px in 10 min | simulated |
+| R3 | Same walk after every boot (fixed random seed) | simulated |
+| R4 | Never full: ate 20 apples of 20 | simulated |
+| R5 | Petting changes nothing | read |
+| R6 | Saves every 60 s: feed, switch off, the meal can be lost | read |
+| R7 | Screen off only cuts the light; the loop keeps running | read |
+| R8 | No battery sign | read |
+| R9 | The shake that wakes it also drops apples | read |
+| R10 | Clock cannot be set on the stick; no summer time | read |
+
+Not confirmed on the device: tilt direction, clock, sound.
+
+## Sprint 2: it's alive
+- S2.1 Asleep, it does not move. Tilt has no effect. (R1)
+- S2.2 Two boots give two different walks. (R3)
+- S2.3 Four drives, 0 to 100: hunger, energy, fun, affection. The strongest above 60 shows as a bubble and picks what it does. (R2)
+- S2.4 Hunger below 20: it refuses the apple and shakes its head. (R4)
+- S2.5 Petting lowers the affection drive. Asleep, it only smiles. (R5)
+- S2.6 Tool row as in `DESIGN.md`. The ball: it fetches, fun is fed.
+- S2.7 Picked up after 10 min or more: it turns and greets within 1 s of the screen lighting.
+- S2.8 Every action is saved within 2 s. A version 1 save loads with species and hunger intact. (R6)
+- S2.9 Screen off means light sleep. Button or pick-up wakes it in under 1 s. A waking shake drops nothing. (R7, R9)
+- S2.10 Below 15 % battery it yawns and a small battery shows. (R8)
+- S2.11 Clock set on the stick with A and B; Central European summer time is automatic. (R10)
+- S2.12 Away 48 h or more: drives stop rising, grass is long, it sulks 10 s, then runs to you.
+
+## Sprint 3: home and adventures
+- S3.1 It goes in the house by itself. Bed, stove, shelf and rug each feed a want. You can watch or call it out.
+- S3.2 Over a simulated day with no input, every want is met at least once and it uses at least three things.
+- S3.3 It asks to sail (bubble with a boat). A says go. Trip: 30 min to 8 h of real time, also while off.
+- S3.4 One or two choices per trip, left or right. No answer in 2 h: it chooses, by character.
+- S3.5 It returns with a postcard and one of 24 finds, no duplicate before half are found. No trip can fail or hurt it.
+- S3.6 The find is placed on the island or in the house, and survives a power cut.
+- S3.7 Steps shorten the trip, if the step probe passes: within 15 % of 200 counted steps, hand and pocket.
+
+## Sprint 4: it grows
+- S4.1 Baby, young after 1 day, grown after 7. Two grown forms per species, explorer and homebody. No bad form.
+- S4.2 Three traits: bold/shy, lively/lazy, curious/greedy. Seeded at hatching. Petting within 5 s of an act makes that act more likely, capped at double.
+- S4.3 Three skills, cooking, fishing, sailing: better with use, and you can see it.
+- S4.4 Five island levels, from finds. Rain, wind, seasons and moon follow the date.
+
+## Sprint 5: AgentChan and StackChan
+- S5.1 Setup: the stick opens its own Wi-Fi and a page. You give it the home Wi-Fi, the brain's address and the desk code. Nothing is compiled in.
+- S5.2 It joins as a desk: `POST /api/desk/pair`, then `GET /ws/desk`. Built and tested in AgentChan (D-226).
+- S5.3 A message from the brain arrives as mail within 2 s while connected.
+- S5.4 Six moments go to the brain: hatched, grew, sailed, returned, found, misses you. Nothing else leaves the stick.
+- S5.5 StackChan visits: the brain tells the pet, the robot shows on the island, the real one reacts through an event rule.
+- S5.6 The brain may write the postcard text. One model call per trip at most, off by default, cost shown first.
+- S5.7 Brain gone, wrong token, garbage or a 1 MB message: the pet plays on.
+- S5.8 On USB it stays connected. On battery it connects when picked up, for 20 s at most.
+
+Open: a desk is told when it is offline, messages do not queue. Body events (`/api/events`) use a second token. Both are read from the code and docs of AgentChan, not tried with a stick.
+
+## Sprint 6: Claude
+- S6.1 Pairs over Bluetooth with the Claude desktop app, using the protocol of `claude-desktop-buddy` (needs the app's developer mode).
+- S6.2 Idle, working, waiting for you and done each show as something the pet does.
+- S6.3 Shows only. Approving from the stick is a separate decision.
+
+## Later, each needs its own yes
+- It hears you: blow and clap, screen lit only, sound never stored or sent.
+- Visits between two sticks. Needs a second stick.
+- Family: a grown pet lays an egg, at most 4 on the island.
+
+## Security, from Sprint 5
+Wi-Fi password and token live in the stick's flash, never in git or logs. The flash is not encrypted: who holds the stick can read them. The link to the brain is plain HTTP on the home network, like the robot's. The desk token opens nothing else and can be revoked.
+
+## Not doing
+Death, meters, shop, currency, menus of mini-games, accounts, voice chat on the stick. StackChan talks better.
