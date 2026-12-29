@@ -1,3 +1,5 @@
+#include "brain.h"
+#include "font.h"
 #include "game.h"
 #include "qr.h"
 #include <algorithm>
@@ -277,6 +279,43 @@ void digit(Canvas &c, int n, int x, int y, int s, uint16_t col) {  // 3x5, s pix
 }
 void number(Canvas &c, int v, int digits, int x, int y, int s, uint16_t col) {
   for (int i = digits - 1; i >= 0; i--, v /= 10) digit(c, v % 10, x + i * 4 * s, y, s, col);
+}
+
+void envelope(Canvas &c, int x, int y) {  // 15x11, from its middle
+  c.rect(x - 7, y - 5, 15, 11, C(0x9a6a3c));
+  c.rect(x - 6, y - 4, 13, 9, C(0xfff1dc));
+  for (int i = 0; i < 6; i++) { c.rect(x - 6 + i, y - 4 + i * 4 / 5, 1, 1, C(0x9a6a3c)); c.rect(x + 6 - i, y - 4 + i * 4 / 5, 1, 1, C(0x9a6a3c)); }
+  c.rect(x - 1, y - 1, 3, 3, RED);
+}
+void mail_face(Canvas &c, const Game &g, const Input &in) {
+  c.rect(4, 4, W - 8, H - 6, C(0x0c1026));
+  c.rect(3, 2, W - 6, H - 6, C(0xfff1dc));
+  if (!in.mail) return;
+  char row[COLS + 1];
+  for (int r = 0; line(in.mail, g.page, r, row); r++)
+    for (int i = 0; row[i]; i++) {
+      if (row[i] < 32 || row[i] > 126) continue;
+      for (int k = 0; k < 5; k++)
+        for (int d = 0; d < 8; d++)
+          if (FONT[row[i] - 32][k] >> d & 1) c.rect(13 + i * 12 + k * 2, 9 + r * 18 + d * 2, 2, 2, INK);
+    }
+  const int n = pages(in.mail);
+  for (int i = 0; n > 1 && i < n; i++) c.oval(W / 2 - (n - 1) * 5 + i * 10, 122, i == g.page ? 3 : 1, i == g.page ? 3 : 1, i == g.page ? RED : C(0xc9a47c));
+}
+void robot(Canvas &c, int x, float t, int look, bool talks, bool n, uint16_t shade) {  // StackChan, stands on the ground
+  const int y = 87 + (std::fmod(t, 1.2f) < .6f);
+  const uint16_t shell = n ? C(0xaeb6cc) : C(0xf4f5f8), edge = n ? C(0x7c86a4) : C(0xb4bccb);
+  c.oval(x, 115, 15, 2, shade);
+  c.rect(x - 9, 107, 18, 8, edge);  // foot
+  c.rect(x - 8, 107, 16, 6, shell);
+  c.rect(x - 3, y + 17, 6, 5, C(0x59627a));
+  c.rect(x - 15, y - 5, 30, 23, edge);
+  c.rect(x - 14, y - 6, 28, 22, shell);
+  c.rect(x - 12, y - 4, 24, 18, C(0x10131c));
+  const bool shut = std::fmod(t, 3.7f) < .15f;
+  for (int s : {-1, 1}) c.rect(x + s * 6 - 1 + look, shut ? y + 3 : y + 1, 3, shut ? 1 : 4, WHITE);
+  const int open = talks && int(t * 8) % 2 ? 3 : 1;
+  c.rect(x - 3 + look, y + 8, 7, open, WHITE);
 }
 
 void clock_face(Canvas &c, const Game &g) {
@@ -953,6 +992,8 @@ void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
   if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + (dir > 0 ? 14 : -26) + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
   falling(c, g, in, -100);
   if (g.heart > 0) heart(c, px, py - 26 - int((1.5f - g.heart) * 8));
+  else if (in.mail && g.asleep) envelope(c, px + (dir > 0 ? -30 : 30), 74);
+  else if (in.mail && !ask) { bubble(c, px + 16, 42, 26, 22); envelope(c, px + 28, 53); }
   if (ask)  // one for each button, on its side
     for (int i : {0, 1}) {
       const int y = i ? 101 : 3, tip = i ? 130 : 5;
@@ -1011,7 +1052,13 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.ox = px;
     c.oy = 112;
   }
-  if (py == 104) c.oval(px, py + 11, 12, 2, !g.inside ? blade : dark ? C(0x3a2716) : C(0x7a4c25));
+  const uint16_t shade = !g.inside ? blade : dark ? C(0x3a2716) : C(0x7a4c25);
+  if (g.guest > 0 && g.guest_in == g.inside) {
+    const int away = std::lround(110 * std::max({0.f, g.guest - 59, 1 - g.guest}));  // slides in, slides out
+    const int side = g.guest_x > g.x ? 1 : -1;
+    robot(c, sx(g.guest_x) + side * away, g.t, -side * 2, std::fmod(g.guest, 7.f) < 2, o.n, shade);
+  }
+  if (py == 104) c.oval(px, py + 11, 12, 2, shade);
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
   creature(c, g.species, px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? 1 : g.dir, face);
   dress(c, g.species, px, py - (g.moving ? int(g.t * 8) % 2 : 0), age(g), bed, g.form);
@@ -1096,9 +1143,15 @@ void island(Canvas &c, const Game &g, const Input &in) {
   const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
                      g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0;
   const Want w = want(g);
-  if (!quiet && w != Want::None) {
-    bubble(c, px + 16, 46, 24, 22);
-    const int bx = px + 28, by = 57;
+  const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end
+  if (in.mail && g.asleep) {
+    envelope(c, px - 30, 74);
+  } else if (!quiet && in.mail) {
+    bubble(c, tx, 46, 26, 22);
+    envelope(c, tx + 12, 57);
+  } else if (!quiet && w != Want::None) {
+    bubble(c, tx, 46, 24, 22);
+    const int bx = tx + 12, by = 57;
     if (w == Want::Food) apple(c, bx, by + 1);
     if (w == Want::Rest) moon(c, bx, by, WHITE);
     if (w == Want::Play) ball(c, bx, by);
@@ -1123,6 +1176,7 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
   for (int i = 0; i < 40; i++) c.rect((i * 67) % 238, (i * 29) % 90, 1, 1, C(0xcfd6ff));
   if (g.screen == Screen::Clock) return clock_face(c, g);
   if (g.screen == Screen::Setup) return setup_face(c, g, in);
+  if (g.screen == Screen::Mail) return mail_face(c, g, in);
   c.oval(W / 2, 140, 190, 30, C(0x2a5238));
   if (g.screen == Screen::Eggs) {
     for (int i = 0; i < 3; i++) {

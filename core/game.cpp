@@ -1,4 +1,5 @@
 #include "game.h"
+#include "brain.h"
 #include "voice.h"
 #include <algorithm>
 #include <cmath>
@@ -49,6 +50,7 @@ float wind(const Input &in) {
     default: return .1f + uint32_t(in.now.d * 7919 + in.now.mo * 104729 + in.now.y) % 97 / 97.f * .5f;
   }
 }
+static void note(Game &g, Moment m) { g.moments |= 1 << int(m); }
 static void act_seen(Game &g, Act a) {
   if (a != g.last) g.praised = false;
   g.last = a;
@@ -125,8 +127,10 @@ static void sail(Game &g) {
   pack_up(g);
   g.early = false;
   g.doing = g.tools = g.taught = 0;
+  g.guest = 0;
   g.fade = DOOR_TIME / 2;
   g.touched = true;
+  note(g, Moment::Sailed);
 }
 
 static void land(Game &g) {
@@ -137,7 +141,9 @@ static void land(Game &g) {
   g.fade = DOOR_TIME / 2;
   g.tools = 0;
   g.touched = true;
+  note(g, Moment::Returned);
   if (!g.early) {
+    note(g, Moment::Found);
     int from[FINDS], n = 0;
     for (int here : {1, 0}) {  // new from there, else new from anywhere, else one he has
       for (int i = 0; i < FINDS && !(n && !here); i++)
@@ -162,7 +168,7 @@ static bool sail_on(Game &g, float s) {  // true when he is back
 
 void elapse(Game &g, float seconds, int hour) {
   if (!(seconds > 0)) return;
-  g.dance = g.taught = 0;
+  g.dance = g.taught = g.guest = 0;
   g.errand = Go::None;
   pack_up(g);
   if (g.trip > 0 && seconds > g.trip) {  // he came back meanwhile
@@ -348,6 +354,11 @@ static void idle(Game &g, const Input &in, float dt) {  // content: he comes and
   }
 }
 
+static float beside(const Game &g, float x) {  // where a friend stands, on the side he looks to if there is room
+  const float at = x + g.dir * 46;
+  return at < lo(g.inside) || at > hi(g.inside) ? x - g.dir * 46 : at;
+}
+
 static void act(Game &g, const Input &in, float dt) {
   Ball &b = g.ball;
   if (b.on) {
@@ -417,6 +428,17 @@ static void act(Game &g, const Input &in, float dt) {
     g.dir = in.tilt > 0 ? 1 : -1;
     return;
   }
+  if (g.guest > 0 && g.guest_in == g.inside) {
+    g.doing = 0;
+    if (std::fabs(g.guest_x - g.x) < 40 || std::fabs(g.guest_x - g.x) > 52) g.goal = beside(g, g.guest_x);
+    if (g.x != g.goal && !walk(g, g.goal, 45, dt)) return;
+    g.dir = g.guest_x > g.x ? 1 : -1;
+    add(g.love, -dt / 2);
+    add(g.fun, -dt / 2);
+    if (want(g) == Want::None) g.chat = std::min(g.chat, 7.f);  // they have a lot to say
+    if (g.heart == 0 && std::fmod(g.guest, 15.f) < dt) g.heart = 1.2f;
+    return;
+  }
   if (g.doing > 0) {
     float *v = g.care ? feeds(g, g.x) : nullptr;
     if (v) add(*v, -dt * (100 - CARED) / CARE_TIME);
@@ -482,7 +504,25 @@ static void speak(Game &g, bool night, float dt) {  // awake only
   }
 }
 
-static void sea_update(Game &g, float dt, bool night, bool a, bool b, bool c) {
+static void visit(Game &g, bool night) {
+  if (night || g.nap || g.asleep || g.door > 0 || g.casts > 0 || g.dance > 0 || g.sulk > 0 || g.guest > 0) return;
+  g.invited = false;
+  g.guest = 60;
+  g.guest_in = g.inside;
+  g.guest_x = beside(g, g.x);
+  g.goal = g.x;
+  g.doing = 0;
+  g.greet = 2;
+  say(g, Sound::Hello);
+}
+
+static void letters(Game &g, const Input &in, bool quiet) {  // he tells you once
+  if (in.unread <= g.heard) g.heard = in.unread;
+  else if (!quiet && g.sound == Sound::None && g.talk <= 0) { g.heard = in.unread; say(g, Sound::Mail); }
+}
+static void open_mail(Game &g) { g.screen = Screen::Mail; g.page = 0; }
+
+static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, bool b, bool c) {
   const bool was = asking(g);
   for (float *v : {&g.hunger, &g.energy, &g.fun, &g.love}) *v = std::min(*v, SNUG);
   g.nap = false;
@@ -498,12 +538,15 @@ static void sea_update(Game &g, float dt, bool night, bool a, bool b, bool c) {
     g.tools = 0;
     g.early = g.touched = true;
     g.trip = std::min(g.trip, 15.f);
+  } else if (a && in.mail && !was) {
+    open_mail(g);
   } else if (a || b) {  // he waves
     if (night) g.smile = 2;
     else { g.heart = 1.5f; say(g, Sound::Happy); }
   }
   if (sail_on(g, dt)) { if (!night) say(g, Sound::Gift); }
   else if (!was && asking(g) && !night) say(g, Sound::Ask);
+  letters(g, in, night);
 }
 
 static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
@@ -514,7 +557,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   else g.goodnight = false;
   if (g.trip > 0) {
     for (float *v : {&g.heart, &g.smile, &g.tools, &g.talk, &g.fade, &g.greet}) *v = std::max(0.f, *v - dt);
-    return sea_update(g, dt, night, a, b, c);
+    return sea_update(g, in, dt, night, a, b, c);
   }
   if (g.card && (a || b || c)) { g.card = 0; g.touched = true; a = b = c = false; }
   bool busy = g.ball.on;
@@ -524,7 +567,11 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.asleep) g.goodnight = true;
   if (slept && !g.asleep && !busy) say(g, Sound::Hello);
   if (g.doing <= 0 && g.dance <= 0) g.praised = false;
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.taught, &g.learnt}) *v = std::max(0.f, *v - dt);
+  if (g.asleep) g.guest = 0;
+  const bool leaves = g.guest > 0 && g.guest <= dt;
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.taught, &g.learnt, &g.guest}) *v = std::max(0.f, *v - dt);
+  if (leaves) { g.heart = 1.5f; g.touched = true; if (!night) say(g, Sound::Happy); }
+  letters(g, in, g.asleep || night || g.nap);
   g.moving = g.front = false;
 
   if (g.casts > 0 && (b || c)) {
@@ -537,6 +584,8 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     g.tools = 3;
   } else if (a && g.going && g.tools > 0) {
     go(g, in);
+  } else if (a && in.mail && g.tools == 0) {
+    open_mail(g);
   } else if (a || b) {
     if (g.tools == 0 || g.going) g.going = false;
     else if (b) g.tool = Tool((int(g.tool) + 1) % 3);
@@ -563,6 +612,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     }
     return;
   }
+  if (g.invited) visit(g, night);
   earn(g, in);
   if (g.dance == 0) speak(g, night, dt);
   if (g.sulk > 0) {
@@ -575,12 +625,14 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.inside && !night && g.seen < home_level(g)) {  // look what is new
     g.seen = home_level(g);
     g.party = 4;
+    note(g, Moment::Grew);
     g.touched = true;
     say(g, Sound::Gift);
   }
   if (!g.form && age(g) == 2 && !night && g.party == 0) {  // grown: who did he become?
     g.form = g.trips + g.caught / 3 >= 7 ? 1 : 2;
     g.party = 4;
+    note(g, Moment::Grew);
     g.touched = true;
     say(g, Sound::Gift);
   }
@@ -628,6 +680,21 @@ static void setup_update(Game &g, const Input &in, float dt, bool press) {  // f
   if (press || (g.hold += dt) > (g.field ? 10 : 600)) { g.screen = Screen::Island; g.hold = 0; }
 }
 
+// Hold B: set the clock. Hold A: Wi-Fi and the rest.
+static bool held(Game &g, const Input &in, float dt) {
+  if (!(in.a || in.b) || (g.hold += dt) < 3) return false;
+  g.screen = in.b ? Screen::Clock : Screen::Setup;
+  g.clock = in.now;
+  g.field = 0;
+  g.tools = 0;
+  g.hold = in.b ? -1e9f : 0;  // this press does not count up
+  return true;
+}
+static void mail_update(Game &g, const Input &in, bool press) {
+  if (!in.mail) g.screen = Screen::Island;
+  else if (press && ++g.page >= pages(in.mail)) { g.screen = Screen::Island; g.mail_read = true; }
+}
+
 void update(Game &g, const Input &in, float dt) {
   g.t += dt;
   const bool a = in.a && !g.wasA, b = in.b && !g.wasB, c = in.c && !g.wasC;
@@ -637,6 +704,13 @@ void update(Game &g, const Input &in, float dt) {
   if (g.screen == Screen::Clock) return clock_update(g, in, dt, a, b, c);
   if (g.screen == Screen::Setup) return setup_update(g, in, dt, a || b || c);
   if (a || b) g.hold = 0;
+  if (g.screen == Screen::Mail) {
+    mail_update(g, in, a || b || c);
+    if (!(in.a && in.b)) {
+      if (!held(g, in, dt) && !in.a && !in.b) g.hold = 0;
+      return;
+    }
+  }
   if (in.a && in.b) {
     if (g.screen != Screen::Eggs && (g.hold += dt) >= 3) {
       const uint32_t rng = g.rng;
@@ -652,19 +726,12 @@ void update(Game &g, const Input &in, float dt) {
       if (a) { g.screen = Screen::Hatch; g.hatch = 0; say(g, Sound::Egg); }
       break;
     case Screen::Hatch:
-      if ((g.hatch += dt) >= 3) { seed_traits(g); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; }
+      if ((g.hatch += dt) >= 3) { seed_traits(g); note(g, Moment::Hatched); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; }
       break;
     default:
       island_update(g, in, dt, a, b, c);
-      if ((in.a || in.b) && (g.hold += dt) >= 3) {  // hold B: set the clock. Hold A: Wi-Fi and the rest
-        g.screen = in.b ? Screen::Clock : Screen::Setup;
-        g.clock = in.now;
-        g.field = 0;
-        g.tools = 0;
-        g.hold = in.b ? -1e9f : 0;  // this press does not count up
-        return;
-      }
-      if (in.a || in.b) return;
+      if (g.screen == Screen::Mail) break;
+      if (held(g, in, dt) || in.a || in.b) return;
   }
   g.hold = 0;
 }

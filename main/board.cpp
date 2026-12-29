@@ -207,7 +207,14 @@ void light_sleep(int ms) {
   esp_light_sleep_start();
 }
 
+bool usb_line() {
+  int up = 0;
+  for (int i = 0; i < 8; i++) up += gpio_get_level(GPIO_NUM_3);  // more than one bit of whatever a computer sends
+  return up > 0;
+}
+
 void board_init() {
+  gpio_set_pull_mode(GPIO_NUM_3, GPIO_PULLDOWN_ONLY);
   gpio_set_direction(PIN_HOLD, GPIO_MODE_OUTPUT);
   gpio_set_level(PIN_HOLD, 1);
   gpio_hold_en(PIN_HOLD);  // also while asleep

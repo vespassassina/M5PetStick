@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The setup page with a pretend stick behind it: python3 sim/page.py, then http://localhost:8765.
-Password "wrongpass" fails, town "Nowhere" is not found."""
+Password "wrongpass" fails, town "Nowhere" is not found, code 0000-0000 is refused, brain "gone" does not answer."""
 import http.server, json, pathlib, time, urllib.parse
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILES = {'/': 'main/page.html', '/tokens.css': 'design/tokens.css', '/base.css': 'design/base.css'}
-state = {'ssid': '', 'has_pass': False, 'place': '', 'sound': 1, 'bright': 2, 'sleep': 60}
+state = {'ssid': '', 'has_pass': False, 'place': '', 'sound': 1, 'bright': 2, 'sleep': 60, 'brain': '', 'paired': False}
 end = {'step': 'ok', 'found': '', 'sky': 4}
 since = 0
 class Stick(http.server.BaseHTTPRequestHandler):
@@ -19,10 +19,11 @@ class Stick(http.server.BaseHTTPRequestHandler):
         self.send_response(302); self.send_header('Location', '/'); self.end_headers()
     def do_POST(self):
         global since
-        f = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers['Content-Length'])).decode()))
-        print({k: v for k, v in f.items() if k != 'pass'})
-        bad = 'pass' if f.get('pass') == 'wrongpass' else 'place' if f['place'] == 'Nowhere' else 'ok'
+        f = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers['Content-Length'])).decode(), keep_blank_values=True))
+        print({k: v for k, v in f.items() if k not in ('pass', 'code')})
+        bad = 'pass' if f.get('pass') == 'wrongpass' else 'place' if f['place'] == 'Nowhere' else 'brain' if f.get('brain') == 'gone' else 'code' if f.get('code') == '0000-0000' else 'ok'
         end.update(step=bad, found=f['place'])
+        state.update(brain=f.get('brain', ''), paired=bool(f.get('brain')) and bad == 'ok')
         since = time.time()
         self.reply(b'{}')
     def log_message(self, *a): pass

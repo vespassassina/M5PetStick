@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include "brain.h"
 #include "game.h"
 // What the setup page and the weather service say, read with care. No device code here.
 struct Settings {  // stored as it is: a change of layout needs a new version
@@ -11,7 +12,13 @@ struct Settings {  // stored as it is: a change of layout needs a new version
   char ssid[33] = {}, pass[65] = {}, place[64] = {}, found[64] = {};  // found: as inside a JSON string
 };
 bool valid(const Settings &s);
-struct Form { Settings s; int64_t utc = 0; int offset = 0; };          // the phone's own clock, 0 if none
+struct Form {
+  Settings s;
+  int64_t utc = 0;   // the phone's own clock, 0 if none
+  int offset = 0;
+  Brain brain;       // without a token: to be paired with the code
+  char code[10] = {};
+};
 bool parse_form(const char *body, size_t len, Form &f);                // on top of f; false leaves f alone
 struct Report { Sky sky; int rise, set, offset; };
 Sky sky_of(int wmo);

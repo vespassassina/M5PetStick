@@ -1,4 +1,12 @@
 # Decisions
+- 2026-12-30: a full mailbox drops the oldest letter he is not reading, so nothing waits in memory where a power-off would lose it. Holding a button works over a letter as it does on the island.
+- 2026-12-30: the websocket library is silent in the log. On a failed connect it prints the whole request, token included.
+- 2026-12-29: moments go to the brain over the desk's own line, as event frames. One token. Supersedes "body events use a second token": a desk cannot hold a body token, and two secrets on a page typed by phone is one too many. AgentChan ignores these frames until it learns them; that change is small, additive and not made yet.
+- 2026-12-29: a visit is the message `/stackchan`. It works with the brain as it is today, by hand or by rule.
+- 2026-12-29: what the stick sends is copied to memory first. The websocket library scrambles its buffer in place; a constant in flash crashed it at the first ping.
+- 2026-12-29: only the first 4 KB of a message are kept, whatever its length. Cut off mid-text it still arrives as mail, ending in "...".
+- 2026-12-29: mail is its own storage entry. The save stays version 5, 80 bytes.
+- 2026-12-29: written postcards (S5.6) wait: paid calls and a change in AgentChan, both to be asked for.
 - 2026-12-29: petting teaches once each time he does something, not once per press. Five quick presses would have maxed a habit in one sitting.
 - 2026-12-29: save version 5, 80 bytes: version 4 and traits, habits, form, skills, fish. Older firmware cannot read it, so storage is backed up before the flash. Traits missing from an older save are drawn when it loads.
 - 2026-12-29: the grown form comes from what you did together, trips and fish, not from care. No bad form, no guilt.

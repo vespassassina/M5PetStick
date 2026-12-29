@@ -1,4 +1,5 @@
 #include "net.h"
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +15,7 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
@@ -21,6 +23,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
+#include "desk.h"
 
 extern const char page_html[] asm("_binary_page_html_start");
 extern const char tokens_css[] asm("_binary_tokens_css_start");
@@ -29,7 +32,7 @@ extern const char base_css[] asm("_binary_base_css_start");
 static const char *TAG = "net";
 static const uint8_t AP_IP[4] = {172, 29, 71, 1};
 enum { UP = 1, FAILED = 2, STOP = 4 };  // event bits; STOP: leave what you are doing
-enum class Do : uint8_t { Fetch, Open, Close, Save };
+enum class Do : uint8_t { Link, Fetch, Open, Close, Save };
 struct Order { Do what; int code; };
 
 static EventGroupHandle_t bits;
@@ -38,6 +41,7 @@ static SemaphoreHandle_t lock;
 struct Hold { Hold() { xSemaphoreTake(lock, portMAX_DELAY); } ~Hold() { xSemaphoreGive(lock); } };
 // Behind the lock
 static Settings cur;
+static Brain brain;
 static Form form;
 static News news;
 static bool fresh;
@@ -47,6 +51,11 @@ static std::atomic<int> pending{0}, guests{0}, reason{0};
 static std::atomic<bool> ap_up{false}, joining{false}, dns_run{false};
 static std::atomic<Step> step{Step::None};
 static std::atomic<Sky> step_sky{Sky::Clear};
+static std::atomic<bool> stay{false}, radio{false}, refused{false};
+static std::atomic<uint32_t> moments[int(Moment::Count)];  // when, in seconds since the start; 0: nothing to tell
+static std::atomic<int64_t> call_at{0};  // the next try
+static QueueHandle_t letters;
+struct Letter { Frame what; Mail m; };
 static httpd_handle_t server;
 static esp_netif_t *ap_if;
 
@@ -94,11 +103,14 @@ static esp_err_t on_file(httpd_req_t *r) {
 static esp_err_t on_settings(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
   Settings s;
-  { Hold h; s = cur; }
-  char ssid[6 * 33], place[6 * 64], out[720];
+  Brain b;
+  { Hold h; s = cur; b = brain; }
+  char ssid[6 * 33], place[6 * 64], out[840];
   if (!json_text(s.ssid, ssid, sizeof ssid) || !json_text(s.place, place, sizeof place)) return ESP_FAIL;
-  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"bright\":%d,\"sleep\":%d}", ssid,
-           s.pass[0] ? "true" : "false", place, s.sound, s.bright, s.sleep);
+  char host[sizeof b.host + 16];
+  brain_url(b, host, sizeof host);
+  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"bright\":%d,\"sleep\":%d,\"brain\":\"%s\",\"paired\":%s}", ssid,
+           s.pass[0] ? "true" : "false", place, s.sound, s.bright, s.sleep, host, b.token[0] && !refused ? "true" : "false");
   return json(r, out);
 }
 static esp_err_t on_scan(httpd_req_t *r) {
@@ -109,7 +121,7 @@ static esp_err_t on_scan(httpd_req_t *r) {
 }
 static esp_err_t on_status(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
-  static const char *const names[] = {"busy", "busy", "ok", "wifi", "pass", "place", "sky"};
+  static const char *const names[] = {"busy", "busy", "ok", "wifi", "pass", "place", "sky", "brain", "code"};
   const Step s = step;
   char found[sizeof cur.found], out[160];
   { Hold h; memcpy(found, cur.found, sizeof found); if (!cur.ssid[0] || !cur.located) found[0] = 0; }
@@ -132,7 +144,7 @@ static esp_err_t on_save(httpd_req_t *r) {
     got += n;
   }
   Form f;
-  { Hold h; f.s = cur; }
+  { Hold h; f.s = cur; f.brain = brain; }
   if (!parse_form(body, r->content_len, f)) return refuse(r, "400 Bad Request");
   { Hold h; form = f; }
   step = Step::Busy;
@@ -187,8 +199,14 @@ static void look_around() {  // the networks near, for the page
   free(found);
 }
 
+static void radio_off() {
+  esp_wifi_stop();
+  xEventGroupClearBits(bits, UP);
+  radio = false;  // last: the stick may sleep from here on
+}
 static void open_setup(int code) {
   if (server) return;
+  radio_off();
   step = Step::None;
   guests = 0;
   wifi_config_t c = {};
@@ -199,6 +217,7 @@ static void open_setup(int code) {
   c.ap.max_connection = 2;
   esp_wifi_set_mode(WIFI_MODE_APSTA);
   esp_wifi_set_config(WIFI_IF_AP, &c);
+  radio = true;
   if (esp_wifi_start() != ESP_OK) { step = Step::Wifi; return; }
 
   esp_netif_ip_info_t ip = {};
@@ -234,14 +253,15 @@ static void close_setup() {
   server = nullptr;
   guests = 0;
   step = Step::None;
-  esp_wifi_stop();
+  radio_off();
 }
 
 // ---- your network
 
 static bool stopped() { return xEventGroupGetBits(bits) & STOP; }
 
-static Step join(const Settings &s) {
+static Step join(const Settings &s, bool line = false) {  // for the line: only as long as it is wanted
+  if (!ap_up && xEventGroupGetBits(bits) & UP) return Step::Ok;  // still there, for the brain
   wifi_config_t c = {};
   memcpy(c.sta.ssid, s.ssid, strnlen(s.ssid, 32));
   memcpy(c.sta.password, s.pass, strnlen(s.pass, 64));
@@ -250,6 +270,7 @@ static Step join(const Settings &s) {
   c.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
   if (!ap_up) {
     esp_wifi_set_mode(WIFI_MODE_STA);
+    radio = true;
     if (esp_wifi_start() != ESP_OK) return Step::Wifi;
   } else {
     esp_wifi_disconnect();
@@ -263,7 +284,9 @@ static Step join(const Settings &s) {
     if (left <= 0) break;
     xEventGroupClearBits(bits, UP | FAILED);
     esp_wifi_connect();
-    const EventBits_t b = xEventGroupWaitBits(bits, UP | FAILED | STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(left));
+    EventBits_t b = 0;
+    for (int ms = 0; ms < left && !(b & (UP | FAILED | STOP)) && (!line || stay); ms += 250)
+      b = xEventGroupWaitBits(bits, UP | FAILED | STOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(250));
     if (b & UP) return Step::Ok;
     if (!(b & FAILED)) break;
     const int r = reason;
@@ -330,9 +353,11 @@ static Step fetch(Settings &s, News &n) {
   return Step::Ok;
 }
 
-static void tell(News &n, const Settings &s) {
+static void tell(News &n, const Settings &s, const Brain *b = nullptr) {
   Hold h;
   cur = s;
+  if (b) brain = *b;
+  n.brain = brain;
   n.s = s;
   n.settings = true;
   n.time |= fresh && news.time;  // not read yet
@@ -344,7 +369,8 @@ static void tell(News &n, const Settings &s) {
 static void save() {
   Form f;
   Settings before;
-  { Hold h; f = form; before = cur; }
+  Brain was;
+  { Hold h; f = form; before = cur; was = brain; }
   News n;
   if (f.utc) {  // the phone knows the time, also without internet
     const timeval t = {time_t(f.utc), 0};
@@ -352,7 +378,13 @@ static void save() {
     f.s.shift = zone_shift(f.utc, f.offset);
     n.time = true;
   }
-  const Step end = f.s.ssid[0] ? fetch(f.s, n) : Step::Ok;
+  Step end = f.s.ssid[0] ? fetch(f.s, n) : Step::Ok;
+  if (f.brain.host[0] && !f.brain.token[0] && (end == Step::Ok || end == Step::Sky)) {
+    const Paired p = desk_pair(f.brain, f.code);
+    if (p != Paired::Yes) end = p == Paired::Code ? Step::Code : Step::Brain;
+  }
+  if (f.brain.host[0] && !f.brain.token[0]) f.brain = was;  // the one that worked
+  else if (memcmp(&f.brain, &was, sizeof was)) refused = false;
   if (end == Step::Wifi || end == Step::Pass) {  // keep the network that worked
     memcpy(f.s.ssid, before.ssid, sizeof f.s.ssid);
     memcpy(f.s.pass, before.pass, sizeof f.s.pass);
@@ -362,15 +394,61 @@ static void save() {
     memcpy(f.s.found, before.found, sizeof f.s.found);
     f.s.located = before.located;
   }
-  tell(n, f.s);
+  tell(n, f.s, &f.brain);
   ESP_LOGI(TAG, "setup ended with step %d", int(end));
   step = end;
+}
+
+// ---- the brain
+
+static uint32_t uptime() { return uint32_t(esp_timer_get_time() / 1000000); }
+static bool calling() {  // a line is wanted, and may work
+  Hold h;
+  return stay && !refused && cur.ssid[0] && brain.token[0];
+}
+static bool leave() { return uxQueueMessagesWaiting(orders) || !stay || stopped() || !(xEventGroupGetBits(bits) & UP); }
+static bool take(Frame what, const Mail &m) {
+  static Letter l;
+  l.what = what;
+  l.m = m;
+  return xQueueSend(letters, &l, pdMS_TO_TICKS(1000));
+}
+static int telling;
+static uint32_t telling_at;
+static int next_moment(char *out, size_t cap) {
+  for (int i = 0; i < int(Moment::Count); i++)
+    if (const uint32_t at = moments[i]) {
+      telling = i;
+      telling_at = at;
+      return event_json(i, uptime() - at, out, cap);
+    }
+  return 0;
+}
+static void told() { moments[telling].compare_exchange_strong(telling_at, 0); }  // unless it happened again meanwhile
+static int wait_s;
+static void keep_line() {  // until it is cut or something else is to be done
+  Settings s;
+  Brain b;
+  { Hold h; s = cur; b = brain; }
+  Ended e = Ended::Cut;
+  if (join(s, true) == Step::Ok) e = desk_talk(b, {leave, take, next_moment, told, [] { wait_s = 0; }});
+  if (e == Ended::Refused) refused = true;
+  wait_s = e == Ended::Left ? 0 : back_off(wait_s);
+  call_at = esp_timer_get_time() + wait_s * 1000000LL;
 }
 
 static void net_task(void *) {
   bool ready = false;
   for (Order o;;) {
-    xQueueReceive(orders, &o, portMAX_DELAY);
+    const bool call = ready && calling() && !server;
+    const bool due = call && esp_timer_get_time() >= call_at;
+    if (!xQueueReceive(orders, &o, due ? 0 : pdMS_TO_TICKS(250))) {
+      if (due) keep_line();
+      else if (!call && radio && !server) radio_off();
+      if (ready || !calling()) continue;
+      o = {Do::Link, 0};
+      pending++;
+    }
     if (!ready) {  // on first use: a stick without Wi-Fi never pays for it
       ESP_ERROR_CHECK(esp_netif_init());
       ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -384,7 +462,8 @@ static void net_task(void *) {
       ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, nullptr));
       ready = true;
     }
-    if (o.what == Do::Open) {
+    if (o.what == Do::Link) {  // the radio was not ready yet
+    } else if (o.what == Do::Open) {
       xEventGroupClearBits(bits, STOP);
       open_setup(o.code);
     } else if (o.what == Do::Close) {
@@ -397,7 +476,7 @@ static void net_task(void *) {
       { Hold h; s = cur; }
       News n;
       const Step end = fetch(s, n);
-      esp_wifi_stop();
+      if (!calling()) radio_off();  // else the line comes back on it
       ESP_LOGI(TAG, "fetch ended with step %d", int(end));
       tell(n, s);
     }
@@ -407,12 +486,15 @@ static void net_task(void *) {
   }
 }
 
-void net_start(const Settings &s) {
+void net_start(const Settings &s, const Brain &b) {
   cur = s;
+  brain = b;
   bits = xEventGroupCreate();
   orders = xQueueCreate(8, sizeof(Order));
   lock = xSemaphoreCreateMutex();
+  letters = xQueueCreate(2, sizeof(Letter));
   for (auto quiet : {"wifi", "wifi_init", "httpd_uri", "httpd_txrx", "httpd_parse"}) esp_log_level_set(quiet, ESP_LOG_ERROR);
+  esp_log_level_set("transport_ws", ESP_LOG_NONE);  // its errors print the request, token and all
   configASSERT(xTaskCreatePinnedToCore(net_task, "net", 10240, nullptr, 1, nullptr, 1) == pdPASS);
 }
 void net_fetch() { order(Do::Fetch); }
@@ -428,6 +510,18 @@ bool setup_up() { return ap_up; }
 bool setup_joined() { return guests > 0; }
 Step setup_step() { return step; }
 bool net_busy() { return pending > 0; }
+bool net_awake() { return pending > 0 || radio || (stay && !refused); }
+void net_stay(bool on) {
+  if (on && !stay) call_at = 0;  // now, not after the last wait
+  stay = on;
+}
+void net_moment(Moment m) { moments[int(m)] = std::max<uint32_t>(uptime(), 1); }
+Frame net_mail(Mail &m) {
+  static Letter l;
+  if (!xQueueReceive(letters, &l, 0)) return Frame::Other;
+  m = l.m;
+  return l.what;
+}
 bool net_news(News &n) {
   Hold h;
   if (!fresh) return false;

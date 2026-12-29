@@ -19,3 +19,9 @@ int battery_percent(int mv) {  // a small lithium cell, resting
     if (mv < V[i]) return P[i - 1] + (P[i] - P[i - 1]) * (mv - V[i - 1]) / (V[i] - V[i - 1]);
   return 100;
 }
+
+bool plugged(Supply &s, bool line, int mv) {  // a cell that keeps falling is not on a charger
+  if (!line) s.peak = 0;
+  else s.peak = std::max(s.peak, mv);
+  return line && mv > s.peak - 150;
+}

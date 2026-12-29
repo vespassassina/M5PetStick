@@ -1,3 +1,4 @@
+#include "../core/brain.h"
 #include "../core/clock.h"
 #include "../core/game.h"
 #include "../core/save.h"
@@ -140,6 +141,31 @@ static void clocks() {  // S2.11: the chip keeps winter time, the screen shows l
   CHECK(g.clock_set && g.screen == Screen::Island);
 }
 static bool form(const char *s, Form &f) { return parse_form(s, strlen(s), f); }
+static void supply() {
+  Supply s; CHECK(plugged(s, true, 3700)); CHECK(plugged(s, true, 4150)); CHECK(plugged(s, true, 4060)); CHECK(!plugged(s, true, 3990));
+  CHECK(!plugged(s, false, 4150)); CHECK(plugged(s, true, 3900)); CHECK(plugged(s, true, 0) == false);
+}
+static void form_brain() {
+  const char *T = "0123456789abcdef0123456789abcdef";
+  Form f; CHECK(form("brain=192.168.1.5%3A8080&code=abcd+efgh", f));
+  CHECK(!strcmp(f.brain.host, "192.168.1.5") && f.brain.port == 8080 && !strcmp(f.code, "ABCD-EFGH") && !f.brain.token[0]);
+  char u[80]; CHECK(brain_url(f.brain, u, sizeof u) && !strcmp(u, "192.168.1.5:8080"));
+  strcpy(f.brain.token, T);
+  CHECK(form("bright=1", f) && f.brain.host[0] && !strcmp(f.brain.token, T) && !f.code[0]);        // not sent: as it was
+  CHECK(form("brain=http%3A%2F%2F192.168.1.5%3A8080%2F&code=", f) && !strcmp(f.brain.token, T));    // the same one
+  Form g = f; CHECK(form("brain=192.168.1.5%3A8081&code=", g) && !g.brain.token[0]);               // another: the token stays home
+  g = f; CHECK(form("brain=https%3A%2F%2F192.168.1.5%3A8080&code=", g) && !g.brain.token[0]);
+  g = f; CHECK(form("code=WXYZ-2345", g) && !g.brain.token[0] && !strcmp(g.code, "WXYZ-2345"));    // paired again
+  g = f; CHECK(form("brain=&code=", g) && !g.brain.host[0] && !g.brain.token[0]);                  // forgotten
+  for (const char *bad : {"brain=a%20b", "brain=x&code=ABC", "brain=&code=ABCD-EFGH", "brain=x%3A99999", "code=ABCD%0AEFG"}) {
+    g = f; CHECK(!form(bad, g)); CHECK(!memcmp(&g, &f, sizeof f));
+  }
+  Brain b; CHECK(brain_url(b, u, sizeof u) && !u[0]);
+  for (const char *a : {"brain.lan", "https://brain.lan", "https://brain.lan:80", "brain.lan:443"}) {
+    CHECK(parse_brain(a, b) && brain_url(b, u, sizeof u) && !strcmp(u, a));
+  }
+  CHECK(!brain_url(b, u, 5));
+}
 static void forms() {  // the setup page posts this; anyone near the stick could too
   Form f; CHECK(form("ssid=My+Net%26co&pass=p%40ss%2Bword&place=Krak%C3%B3w&sound=1&bright=3&sleep=120&utc=1798502400&off=3600", f));
   CHECK(!strcmp(f.s.ssid, "My Net&co") && !strcmp(f.s.pass, "p@ss+word") && !strcmp(f.s.place, "Krak\xC3\xB3w"));
@@ -450,9 +476,120 @@ static void nature() {  // S4.4
   Input south; south.now.mo = 1; south.south = true; CHECK(pic(g, south) != looks[0]);
   Input n = at(23); n.now.d = 3; n.now.h = 23; n.now.mo = 12; g.t = 0; auto full = part(pic(g, n), 180, 0, 45, 35); n.now.d = 11; CHECK(full != part(pic(g, n), 180, 0, 45, 35));  // t = 0: no wind in it
 }
+static Frame frame(const std::string &s, Mail &m, bool cut = false) { return read_frame(s.data(), s.size(), m, cut); }
+static void brain() {  // S5.1, S5.3, S5.7
+  Brain b; CHECK(!valid(b));
+  CHECK(parse_brain(" 192.168.1.5:8080 ", b) && valid(b) && !strcmp(b.host, "192.168.1.5") && b.port == 8080 && !b.tls);
+  strcpy(b.token, "0123456789abcdef0123"); CHECK(valid(b));
+  CHECK(parse_brain("https://brain.lan/", b) && b.tls && b.port == 443 && !*b.token);  // another brain, another token
+  CHECK(parse_brain("http://a", b) && b.port == 80);
+  for (const char *bad : {"", "http://", "a b", "a:0", "a:70000", "a:", "a/path", "a:80x", "me@a", "a\r\nX: y", "http://http://a"}) { Brain n = b; CHECK(!parse_brain(bad, n) && !memcmp(&n, &b, sizeof b)); }
+  CHECK(!parse_brain(std::string(80, 'a').c_str(), b));
+  char c[10]; CHECK(desk_code("abcd efgh", c) && !strcmp(c, "ABCD-EFGH")); CHECK(desk_code("AB2D-EFGH", c)); 
+  for (const char *bad : {"", "ABCD", "ABCDEFGHJ", "ABCD-EF\"H", "ABCDEFG"}) CHECK(!desk_code(bad, c));
+  const char *ok = R"({"desk":"d1","name":"Pip","token":"0123456789abcdef0123456789abcdef0123456789abcdef"})";
+  CHECK(pair_reply(ok, strlen(ok), b) && strlen(b.token) == 48);
+  Brain k = b;
+  for (const char *bad : {"", "{}", "[]", R"({"token":""})", R"({"token":"short"})", R"({"token":"0123456789abcdef01\r\nX: y"})", R"({"a":{"token":"0123456789abcdef0123"}})", R"({"token":"0123456789abcdef0123")"})
+    CHECK(!pair_reply(bad, strlen(bad), b) && !memcmp(&b, &k, sizeof b));
+  Mail m;
+  CHECK(frame(R"({"type":"ping"})", m) == Frame::Ping);
+  CHECK(frame(R"({"at":17,"id":"m-1","text":"Hi \"you\"\n\u00e9\ud83d\ude00!","type":"text"})", m) == Frame::Text && !strcmp(m.id, "m-1") && !strcmp(m.text, "Hi \"you\"\ne!"));
+  CHECK(frame("{\"id\":\"1\",\"text\":\"caf\xc3\xa9 \xe2\x80\x9cok\xe2\x80\x9d \xf0\x9f\x98\x80\",\"type\":\"text\"}", m) == Frame::Text && !strcmp(m.text, "cafe \"ok\""));
+  CHECK(frame(R"({"id":"1","text":"\ud83d\ude00","type":"text"})", m) == Frame::Text && !strcmp(m.text, "..."));
+  CHECK(frame(R"({"id":"1","text":" /stackchan ","type":"text"})", m) == Frame::Visit);
+  CHECK(frame(R"({"id":"1","text":"a","data":{"type":"ping","x":[1,"]"]},"type":"text"})", m) == Frame::Text);
+  std::string big = R"({"at":1,"id":"1","text":")" + std::string(4000, 'x') + R"(","type":"text"})";
+  CHECK(frame(big, m) == Frame::Text && strlen(m.text) == MAIL - 1 && !strcmp(m.text + MAIL - 4, "..."));
+  CHECK(frame(R"({"at":1,"id":"1","text":"whole","ty)", m) == Frame::Text);  // the buffer ended there
+  std::string faces = R"({"at":1,"id":"1","text":"Hi )"; while (faces.size() < 4096) faces += "\xf0\x9f\x98\x80"; faces.resize(4096);
+  CHECK(frame(faces, m, true) == Frame::Text && !strcmp(m.text, "Hi..."));  // cut before the text ended
+  CHECK(frame(big.substr(0, 4000), m, true) == Frame::Text && strlen(m.text) == MAIL - 1 && !strcmp(m.text + MAIL - 4, "..."));
+  CHECK(frame(R"({"id":"1","text":"a\ud83)", m, true) == Frame::Text && !strcmp(m.text, "a..."));
+  CHECK(frame(R"({"id":"1","te)", m, true) == Frame::Other && frame(R"({"at":1,"data":"QUJD)", m, true) == Frame::Other);
+  CHECK(frame(R"({"id":"1","text":"a)" + std::string(600, ' ') + R"(","type":"text"})", m) == Frame::Text && !strcmp(m.text, "a..."));
+  for (const char *bad : {"", "{", "x", "null", "[]", R"({"id":"1","text":"no type"})", R"({"id":"1","text":"half)", R"({"text":"a","type":"text"})", R"({"id":"a\"b","text":"a","type":"text"})",
+                          R"({"caption":"c","data":"QUJD","id":"1","mime":"image/png","type":"image"})", R"({"id":"1","text":"\u12"})", R"({"id":1,"text":"a","type":"text"})"})
+    CHECK(frame(bad, m) == Frame::Other);
+  char e[96]; CHECK(event_json(int(Moment::Returned), 12, e, sizeof e) && !strcmp(e, R"({"type":"event","event":"pet_returned","data":{"ago":12}})"));
+  CHECK(!event_json(99, 0, e, sizeof e) && !event_json(0, 0, e, 10));
+  int w = 0; for (int want : {1, 2, 4, 8, 16, 30, 30}) CHECK((w = back_off(w)) == want);
+}
+static void paging() {  // S5.3
+  char l[COLS + 1];
+  CHECK(pages("") == 1 && pages("hello") == 1 && !line("", 0, 0, l));
+  const char *t = "The robot says hello to you\nand me";
+  CHECK(line(t, 0, 0, l) && !strcmp(l, "The robot says")); CHECK(line(t, 0, 1, l) && !strcmp(l, "hello to you"));
+  CHECK(line(t, 0, 2, l) && !strcmp(l, "and me") && !line(t, 0, 3, l));
+  CHECK(line("123456789012345678 b", 0, 0, l) && strlen(l) == 18 && line("123456789012345678 b", 0, 1, l) && !strcmp(l, "b"));
+  std::string x(MAIL - 1, 'x'); size_t n = 0; for (int p = 0; p < pages(x.c_str()); p++) for (int r = 0; r < LINES; r++) if (line(x.c_str(), p, r, l)) n += strlen(l);
+  CHECK(n == x.size() && pages(x.c_str()) == 5);
+}
+
+static void box() {  // S5.3
+  Box b; CHECK(valid(b) && b.n == 0); pop_mail(b); CHECK(b.n == 0);
+  for (const char *t : {"1", "2", "3", "4", "5"}) put_mail(b, t);
+  CHECK(b.n == 4 && !strcmp(b.text[0], "2") && !strcmp(b.text[3], "5"));
+  Box o = b; put_mail(o, "6", true); CHECK(o.n == 4 && !strcmp(o.text[0], "2") && !strcmp(o.text[1], "4") && !strcmp(o.text[3], "6"));  // never the one he reads
+  pop_mail(b); CHECK(b.n == 3 && !strcmp(b.text[0], "3"));
+  put_mail(b, std::string(900, 'x').c_str()); CHECK(valid(b) && strlen(b.text[3]) == MAIL - 1);
+  Box w = b; w.n = 5; CHECK(!valid(w)); w = b; w.version = 2; CHECK(!valid(w)); w = b; memset(w.text[1], 'x', MAIL); CHECK(!valid(w));
+}
+static bool told(const Game &g, Moment m) { return g.moments >> int(m) & 1; }
+static void moments() {  // S5.4
+  Game g; press(g, true); CHECK(!g.moments); run(g, {}, 5); CHECK(g.moments == 1 << int(Moment::Hatched));
+  g = island(); g.moments = 0; go(g, Go::Boat); run(g, {}, 40); CHECK(told(g, Moment::Sailed) && !told(g, Moment::Returned));
+  Game back = g; run(back, {}, 620); CHECK(back.trip == 0 && told(back, Moment::Returned) && told(back, Moment::Found));
+  back = g; back.early = true; elapse(back, 700, 12); CHECK(told(back, Moment::Returned) && !told(back, Moment::Found));
+  g = island(); g.moments = 0; run(g, {}, 5); CHECK(!g.moments); g.life = 8 * 86400; g.seen = 3; run(g, {}, 5); CHECK(told(g, Moment::Grew));
+  g = island(); g.moments = 0; g.life = 90000; g.inside = true; g.x = g.goal = 200; run(g, {}, 2); CHECK(told(g, Moment::Grew));
+}
+static void mail() {  // S5.3
+  std::string five(MAIL - 1, 'x'); Input none, i; i.mail = "Hi there"; i.unread = 1;
+  Game g = island(); g.sound = Sound::None; g.talk = 0; auto calm = pic(g); update(g, i, .05f); CHECK(g.sound == Sound::Mail && g.heard == 1);
+  g.sound = Sound::None; CHECK(pic(g, i) != pic(g)); run(g, i, 3); CHECK(g.sound != Sound::Mail);  // once
+  i.unread = 2; g.talk = 0; g.sound = Sound::None; update(g, i, .05f); CHECK(g.sound == Sound::Mail); i.unread = 1; run(g, i, .1f); CHECK(g.heard == 1);
+  Game r = g; press(r, true, i); CHECK(r.screen == Screen::Mail && !r.mail_read && r.tools == 0); auto open = pic(r, i); CHECK(open != pic(g, i));
+  press(r, false, i); CHECK(r.screen == Screen::Island && r.mail_read);
+  i.mail = five.c_str(); r = g; press(r, true, i); for (int p = 0; p < 4; p++) { auto was = pic(r, i); press(r, p % 2, i); CHECK(r.screen == Screen::Mail && !r.mail_read && pic(r, i) != was); }
+  press(r, true, i); CHECK(r.screen == Screen::Island && r.mail_read);
+  r = g; press(r, true, i); update(r, none, .05f); CHECK(r.screen == Screen::Island && !r.mail_read);  // it went away
+  r = g; press(r, false, i); CHECK(r.screen == Screen::Island && r.tools > 0); r.tool = Tool::Hand; press(r, true, i); CHECK(r.screen == Screen::Island && r.heart > 0);  // the row goes first
+  r = g; r.card = 1; press(r, true, i); CHECK(r.screen == Screen::Island && r.card == 0); press(r, true, i); CHECK(r.screen == Screen::Mail);
+  r = at_pond(); press(r, true, i); CHECK(r.screen == Screen::Island);
+  r = g; Input held = i; held.a = true; run(r, held, 2.5f); CHECK(r.screen == Screen::Mail && !r.mail_read);  // one press, one step
+  run(r, held, 1); CHECK(r.screen == Screen::Setup && !r.mail_read);  // held on: the settings, as without mail
+  r = g; press(r, true, i); r.t += 1; held.a = false; held.b = true; run(r, held, 3.5f); CHECK(r.screen == Screen::Clock);
+  r = g; held.a = true; held.b = false; run(r, held, .1f); held.b = true; run(r, held, 3.5f); CHECK(r.screen == Screen::Eggs);  // a new egg
+  // asleep: silent, and still there to read
+  Input n = at(23); g = island(); run(g, n, 60); CHECK(g.asleep); g.sound = Sound::None; n.mail = "Hi"; n.unread = 1; run(g, n, 5); CHECK(g.sound == Sound::None && g.heard == 0);
+  Input bare = at(23); CHECK(pic(g, n) != pic(g, bare)); press(g, true, n); CHECK(g.screen == Screen::Mail && g.sound == Sound::None);
+  // at sea
+  i.mail = "Hi"; g = sailing(); run(g, i, 3); CHECK(asking(g) && pic(g, i) == pic(g));  // one bubble at a time
+  r = g; CHECK(asking(r)); press(r, true, i); CHECK(r.screen == Screen::Island); press(r, false, i); run(r, i, 3); CHECK(!asking(r) && pic(r, i) != pic(r)); press(r, true, i); CHECK(r.screen == Screen::Mail);
+  // at the end of the island the bubble stays in the picture
+  g = island(); g.x = g.goal = WORLD - 10; auto with = pic(g, i), without = pic(g); CHECK(with != without);
+  for (int y = 0; y < H; y++) CHECK(with[y * W + W - 1] == without[y * W + W - 1]);
+}
+static void visit() {  // S5.5
+  Game g = island(); g.love = g.fun = 50; g.invited = true; auto alone = pic(g); update(g, {}, .05f);
+  CHECK(!g.invited && g.guest > 55 && !g.guest_in && std::fabs(std::fabs(g.guest_x - g.x) - 46) < 1); run(g, {}, 5); CHECK(pic(g) != alone);
+  CHECK((g.dir > 0) == (g.guest_x > g.x)); run(g, {}, 56); CHECK(g.guest == 0 && g.love < 35 && g.fun < 35 && g.touched && g.heart > 0);
+  for (float x : {60.f, 660.f}) { g = island(); g.x = g.goal = x; g.invited = true; update(g, {}, .05f); CHECK(g.guest_x >= 60 && g.guest_x <= WORLD - 60 && std::fabs(g.guest_x - x) > 40); }
+  g = island(); g.inside = true; g.x = g.goal = 200; g.invited = true; update(g, {}, .05f); CHECK(g.guest > 0 && g.guest_in);
+  Game out = g; out.inside = false; out.x = out.goal = 300; Game no = out; no.guest = 0; out.dir = no.dir = 1; CHECK(pic(out) == pic(no));  // it is indoors
+  Game s = g; elapse(s, 60, 12); CHECK(s.guest == 0);
+  s = g; go(s, Go::Boat); run(s, {}, 40); CHECK(s.trip > 0 && s.guest == 0);
+  g = island(); run(g, at(23), 60); g.invited = true; run(g, at(23), 5); CHECK(g.invited && g.guest == 0); run(g, at(9), 10); CHECK(!g.invited && g.guest > 0);  // it waits for him
+  g = sailing(); g.invited = true; run(g, {}, 10); CHECK(g.invited && g.guest == 0);
+  g = island(); g.invited = true; update(g, at(23), .05f); CHECK(!g.asleep && g.invited && g.guest == 0);  // not at bedtime
+  g = island(); run(g, at(23), 60); CHECK(g.asleep); g.guest = 30; update(g, at(23), .05f); CHECK(g.guest == 0);
+}
+
 int main() {
+  brain(); paging(); box(); moments(); mail(); visit();
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
-  forms(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
+  forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   puts("all tests passed");
 }

@@ -45,7 +45,7 @@ legend { float: left; padding: 0; }
   <button class="btn btn-ghost icon" id="info" type="button" aria-label="About" aria-expanded="false" aria-controls="about">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg></button>
 </header>
-<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. Your Wi-Fi password stays on the stick.</p>
+<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. AgentChan, if you add it, hears when he hatches, grows, sails, comes back, finds something or misses you. Your Wi-Fi password stays on the stick.</p>
 <form id="form" novalidate>
   <div class="group">
     <div class="field">
@@ -66,6 +66,18 @@ legend { float: left; padding: 0; }
       <label class="label" for="place">Town</label>
       <input class="input" id="place" maxlength="60" placeholder="Lisbon" autocomplete="off" autocorrect="off" spellcheck="false">
       <p class="error" id="e-place" role="alert" hidden></p>
+    </div>
+  </div>
+  <div class="group">
+    <div class="field">
+      <label class="label" for="brain">AgentChan</label>
+      <input class="input" id="brain" maxlength="80" placeholder="192.168.1.5:8080" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p class="error" id="e-brain" role="alert" hidden></p>
+    </div>
+    <div class="field" id="coderow">
+      <label class="label" for="code">Desk code</label>
+      <input class="input" id="code" maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+      <p class="error" id="e-code" role="alert" hidden></p>
     </div>
   </div>
   <div class="group">
@@ -108,6 +120,11 @@ function network() {
   $('passrow').hidden = !ssid() && $('net').value !== OTHER || !!open[ssid()];
   $('pass').placeholder = old.has_pass && ssid() === old.ssid ? '••••••••' : '';
 }
+function brain() {
+  const at = $('brain').value.trim();
+  $('coderow').hidden = !at;
+  $('code').placeholder = old.paired && at === old.brain ? '••••-••••' : 'XXXX-XXXX';
+}
 let picked = false;
 function networks(list) {
   const chosen = picked ? $('net').value : old.ssid || '';
@@ -120,6 +137,8 @@ function networks(list) {
 async function load() {
   for (;;) try { old = await get('/settings'); break; } catch { await wait(1000); }
   $('place').value = old.place;
+  $('brain').value = old.brain || '';
+  brain();
   for (const k of ['sound', 'bright', 'sleep']) for (const r of document.getElementsByName(k)) r.checked = +r.value === old[k];
   networks([]);
   for (let i = 0; i < 8; i++) {
@@ -139,6 +158,8 @@ async function follow() {
       case 'pass': $('pass').focus(); return show('e-pass', 'Wrong password. Type it again.');
       case 'wifi': return show('e-net', 'Cannot find this network. It must be 2.4 GHz and near.');
       case 'place': $('place').focus(); return show('e-place', 'No such town. Check the spelling.');
+      case 'brain': $('brain').focus(); return show('e-brain', 'AgentChan does not answer there. Check the address and that it runs.');
+      case 'code': $('code').focus(); return show('e-code', 'This code did not work. Codes work once: make a new one in AgentChan.');
       default: return show('fail', 'On the Wi-Fi, but the weather did not answer. Saved; the stick tries again later.');
     }
   }
@@ -146,22 +167,27 @@ async function follow() {
 }
 $('form').onsubmit = async e => {
   e.preventDefault();
-  for (const id of ['e-net', 'e-pass', 'e-place', 'done', 'fail']) show(id);
+  for (const id of ['e-net', 'e-pass', 'e-place', 'e-brain', 'e-code', 'done', 'fail']) show(id);
   if ($('net').value === OTHER && !ssid()) return show('e-net', 'Type the network name.');
   if (!ssid() && $('place').value.trim()) return show('e-net', 'The weather needs a Wi-Fi network.');
+  const at = $('brain').value.trim(), code = $('code').value.trim();
+  if (!ssid() && at) return show('e-net', 'AgentChan needs a Wi-Fi network.');
+  if (at && !code && !(old.paired && at === old.brain)) { $('code').focus(); return show('e-code', 'Type the desk code from AgentChan.'); }
   if ($('pass').value && $('pass').value.length < 8) return show('e-pass', 'At least 8 characters.');
-  const f = new URLSearchParams({ ssid: ssid(), place: $('place').value.trim(),
+  const f = new URLSearchParams({ ssid: ssid(), place: $('place').value.trim(), brain: at,
     utc: Math.floor(Date.now() / 1000), off: -60 * new Date().getTimezoneOffset() });
+  if (at && code) f.set('code', code);
   if ($('pass').value && !open[ssid()]) f.set('pass', $('pass').value);
   for (const k of ['bright', 'sleep']) f.set(k, document.querySelector(`[name=${k}]:checked`).value);
   if (document.querySelector('[name=sound]:checked').value === '1') f.set('sound', 1);
   busy(true);
-  try { await get('/save', { method: 'POST', body: f }); await follow(); old = await get('/settings').catch(() => old); network(); }
+  try { await get('/save', { method: 'POST', body: f }); await follow(); old = await get('/settings').catch(() => old); if (old.paired) $('code').value = ''; brain(); network(); }
   catch { show('fail', 'The stick did not take it. Try again.'); }
   busy(false);
 };
 $('net').onchange = () => { picked = true; network(); };
 $('other').oninput = network;
+$('brain').oninput = brain;
 $('eye').onclick = () => { const on = $('pass').type === 'password'; $('pass').type = on ? 'text' : 'password'; $('eye').setAttribute('aria-pressed', on); };
 $('info').onclick = () => { $('about').hidden = !$('about').hidden; $('info').setAttribute('aria-expanded', !$('about').hidden); };
 load();

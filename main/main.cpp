@@ -27,8 +27,12 @@ constexpr int64_t SEC = 1000000;
 
 static Game g;
 static Settings S;
+static Brain B;
+static Box box;
 static Input in;
 static int64_t now;                       // microseconds since the start, sleep included
+static int64_t hand;                      // when somebody last touched it
+static bool on_usb, news;                 // news: something came that he has not shown
 static int64_t sky_at = -24 * 3600 * SEC, try_at = -24 * 3600 * SEC, fresh_at = -24 * 3600 * SEC;
 
 // ---- storage
@@ -153,6 +157,10 @@ static void read_news(int64_t &dark_since) {
     S = n.s;
     set_blob("cfg", &S, sizeof S);
   }
+  if (n.settings && memcmp(&n.brain, &B, sizeof B)) {
+    B = n.brain;
+    set_blob("desk", &B, sizeof B);
+  }
   if (n.time) {
     const int64_t was = rtc_read(), is = int64_t(time(nullptr)) + 3600;
     rtc_set(is);
@@ -176,6 +184,41 @@ static void keep_fresh() {
     try_at = now;
     net_fetch();
   }
+}
+static void read_mail() {
+  bool changed = g.mail_read;
+  if (g.mail_read) pop_mail(box);
+  g.mail_read = false;
+  static Mail m;
+  const Frame f = net_mail(m);
+  if (f == Frame::Text) put_mail(box, m.text, g.screen == Screen::Mail);
+  if (f == Frame::Visit) g.invited = true;
+  if (changed || f == Frame::Text) set_blob("mail", &box, sizeof box);
+  if (f != Frame::Other) { news = true; ESP_LOGI(TAG, "%s, %d unread", f == Frame::Visit ? "a visit" : "mail", box.n); }
+  in.mail = box.n ? box.text[0] : nullptr;
+  in.unread = box.n;
+}
+static void feel_usb() {  // once a second
+  static Supply supply;
+  static int64_t at = -SEC;
+  if (now - at < SEC) return;
+  at = now;
+  on_usb = plugged(supply, usb_line(), battery_mv());
+}
+static void keep_line(int64_t woke, bool dark) {
+  const bool there = g.screen == Screen::Island || g.screen == Screen::Mail;
+  net_stay(B.token[0] && S.ssid[0] && there && (on_usb || (!dark && now - woke < 20 * SEC)));
+}
+static void tell() {
+  static bool missed;
+  if (now - hand < 24 * 3600 * SEC) missed = false;
+  else if (!missed && on_usb && g.screen == Screen::Island && g.trip == 0 && !g.nap && !pet_night(in.hour)) {
+    missed = true;
+    g.moments |= 1 << int(Moment::Misses);
+  }
+  for (int i = 0; i < int(Moment::Count); i++)
+    if (g.moments >> i & 1) net_moment(Moment(i));
+  g.moments = 0;
 }
 static void setup_input() {
   static uint8_t code[QR * QR];
@@ -203,28 +246,46 @@ extern "C" void app_main() {
   Settings kept;
   size_t len = sizeof kept;
   if (get_blob("cfg", &kept, len) && len == sizeof kept && valid(kept)) S = kept;
+  Brain paired;
+  len = sizeof paired;
+  if (get_blob("desk", &paired, len) && len == sizeof paired && valid(paired)) B = paired;
+  static Box stored;
+  len = sizeof stored;
+  if (get_blob("mail", &stored, len) && len == sizeof stored && valid(stored)) box = stored;
   read_clock();
   ESP_LOGI(TAG, "clock %04d-%02d-%02d %02d:%02d", in.now.y, in.now.mo, in.now.d, in.now.h, in.now.mi);
   g.rng = esp_random() | 1;
   load();
   read_battery(true);
-  net_start(S);
+  net_start(S, B);
 
   Rest rest;
   bool dark = false, unlit = true, swallow = true, was_c = false;
   int64_t c_at = 0;  // when the bottom button went down
   int64_t dark_since = 0, idle_max = S.sleep * SEC;
   int64_t last = esp_timer_get_time(), active = last, woke = last, saved = last, minute = last, hour = last, felt = last;
+  int64_t looked = last;
+  bool call = false;  // he has something to show: light up by himself
   int slowest = 0;
-  now = last;
+  now = hand = last;
   TickType_t tick = xTaskGetTickCount();
 
   for (;;) {
     if (dark) {
-      if (net_busy()) vTaskDelay(pdMS_TO_TICKS(50));
+      if (net_awake()) vTaskDelay(pdMS_TO_TICKS(50));
       else light_sleep(500);
       now = esp_timer_get_time();
       read_news(dark_since);
+      feel_usb();
+      read_mail();
+      keep_line(woke, true);
+      if (now - looked > SEC) {
+        looked = now;
+        read_clock();
+        tell();
+        const int64_t t = rtc_read(), gone = t && dark_since ? t - dark_since : 0;
+        call = on_usb && g.screen == Screen::Island && (news || (g.trip > 0 && gone >= g.trip)) && !pet_night(in.hour) && (!g.nap || gone > 3600);
+      }
       if (now - hour > 3600 * SEC) {
         read_battery(true);
         hour = now;
@@ -236,7 +297,9 @@ extern "C" void app_main() {
         up = picked_up(rest, a[0], a[1], a[2]);
         felt = now;
       }
-      if (!button && !up) continue;
+      if (button || up) hand = now;
+      if (!button && !up && !call) continue;
+      call = false;
       const int64_t t = rtc_read();
       read_clock();
       if (g.screen == Screen::Island && t && dark_since) {
@@ -269,7 +332,7 @@ extern "C" void app_main() {
       in.tilt = std::fabs(tl) > .25f ? std::clamp(tl * 1.5f, -1.f, 1.f) : 0;
     }
     if (in.a || in.b || c || in.shake) {
-      active = now;
+      active = hand = now;
       idle_max = S.sleep * SEC;
     }
     if (g.screen == Screen::Setup || g.casts > 0) active = now;  // stays lit while he fishes
@@ -286,6 +349,10 @@ extern "C" void app_main() {
     read_news(dark_since);
     read_clock();
     keep_fresh();
+    feel_usb();
+    read_mail();
+    keep_line(woke, false);
+    news = false;
 
     bool off = now - active > idle_max;
     in.c = false;
@@ -304,8 +371,9 @@ extern "C" void app_main() {
     if (g.screen == Screen::Setup) setup_input();
     const Screen before = g.screen;
     update(g, in, dt);
+    tell();
     if (before == Screen::Setup && in.link == Link::Busy) off = false;  // it is joining your network
-    if (off && (g.screen == Screen::Clock || g.screen == Screen::Setup)) g.screen = Screen::Island;
+    if (off && (g.screen == Screen::Clock || g.screen == Screen::Setup || g.screen == Screen::Mail)) g.screen = Screen::Island;
     if (g.screen == Screen::Setup && before != Screen::Setup) {
       in.code = 10000000 + esp_random() % 90000000;
       in.qr = nullptr;

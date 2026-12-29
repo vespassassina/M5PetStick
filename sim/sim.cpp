@@ -115,4 +115,14 @@ int main() {
   for (int t : {5, 15}) { g = at(1, JETTY); g.trips = t; g.life = 8 * 86400; g.form = 1; shot(g, day, next("sail").c_str()); g.span = 600; g.trip = 300; g.place = 1; shot(g, day, next("sail").c_str()); }
   for (int l : {0, 3}) for (int d : {0, 5, 15}) { g = home(l, STOVE); g.doing = 5; g.cooked = d; g.form = 2; shot(g, day, next("dish").c_str()); }
   for (int l = 0; l < 4; l++) { g = home(l, DOOR); g.trophies = l == 0 ? 1 : 15; g.learnt = l == 1; g.heart = l == 1; g.form = 1; shot(g, day, next("trophy").c_str()); }
+  Input post = day, late = night; post.mail = late.mail = "Dinner is at 8. Bring the wine, please :) StackChan says hello!"; post.unread = late.unread = 1;
+  for (float x : {90, 380, 700}) { shot(at(1, x), post, next("mail").c_str()); shot(at(1, x), late, next("mail").c_str()); }
+  g = home(2, SOFA); shot(g, post, next("mail").c_str()); g = home(2, BED); g.asleep = true; shot(g, late, next("mail").c_str());
+  g = at(1, 380); g.asleep = true; shot(g, late, next("mail").c_str());
+  g = at(1, JETTY); g.span = 600; g.trip = 300; g.place = 1; shot(g, post, next("mail").c_str()); shot(g, late, next("mail").c_str());
+  g = at(0, 380); g.screen = Screen::Mail; shot(g, post, next("letter").c_str());
+  post.mail = "ABCDEFGHIJKLM NOPQRSTUVWXYZ abcdefghijklm nopqrstuvwxyz 0123456789 !\"#$%&'()*+,-./ :;<=>?@[\\]^_`{|}~ and a second page"; shot(g, post, next("letter").c_str()); g.page = 1; shot(g, post, next("letter").c_str());
+  for (int s = 0; s < 3; s++) for (const Input &i : {day, night}) { g = at(s, 380); g.guest = 30; g.guest_x = 426; g.dir = 1; shot(g, i, next("visit").c_str()); }
+  g = at(1, 380); g.guest = 59.6f; g.guest_x = 334; g.dir = -1; shot(g, day, next("visit").c_str());
+  for (int l : {0, 3}) { g = home(l, SOFA); g.guest = 28.2f; g.guest_in = true; g.guest_x = g.x + 46; g.dir = 1; shot(g, day, next("visit").c_str()); }
 }

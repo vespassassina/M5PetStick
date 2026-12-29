@@ -13,6 +13,7 @@ void screen_light(int level);       // 1..3
 bool motion(float g[3]);
 int64_t rtc_read();                 // Central European winter time, 0 = no answer
 void rtc_set(int64_t winter);
+bool usb_line();                    // the USB chip holds our RX line up; without USB it has no power
 int battery_mv();                   // 0 = unknown
 void tone_on(int hz);
 void tone_off();

@@ -9,14 +9,15 @@ constexpr float JETTY = 655;  // where the boat waits
 constexpr float POND = 514;   // where he sits to fish
 constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places: reef, volcano, jungle, ice
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
-enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup };
+enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail };
 enum class Tool : uint8_t { Apple, Hand, Ball };
 enum class Go : uint8_t { None, Door, Boat, Dance, Fish };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Count };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
+enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Input {
   bool a = false, b = false, c = false;  // held; c is the bottom button
@@ -28,6 +29,8 @@ struct Input {
   int rise = 7 * 60, set = 19 * 60;  // sun, local minutes
   Sky sky = Sky::Clear;
   bool south = false;         // of the equator
+  const char *mail = nullptr;   // the oldest one not read yet,
+  int unread = 0;               // and how many there are
   const uint8_t *qr = nullptr;  // on Screen::Setup: what to scan,
   int code = 0;                 // the password of the stick's own Wi-Fi, 8 digits,
   Link link = Link::None;       // and how it went
@@ -79,6 +82,10 @@ struct Game {
   Act last = Act::Sofa;       // what he does or just did,
   float taught = 0, learnt = 0;  // seconds left to pet him for it, and to show that he learnt
   bool praised = false;       // petted for it already: once each time
+  float guest = 0, guest_x = 0;  // seconds the robot stays, and where it stands
+  bool guest_in = false;      // indoors
+  int page = 0;               // of the mail being read
+  uint8_t heard = 0;          // how many letters he has told you of
   bool wasA = false, wasB = false, wasC = false;
   uint32_t rng = 12345;
   Apple apples[MAX_APPLES] = {};
@@ -88,6 +95,10 @@ struct Game {
   // For the device to read and clear
   bool touched = false;       // something worth saving happened
   bool clock_set = false;
+  bool mail_read = false;     // the oldest one, to the end
+  uint8_t moments = 0;        // a bit for each Moment
+  // For the device to set
+  bool invited = false;       // the robot wants to come: when he has time
   Sound sound = Sound::None;
 };
 void update(Game &g, const Input &in, float dt);

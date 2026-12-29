@@ -51,8 +51,8 @@ The house outside grows with it.
 ## Friends
 | Who | Link | What you see |
 |---|---|---|
-| AgentChan | Wi-Fi | Its messages arrive as mail. It hears about the pet's big moments |
-| StackChan | through AgentChan | Robot walks onto the island; the real one reacts |
+| AgentChan | Wi-Fi | An envelope over his head, at sea too. It hears about the pet's big moments |
+| StackChan | through AgentChan | The robot slides in, they face each other for a minute, hearts; the real one reacts |
 | Claude | Bluetooth | Pet sits down while Claude works, holds a sign when Claude waits |
 
 The pet is whole with no network. Friends add, never gate.
@@ -63,6 +63,7 @@ The pet is whole with no network. Friends add, never gate.
 | B | Next tool: apple, hand, ball |
 | A | Use it |
 | C | Next thing to do together: house, boat, dance, fish. A does it |
+| A when there is an envelope | Opens the mail. Any button turns the page, the last one closes it |
 | A when the bobber dips | Lands the fish. B or C stops |
 | B or C at sea, asked | The place at the top, or at the bottom |
 | C 1 s | Screen off |

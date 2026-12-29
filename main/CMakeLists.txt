@@ -1,7 +1,7 @@
-idf_component_register(SRCS "main.cpp" "board.cpp" "net.cpp" "../core/game.cpp" "../core/render.cpp" "../core/clock.cpp"
-                            "../core/save.cpp" "../core/sense.cpp" "../core/web.cpp" "../core/qr.cpp" "../core/voice.cpp"
+idf_component_register(SRCS "main.cpp" "board.cpp" "net.cpp" "desk.cpp" "../core/game.cpp" "../core/render.cpp" "../core/clock.cpp"
+                            "../core/save.cpp" "../core/sense.cpp" "../core/web.cpp" "../core/qr.cpp" "../core/voice.cpp" "../core/brain.cpp"
                        INCLUDE_DIRS "../core"
                        EMBED_TXTFILES "page.html" "../design/tokens.css" "../design/base.css"
                        REQUIRES esp_lcd esp_driver_gpio esp_driver_spi esp_driver_i2c esp_driver_ledc esp_driver_uart nvs_flash
                                 esp_timer esp_adc esp_hw_support esp_wifi esp_netif esp_event esp_http_server esp_http_client
-                                esp-tls mbedtls lwip)
+                                esp-tls tcp_transport mbedtls lwip)

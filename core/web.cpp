@@ -40,6 +40,7 @@ bool parse_form(const char *body, size_t len, Form &f) {
   Form n = f;
   n.utc = n.offset = 0;
   n.s.sound = 0;  // a box left empty is not sent
+  n.code[0] = 0;
   bool has_pass = false;
   for (const char *p = body, *stop = body + len; p < stop;) {
     const char *amp = (const char *)memchr(p, '&', stop - p), *end = amp ? amp : stop;
@@ -59,10 +60,22 @@ bool parse_form(const char *body, size_t len, Form &f) {
       else if (is("sleep")) { ok = number(30, 120); n.s.sleep = int16_t(v); }
       else if (is("utc")) { ok = number(1767225600, 4102444800); n.utc = v; }  // 2026 .. 2099
       else if (is("off")) { ok = number(-14 * 3600, 14 * 3600); n.offset = int(v); }
+      else if (is("brain")) {
+        char url[96];
+        ok = text(url, sizeof url);
+        if (ok && !*url) n.brain = Brain();
+        else ok = ok && parse_brain(url, n.brain);
+      }
+      else if (is("code")) { char c[24]; ok = text(c, sizeof c) && (!*c || desk_code(c, n.code)); }
       if (!ok) return false;
     }
     p = end + 1;
   }
+  const bool same = !strcmp(n.brain.host, f.brain.host) && n.brain.port == f.brain.port && n.brain.tls == f.brain.tls;
+  if (n.code[0]) {
+    if (!n.brain.host[0]) return false;
+    memset(n.brain.token, 0, sizeof n.brain.token);
+  } else if (same) n.brain = f.brain;  // the token goes to nobody else
   if (!has_pass && strcmp(n.s.ssid, f.s.ssid)) memset(n.s.pass, 0, sizeof n.s.pass);
   if (strcmp(n.s.place, f.s.place)) { n.s.located = 0; memset(n.s.found, 0, sizeof n.s.found); }
   if (!n.s.place[0]) { n.s.rise = Settings().rise; n.s.set = Settings().set; }

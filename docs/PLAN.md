@@ -35,10 +35,10 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
   - [ ] Diego: catch a fish, by eye and ear; is 2 s enough?
 
 - [ ] **Sprint 5: AgentChan and StackChan**
-  - [ ] Probe: stick pairs as a desk and shows one message
-  - [ ] Brain address and desk code on the setup page, and a small font for mail (S5.1)
-  - [ ] Mail and moments (S5.2, S5.3, S5.4, S5.7, S5.8)
-  - [ ] StackChan visits (S5.5)
+  - [x] Probe: stick pairs as a desk and shows one message
+  - [x] Brain address and desk code on the setup page, and a small font for mail (S5.1)
+  - [x] Mail and moments (S5.2, S5.3, S5.4, S5.7, S5.8)
+  - [x] StackChan visits (S5.5)
   - [ ] Written postcards (S5.6)
 
 - [ ] **Sprint 6: Claude**

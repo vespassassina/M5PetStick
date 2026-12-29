@@ -22,10 +22,11 @@ constexpr Note DANCE[] = {{1200, 1500, 110}, {0, 0, 40}, {1500, 1800, 110}, {0, 
                           {1200, 1500, 110}, {0, 0, 40}, {1800, 2200, 110}, {0, 0, 40}, {2200, 2800, 220}};
 constexpr Note ASK[] = {{1300, 1300, 90}, {0, 0, 60}, {1300, 1300, 90}, {0, 0, 60}, {1500, 2400, 240}};  // this way or that?
 constexpr Note BITE[] = {{900, 2400, 70}, {0, 0, 40}, {900, 2800, 80}, {0, 0, 40}, {900, 3200, 110}};  // now!
+constexpr Note MAIL[] = {{2000, 2100, 60}, {0, 0, 50}, {2000, 2100, 60}, {0, 0, 70}, {1500, 2600, 200}};  // a bicycle bell, and he is curious
 struct Tune { const Note *n; int count; };
 #define TUNE(x) {x, int(std::size(x))}
 constexpr Tune TUNES[] = {{nullptr, 0}, TUNE(EGG), TUNE(EAT), TUNE(HAPPY), TUNE(NO), TUNE(HUNGRY), TUNE(TIRED), TUNE(BORED),
-                          TUNE(LONELY), TUNE(CHAT), TUNE(NIGHT), TUNE(HELLO), TUNE(GIFT), TUNE(DANCE), TUNE(ASK), TUNE(BITE)};
+                          TUNE(LONELY), TUNE(CHAT), TUNE(NIGHT), TUNE(HELLO), TUNE(GIFT), TUNE(DANCE), TUNE(ASK), TUNE(BITE), TUNE(MAIL)};
 #undef TUNE
 static_assert(std::size(TUNES) == size_t(Sound::Count), "a tune for every sound");
 constexpr float PITCH[3] = {1, .72f, 1.3f};  // Pip, Ember low, Bubble high

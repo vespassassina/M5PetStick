@@ -65,16 +65,18 @@ Not confirmed on the device: tilt direction, sound.
 - S4.6 All of it survives a restart. A save from Sprint 3 loads and gets its traits then.
 
 ## Sprint 5: AgentChan and StackChan
-- S5.1 The setup page (S2.15) also takes the brain's address and the desk code. Nothing is compiled in.
+- S5.1 The setup page (S2.15) also takes the brain's address and the desk code. Nothing is compiled in. The code is used once; a new address forgets the token, an empty one forgets the brain.
 - S5.2 It joins as a desk: `POST /api/desk/pair`, then `GET /ws/desk`. Built and tested in AgentChan (D-226).
-- S5.3 A message from the brain arrives as mail within 2 s while connected.
-- S5.4 Six moments go to the brain: hatched, grew, sailed, returned, found, misses you. Nothing else leaves the stick.
-- S5.5 StackChan visits: the brain tells the pet, the robot shows on the island, the real one reacts through an event rule.
-- S5.6 The brain may write the postcard text. One model call per trip at most, off by default, cost shown first.
+- S5.3 A message from the brain arrives as mail within 2 s while connected. An envelope shows until it is read: top button opens it, any button turns the page, the last closes it. Plain letters, 511 at most, then "...". Four wait at most; the oldest goes first. They survive a restart.
+- S5.4 Six moments go to the brain: hatched, grew, sailed, returned, found, misses you. Nothing else leaves the stick. They go over the desk's own line as `{"type":"event","event":"pet_grew","data":{"ago":13}}`, one of each kind waiting at most, lost when the stick is switched off.
+- S5.4a "Misses you": untouched for 24 h, on USB, awake and at home. Once per absence.
+- S5.5 StackChan visits: the message `/stackchan` invites it. The robot stands beside him for a minute, his company and fun get better. It waits until he is awake and free. The real one reacts through an event rule.
+- S5.6 The brain may write the postcard text. One model call per trip at most, off by default, cost shown first. **Not built:** it needs a change in AgentChan and paid calls.
 - S5.7 Brain gone, wrong token, garbage or a 1 MB message: the pet plays on.
 - S5.8 On USB it stays connected. On battery it connects when picked up, for 20 s at most.
+- S5.9 On USB, mail, a visit or his return lights the screen for 20 s, as if picked up. Never at his bedtime, nor in the first hour of a nap.
 
-Open: a desk is told when it is offline, messages do not queue. Body events (`/api/events`) use a second token. Both are read from the code and docs of AgentChan, not tried with a stick.
+Known: the brain refuses a message while the stick is offline, it does not queue. AgentChan ignores event frames today; until it learns them, moments are sent and nothing reacts.
 
 ## Sprint 6: Claude
 - S6.1 Pairs over Bluetooth with the Claude desktop app, using the protocol of `claude-desktop-buddy` (needs the app's developer mode).
