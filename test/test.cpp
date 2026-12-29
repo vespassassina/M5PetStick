@@ -1,26 +1,205 @@
+#include "../core/clock.h"
 #include "../core/game.h"
-#include <cassert>
+#include "../core/save.h"
+#include "../core/qr.h"
+#include "../core/sense.h"
+#include "../core/web.h"
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
 #include <vector>
+#define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
 static void run(Game &g, Input in, float s) { for (float t = 0; t < s; t += .05f) update(g, in, .05f); }
-static void press(Game &g, bool a) { Input i; (a ? i.a : i.b) = true; update(g, i, .05f); update(g, Input{}, .05f); }
-static Game island() { Game g; press(g, true); run(g, {}, 5); return g; }
+static void press(Game &g, bool a, Input i = {}) { Input up = i; (a ? i.a : i.b) = true; update(g, i, .05f); update(g, up, .05f); }
+static Game island() { Game g; press(g, true); run(g, {}, 5); g.hunger = g.energy = g.fun = g.love = 30; return g; }
+static void use(Game &g, Tool t, Input i = {}) { g.tool = t; g.tools = 3; press(g, true, i); }
+static Input at(int hour) { Input i; i.hour = hour; return i; }
+static std::vector<uint16_t> pic(const Game &g, Input i = {}) { std::vector<uint16_t> v(W * H); render(g, i, v.data()); return v; }
+
+static void eggs() {
+  Game g; press(g, false); press(g, false); CHECK(g.species == 2); press(g, false); CHECK(g.species == 0);
+  press(g, false); press(g, true); CHECK(g.screen == Screen::Hatch); run(g, {}, 5);
+  CHECK(g.screen == Screen::Island && g.species == 1);
+  g.rng = 777; Input i; i.a = i.b = true; run(g, i, 3.2f); CHECK(g.screen == Screen::Eggs);
+  CHECK(g.rng != 12345); run(g, i, 1); CHECK(g.screen == Screen::Eggs);
+}
+static void sleep() {  // S2.1
+  Game g = island(); Input i = at(23); run(g, i, 1); CHECK(g.asleep); float x = g.x;
+  i.tilt = 1; run(g, i, 20); CHECK(g.x == x);
+  g = island(); i = {}; i.tilt = 1; x = g.x; run(g, i, 1); CHECK(g.x > x + 10); run(g, i, 60); CHECK(g.x < WORLD - 40);
+}
+static void walks() {  // S2.2
+  Game a = island(), b = a; a.rng = 1; b.rng = 99; bool differ = false;
+  for (int k = 0; k < 1200; k++) { update(a, {}, .05f); update(b, {}, .05f); differ |= a.x != b.x; }
+  CHECK(differ);
+}
+static void drives() {  // S2.3
+  Game g = island(); CHECK(want(g) == Want::None);
+  g.hunger = 61; CHECK(want(g) == Want::Food); g.fun = 70; CHECK(want(g) == Want::Play);
+  g.love = 80; CHECK(want(g) == Want::Love); g.energy = 90; CHECK(want(g) == Want::Rest);
+  run(g, {}, 40); CHECK(g.nap && g.asleep); float e = g.energy; run(g, {}, 60); CHECK(g.energy < e);
+  g = island(); g.hunger = 70; run(g, {}, 30); CHECK(std::fabs(g.x - 130) < 50 || std::fabs(g.x - 455) < 50);
+  g = island(); g.love = 80; run(g, {}, 5); float x = g.x; run(g, {}, 20); CHECK(g.x == x && g.front);
+  g = island(); auto calm = pic(g); for (float *d : {&g.hunger, &g.energy, &g.fun, &g.love}) { *d = 80; CHECK(pic(g) != calm); *d = 30; }
+  // a day left alone stays in range and it has slept
+  g = island(); elapse(g, 24 * 3600, 8); CHECK(g.energy < 60 && g.hunger <= 100 && g.fun <= 100 && g.love <= 100);
+}
+static void food() {  // S2.4
+  Game g = island(); g.hunger = 60; use(g, Tool::Apple); CHECK(apple_count(g) == 1); run(g, {}, 30);
+  CHECK(apple_count(g) == 0 && g.hunger < 40);
+  g.hunger = 10; use(g, Tool::Apple); CHECK(g.refuse > 0 && apple_count(g) == 0 && g.hunger > 9);
+  g.apples[0] = {g.x, 108, true}; run(g, {}, 10); CHECK(apple_count(g) == 1);
+  g = island(); Input i; i.shake = true; update(g, i, .05f); CHECK(apple_count(g) >= 2);
+  run(g, i, 1); CHECK(apple_count(g) <= MAX_APPLES);
+}
+static void petting() {  // S2.5
+  Game g = island(); g.love = 80; use(g, Tool::Hand); CHECK(g.love < 60 && g.heart > 0);
+  g = island(); run(g, at(23), 1); g.love = 80; use(g, Tool::Hand, at(23));
+  CHECK(g.love > 79 && g.heart == 0 && g.smile > 0);
+}
+static void tools() {  // S2.6
+  Game g = island(); CHECK(g.tools == 0);
+  press(g, true); CHECK(g.tools > 0 && apple_count(g) == 0 && g.tool == Tool::Apple);  // first press only shows
+  press(g, false); CHECK(g.tool == Tool::Hand); press(g, false); CHECK(g.tool == Tool::Ball);
+  press(g, false); CHECK(g.tool == Tool::Apple); auto open = pic(g); run(g, {}, 3.2f); CHECK(g.tools == 0);
+  press(g, false); CHECK(g.tools > 0 && g.tool == Tool::Apple);
+  for (float x : {60.f, 360.f, 660.f}) for (int d : {-1, 1}) {
+    g = island(); g.fun = 80; g.x = g.goal = x; g.dir = d; use(g, Tool::Ball); CHECK(g.ball.on);
+    bool held = false; for (int k = 0; k < 400; k++) { update(g, {}, .05f); held |= g.ball.held; }
+    CHECK(held && !g.ball.on && g.fun < 55 && std::fabs(g.x - x) < 130);
+  }
+}
+static void greeting() {  // S2.7, S2.12
+  Game g = island(); welcome(g, 300, 12); CHECK(g.greet == 0);
+  welcome(g, 600, 12); CHECK(g.greet > 0); auto hi = pic(g); run(g, {}, 4); CHECK(g.greet == 0);
+  g = island(); welcome(g, 900, 23); CHECK(g.greet == 0 && g.smile > 0);
+  g = island(); welcome(g, 48 * 3600, 12); CHECK(g.grass == 1 && g.greet == 0);
+  float x = g.x; run(g, {}, 9.5f); CHECK(g.sulk > 0 && g.x == x); run(g, {}, 1); CHECK(g.sulk == 0 && g.hug > 0);
+  run(g, {}, 4); CHECK(g.hug == 0); run(g, {}, 90); CHECK(g.grass == 0);
+  Game a = island(), b = a; elapse(a, 48 * 3600, 12); elapse(b, 48.f * 3600 * 30, 12);
+  CHECK(a.hunger == b.hunger && a.fun == b.fun && a.love == b.love && a.energy == b.energy);
+  float h = a.hunger; elapse(a, -500, 12); CHECK(a.hunger == h);
+}
+static void saving() {  // S2.8
+  // A real version 1 save as the first firmware wrote it: Ember, hunger 42.5, 2026-12-29 12:00
+  const uint8_t v1[16] = {1, 1, 0xAA, 0x55, 0, 0, 0x2A, 0x42, 0xC0, 0xA0, 0x33, 0x6B, 0, 0, 0, 0};
+  Game g; int64_t when = 0; CHECK(unpack(v1, 16, g, when));
+  CHECK(g.screen == Screen::Island && g.species == 1 && g.hunger == 42.5f && when == 0x6B33A0C0);
+  g.hunger = 11; g.energy = 22; g.fun = 33; g.love = 44; g.x = 200; g.grass = .5f;
+  uint8_t buf[SAVE_SIZE]; pack(g, 5000000000LL, buf);
+  Game r; CHECK(unpack(buf, SAVE_SIZE, r, when) && when == 5000000000LL);
+  CHECK(r.species == 1 && r.hunger == 11 && r.energy == 22 && r.fun == 33 && r.love == 44 && r.x == 200 && r.grass == .5f);
+  // broken saves: refused, or brought back in range, never a crash
+  Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 3; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 2;
+  float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
+  CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
+  // every action asks for a save
+  g = island(); g.touched = false; run(g, {}, 1); CHECK(!g.touched);
+  g.hunger = 60; use(g, Tool::Apple); CHECK(g.touched); g.touched = false; run(g, {}, 20); CHECK(g.touched);
+  g.touched = false; use(g, Tool::Hand); CHECK(g.touched); g.fun = 90; use(g, Tool::Ball); g.touched = false;
+  run(g, {}, 20); CHECK(g.touched);
+}
+static void sensing() {  // S2.9, S2.10
+  Rest r; for (int k = 0; k < 20; k++) CHECK(!picked_up(r, .01f * (k % 2), 0, 1));
+  CHECK(picked_up(r, .3f, .2f, .9f));
+  Rest walk; for (int k = 0; k < 200; k++) CHECK(!picked_up(walk, .4f * (k % 2), .3f * (k % 3), 1));  // in a pocket
+  Rest slow; for (int k = 0; k < 400; k++) CHECK(!picked_up(slow, .0005f * k, 0, 1));                 // drift
+  CHECK(battery_percent(4200) == 100 && battery_percent(3000) == 0);
+  for (int mv = 3000; mv < 4200; mv += 10) CHECK(battery_percent(mv) <= battery_percent(mv + 10));
+  Game g = island(); Input low; low.battery = 14; Input ok; ok.battery = 15; bool y = false;
+  for (int k = 0; k < 300; k++) { update(g, low, .05f); y |= yawning(g, low); CHECK(!yawning(g, ok)); }
+  CHECK(y && pic(g, low) != pic(g, ok));
+}
+static Clock ck(int y, int mo, int d, int h, int mi) { return {y, mo, d, h, mi}; }
+static void clocks() {  // S2.11: the chip keeps winter time, the screen shows local time
+  auto shows = [](Clock winter, Clock local) { Clock c = local_time(seconds(winter)); return c == local; };
+  CHECK(shows(ck(2026, 12, 29, 14, 5), ck(2026, 12, 29, 14, 5)));
+  CHECK(shows(ck(2027, 3, 28, 1, 59), ck(2027, 3, 28, 1, 59))); CHECK(shows(ck(2027, 3, 28, 2, 0), ck(2027, 3, 28, 3, 0)));
+  CHECK(shows(ck(2027, 10, 31, 1, 59), ck(2027, 10, 31, 2, 59))); CHECK(shows(ck(2027, 10, 31, 2, 0), ck(2027, 10, 31, 2, 0)));
+  CHECK(shows(ck(2027, 7, 31, 23, 30), ck(2027, 8, 1, 0, 30)));
+  CHECK(seconds(ck(1970, 1, 2, 0, 0)) == 86400 && seconds(ck(2026, 12, 29, 0, 0)) == 1798502400);
+  for (int m = 1; m <= 12; m++) { Clock c = ck(2027, m, 15, 9, 30); CHECK(local_time(from_local(c)) == c); }
+  // on the stick: hold B 3 s, B changes, A goes on
+  Game g = island(); Input i; i.now = ck(2026, 12, 31, 23, 59); i.b = true; run(g, i, 3.2f); CHECK(g.screen == Screen::Clock);
+  CHECK(g.clock == i.now); run(g, i, 2); CHECK(g.clock == i.now); i.b = false; run(g, i, .1f);
+  press(g, false, i); CHECK(g.clock.h == 0 && g.clock.d == 31); press(g, true, i); press(g, false, i); CHECK(g.clock.mi == 0);
+  press(g, true, i); press(g, false, i); CHECK(g.clock.d == 1); for (int k = 0; k < 30; k++) press(g, false, i);
+  CHECK(g.clock.d == 31); press(g, true, i); press(g, false, i); press(g, false, i); CHECK(g.clock.mo == 2 && g.clock.d == 28);
+  press(g, true, i); press(g, false, i); CHECK(g.clock.y == 2027 && !g.clock_set); pic(g, i);
+  i.b = true; run(g, i, 2); i.b = false; CHECK(g.clock.y > 2032); press(g, true, i);
+  CHECK(g.clock_set && g.screen == Screen::Island);
+}
+static bool form(const char *s, Form &f) { return parse_form(s, strlen(s), f); }
+static void forms() {  // the setup page posts this; anyone near the stick could too
+  Form f; CHECK(form("ssid=My+Net%26co&pass=p%40ss%2Bword&place=Krak%C3%B3w&sound=1&bright=3&sleep=120&utc=1798502400&off=3600", f));
+  CHECK(!strcmp(f.s.ssid, "My Net&co") && !strcmp(f.s.pass, "p@ss+word") && !strcmp(f.s.place, "Krak\xC3\xB3w"));
+  CHECK(f.s.sound && f.s.bright == 3 && f.s.sleep == 120 && f.utc == 1798502400 && f.offset == 3600);
+  CHECK(form("ssid=My+Net%26co&pass=&bright=1&sleep=30", f));                // empty = as before
+  CHECK(!strcmp(f.s.pass, "p@ss+word") && !f.s.sound && f.s.bright == 1 && f.utc == 0);
+  CHECK(form("ssid=Other&pass=&bright=1&sleep=30", f) && !f.s.pass[0]);      // another network: an open one
+  Form old = f; const std::string x(200, 'x');
+  for (std::string bad : {"ssid=" + x, "pass=" + x, "place=" + x, std::string("ssid=a%00b"), std::string("ssid=a%0Ab"), std::string("ssid=a%4"),
+                          std::string("ssid=a%zz"), std::string("bright=9"), std::string("bright=0"), std::string("sleep=1"), std::string("sleep=99999999999999999999"),
+                          std::string("pass=short"), std::string("utc=-5"), std::string("utc=1x"), std::string("off=999999")}) {
+    CHECK(!form(bad.c_str(), f)); CHECK(!memcmp(&f, &old, sizeof f));        // refused whole
+  }
+  for (const char *odd : {"", "&", "=", "&&==", "ssid", "%", "what=1"}) form(odd, f);
+  char b[8]; CHECK(!json_text("abcdefgh", b, sizeof b)); char c[64]; CHECK(json_text("a\"b\\c\n", c, sizeof c) && !strcmp(c, "\"a\\\"b\\\\c\\u000a\""));
+  char u[32]; CHECK(url_text("S\xC3\xA3o P&1", u, sizeof u) && !strcmp(u, "S%C3%A3o%20P%261")); CHECK(!url_text("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", u, sizeof u));
+  Settings s; CHECK(valid(s)); memset(s.ssid, 'x', 33); CHECK(!valid(s)); s = {}; s.version = 9; CHECK(!valid(s)); s = {}; s.bright = 0; CHECK(!valid(s));
+}
+static void weather() {
+  const char *w = R"({"utc_offset_seconds":-18000,"current_units":{"time":"iso8601","weather_code":"wmo code"},"current":{"time":"2026-12-29T21:15","interval":900,"weather_code":61},"daily_units":{"sunrise":"iso8601","sunset":"iso8601"},"daily":{"time":["2026-12-29"],"sunrise":["2026-12-29T08:17"],"sunset":["2026-12-29T15:59"]}})";
+  Report r; CHECK(parse_weather(w, r)); CHECK(r.sky == Sky::Rain && r.rise == 8 * 60 + 17 && r.set == 15 * 60 + 59 && r.offset == -18000);
+  const std::string full = w; for (size_t n = 0; n + 60 < full.size(); n++) parse_weather(full.substr(0, n).c_str(), r);  // cut off: no crash
+  auto sun = [&](const char *a, const char *b) { return parse_weather((std::string(R"("utc_offset_seconds":0,"current":{"weather_code":0},"daily":{"sunrise":[")") + a + R"("],"sunset":[")" + b + "\"]}").c_str(), r); };
+  CHECK(sun("2026-12-29T00:00", "2026-12-29T00:00")); CHECK(r.rise > 24 * 60 && r.set > 24 * 60);  // polar night
+  CHECK(sun("2026-12-29T00:00", "2026-12-30T00:00")); CHECK(r.rise <= -30 && r.set > 24 * 60);     // polar day
+  CHECK(!sun("2026-12-29T99:00", "2026-12-29T10:00") && !sun("x", "y"));
+  CHECK(!parse_weather("", r) && !parse_weather(R"({"error":true,"reason":"weather_code"})", r));
+  CHECK(sky_of(0) == Sky::Clear && sky_of(2) == Sky::Clouds && sky_of(3) == Sky::Overcast && sky_of(48) == Sky::Fog && sky_of(55) == Sky::Rain);
+  CHECK(sky_of(75) == Sky::Snow && sky_of(81) == Sky::Rain && sky_of(86) == Sky::Snow && sky_of(99) == Sky::Storm);
+  Settings s; const char *p = R"({"results":[{"id":1,"name":"Berl\"in","latitude":52.52437,"longitude":-13.41053,"country":"Germany"}]})";
+  CHECK(parse_place(p, s) && std::fabs(s.lat - 52.52f) < .001f && std::fabs(s.lon + 13.41f) < .001f && s.located && !strcmp(s.found, "Berl\\\"in"));
+  Settings k = s; CHECK(!parse_place(R"({"generationtime_ms":0.08})", s) && !parse_place(R"({"results":[{"name":"X","latitude":999,"longitude":1}]})", s));
+  { const char *cut = R"({"results":[{"id":1,"name":"Lyon","latitude":45.74846,"longitude":4.84671,"postcodes":["69001","69)"; Settings c; CHECK(parse_place(cut, c) && c.located && !strcmp(c.found, "Lyon")); }
+  { Form c; strcpy(c.s.place, "Lyon"); c.s.located = 1; c.s.rise = 300; c.s.set = 1300; CHECK(parse_form("place=", 6, c) && !c.s.located && c.s.rise == 420 && c.s.set == 1140); }  // no town: the plain sun again
+  CHECK(!memcmp(&k, &s, sizeof s));
+  // the clock of any place, from the one the chip keeps
+  const int64_t utc = seconds({2026, 12, 29, 20, 0});
+  CHECK(zone_shift(utc, 3600) == 0 && zone_shift(utc, -18000) == -6 * 3600); CHECK(zone_shift(seconds({2027, 7, 1, 12, 0}), 7200) == 0);
+}
+static void portal() {  // every name leads to the stick
+  uint8_t q[128] = {0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 3, 'a', 'p', 'p', 2, 'i', 't', 0, 0, 1, 0, 1, 0, 0, 41, 9, 9};
+  uint8_t p[128]; const uint8_t ip[4] = {192, 168, 4, 1};
+  memcpy(p, q, 128); size_t n = dns_answer(p, 29, sizeof p, ip);
+  CHECK(n == 24 + 16 && p[0] == 0x12 && (p[2] & 0x80) && p[7] == 1 && p[11] == 0 && !memcmp(p + n - 4, ip, 4));
+  memcpy(p, q, 128); p[21] = 28; CHECK(dns_answer(p, 29, sizeof p, ip) == 24 && p[7] == 0);  // no IPv6: an empty answer
+  memcpy(p, q, 128); CHECK(!dns_answer(p, 29, 30, ip)); p[2] = 0x81; CHECK(!dns_answer(p, 29, sizeof p, ip));
+  for (size_t len = 0; len < 24; len++) { memcpy(p, q, 128); CHECK(!dns_answer(p, len, sizeof p, ip)); }
+  for (int k = 0; k < 20000; k++) { for (auto &v : p) v = rand(); dns_answer(p, rand() % 129, sizeof p, ip); }
+}
+static void codes() {
+  uint8_t m[QR * QR]; CHECK(!qr(std::string(54, 'x').c_str(), m)); CHECK(qr("WIFI:T:WPA;S:Stickagotchi;P:12345678;;", m));
+  CHECK(m[0] && m[6 * QR] && !m[7 * QR] && m[22 * QR + 22] && !m[21 * QR + 22]);
+}
+static void setup() {  // hold A 3 s
+  Game g = island(); Input i; i.a = true; run(g, i, 3.2f); CHECK(g.screen == Screen::Setup); run(g, i, 5); CHECK(g.screen == Screen::Setup);
+  uint8_t m[QR * QR]; qr("x", m); i.a = false; auto plain = pic(g, i); i.qr = m; i.code = 12345678; CHECK(pic(g, i) != plain);
+  { Game b = g; Input j; j.link = Link::Busy; run(b, j, 1); j.b = true; run(b, j, .2f); CHECK(b.screen == Screen::Setup); j.b = false; run(b, j, .2f); j.link = Link::Bad; j.b = true; run(b, j, .2f); CHECK(b.screen == Screen::Island); }  // connecting: a press waits
+  run(g, i, 1); i.link = Link::Bad; run(g, i, 60); CHECK(g.screen == Screen::Setup); i.link = Link::Ok; run(g, i, 5); CHECK(g.screen == Screen::Setup);
+  run(g, i, 6); CHECK(g.screen == Screen::Island);                                      // it worked: back to the pet
+  i = {}; i.a = true; run(g, i, 3.2f); i.a = false; run(g, i, 601); CHECK(g.screen == Screen::Island);  // forgotten
+  i.a = true; run(g, i, 3.2f); i.a = false; run(g, i, 1); press(g, false); CHECK(g.screen == Screen::Island);
+  g = island(); i = {}; i.b = true; run(g, i, 2.5f); i.a = true; run(g, i, 2); CHECK(g.screen == Screen::Island);  // new egg needs its own 3 s
+}
 int main() {
-  { Game g; press(g, false); press(g, false); assert(g.species == 2); press(g, false); assert(g.species == 0);
-    press(g, false); press(g, true); assert(g.screen == Screen::Hatch); run(g, {}, 5);
-    assert(g.screen == Screen::Island && g.species == 1); }
-  { Game g = island(); g.hunger = 60; press(g, true); assert(apple_count(g) == 1); run(g, {}, 30);
-    assert(apple_count(g) == 0 && g.hunger < 40); }
-  { Game g = island(); Input n; n.hour = 23; run(g, n, 1); assert(g.asleep); float x = g.x; run(g, n, 20); assert(g.x == x); }
-  { Game g = island(); float x = g.x; Input i; i.tilt = 1; run(g, i, 1); assert(g.x > x + 10);
-    run(g, i, 60); assert(g.x < WORLD - 40); }
-  { Game g = island(); Input i; i.shake = true; update(g, i, .05f); assert(apple_count(g) >= 2);
-    for (int k = 0; k < 20; k++) update(g, i, .05f); assert(apple_count(g) <= MAX_APPLES); }
-  { Game g = island(); g.hunger = 10; elapse(g, 3600 * 5); assert(g.hunger > 40); elapse(g, 1e9f); assert(g.hunger == 100);
-    elapse(g, -500); assert(g.hunger == 100); }
-  { Game g = island(); Input i; i.a = i.b = true; run(g, i, 3.2f); assert(g.screen == Screen::Eggs);
-    run(g, i, 1); assert(g.screen == Screen::Eggs); }
-  { std::vector<uint16_t> a(W * H), b(W * H); Game g = island(); render(g, {}, a.data()); g.species = 1;
-    render(g, {}, b.data()); assert(a != b); }
+  eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
+  forms(); weather(); portal(); codes(); setup();
+  Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   puts("all tests passed");
 }

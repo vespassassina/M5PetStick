@@ -13,25 +13,14 @@ static void out(const char *name) {
   }
   fclose(f);
 }
-static Game at(int sp, float x) { Game g; g.screen = Screen::Island; g.species = sp; g.x = x; g.dir = 1; g.t = 1; return g; }
+static Game at(int sp, float x) { Game g; g.screen = Screen::Island; g.species = sp; g.x = x; g.dir = 1; g.t = 1; g.hunger = 10; return g; }
 static void scene(const Game &g, int hour) {
   Input in; in.hour = hour; island(c, g, in);
-  c.rect(4, 4, 56, 11, hour >= 19 || hour < 7 ? C(0x141a3a) : C(0x8fd3f4));  // no permanent hunger bar
-}
-static void bubble(int x, int y, int w, int h) {
-  c.rect(x + 2, y, w - 4, h, WHITE); c.rect(x, y + 2, w, h - 4, WHITE); c.rect(x + 1, y + 1, w - 2, h - 2, WHITE);
-  c.oval(x - 1, y + h + 2, 2, 2, WHITE); c.oval(x - 5, y + h + 7, 1, 1, WHITE);
 }
 static void shell(int x, int y) {
   for (int i = 0; i < 8; i++) c.rect(x - i, y - 8 + i, i * 2 + 1, 1, i % 3 == 2 ? C(0xe77fa6) : C(0xffc4d8));
   c.rect(x - 3, y, 7, 2, C(0xe77fa6));
 }
-static void apple(int x, int y) { c.oval(x, y, 4, 4, RED); c.rect(x, y - 6, 1, 3, C(0x3f8f34)); }
-static void hand(int x, int y) {
-  for (int i = 0; i < 4; i++) c.rect(x - 5 + i * 3, y - 6 + (i == 0 || i == 3), 2, 7, C(0xffd9b0));
-  c.rect(x - 5, y, 11, 6, C(0xffd9b0)); c.rect(x + 6, y + 1, 2, 3, C(0xffd9b0));
-}
-static void ball(int x, int y) { c.oval(x, y, 5, 5, C(0xffd93b)); c.rect(x - 5, y - 1, 11, 2, RED); }
 static void bag(int x, int y) {
   c.rect(x - 6, y - 3, 13, 9, C(0x9a6a3c)); c.rect(x - 3, y - 6, 7, 1, C(0x9a6a3c));
   c.rect(x - 4, y - 5, 1, 2, C(0x9a6a3c)); c.rect(x + 4, y - 5, 1, 2, C(0x9a6a3c)); c.rect(x - 1, y - 1, 3, 3, C(0xffd93b));
@@ -54,13 +43,13 @@ static void ember(int x, int y, int r, int stage) {  // three ages
 }
 int main() {
   Game g = at(1, 360);                                  // 1 back from a walk, it brought something
-  scene(g, 15); shell(143, 108); bubble(134, 58, 30, 22); shell(149, 74);
+  scene(g, 15); shell(143, 108); bubble(c, 134, 58, 30, 22); shell(149, 74);
   for (int i = 0; i < 6; i++) c.rect(20 + i * 14, 112 + (i % 2) * 3, 3, 2, C(0x3f8f34));
   out("1-found");
   g = at(0, 180);                                       // 2 the tool row
   scene(g, 12); c.rect(66, 6, 108, 24, C(0x222b52)); c.rect(64, 8, 112, 20, C(0x222b52));
   c.rect(94, 8, 24, 20, C(0xffd93b)); c.rect(96, 10, 20, 16, C(0x3b477d));
-  apple(80, 19); hand(105, 18); ball(133, 18); bag(159, 18);
+  apple(c, 80, 19); hand(c, 105, 18); ball(c, 133, 18); bag(159, 18);
   out("2-tools");
   g = at(2, 520);                                       // 3 rain
   scene(g, 14); c.rect(0, 0, W, 74, C(0x7f93a8));
@@ -71,7 +60,7 @@ int main() {
   for (int i = 0; i < 70; i++) { int rx = (i * 53) % 240, ry = (i * 37) % 130; if (!(rx > 98 && rx < 150 && ry > 70)) c.rect(rx, ry, 1, 5, C(0xd6e6f5)); }
   out("3-rain");
   g = at(1, 360);                                       // 4 it grows up
-  Input d; g.x = 360; scene(g, 10);
+  g.x = 360; scene(g, 10);
   c.rect(100, 89, 40, 29, C(0x69b84a));
   ember(50, 109, 8, 0); ember(112, 104, 12, 1); ember(186, 97, 17, 2);
   for (int x : {76, 142}) for (int i = 0; i < 3; i++) c.rect(x + i * 5, 110, 2, 2, WHITE);
@@ -107,7 +96,7 @@ int main() {
   c.rect(8, 84, 56, 26, C(0x8a5a32)); c.rect(10, 78, 52, 14, WHITE); c.rect(26, 80, 36, 18, C(0xc0566b)); c.oval(17, 80, 7, 4, C(0xdfe8f5));  // bed
   c.rect(178, 72, 34, 38, C(0x59627a)); c.rect(182, 86, 26, 18, C(0x2b3147)); c.rect(188, 92, 14, 8, C(0xff9a3c)); c.rect(186, 62, 18, 10, C(0xc9d1de)); c.rect(184, 60, 22, 2, C(0x8b94a8));  // stove
   c.rect(217, 44, 20, 66, C(0x8a5a32)); for (int r = 0; r < 3; r++) for (int b = 0; b < 4; b++) c.rect(219 + b * 4, 48 + r * 20, 3, 14, b % 2 ? C(0x2a8fd6) : r % 2 ? RED : C(0x4fae4a));
-  c.oval(120, 118, 40, 9, C(0x3a8f8a)); creature(c, 1, 152, 108, false, true, false, 1.2f, 1); bubble(163, 58, 20, 20); apple(173, 69);
+  c.oval(120, 118, 40, 9, C(0x3a8f8a)); creature(c, 1, 152, 108, false, true, false, 1.2f, 1); bubble(c, 163, 58, 20, 20); apple(c, 173, 69);
   out("../mock2/a-house");
   c.rect(0, 0, W, 70, C(0xffb27a)); c.rect(0, 40, W, 30, C(0xffcf8f)); c.oval(120, 70, 24, 24, C(0xfff0b0)); c.rect(0, 70, W, 65, C(0x2f6fa8));      // b: at sea, a choice
   for (int i = 0; i < 30; i++) c.rect((i * 71) % 230, 76 + (i * 29) % 56, 10, 1, C(0x7fb4dc));
