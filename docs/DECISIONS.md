@@ -1,5 +1,13 @@
 # Decisions
 
+- 2026-12-30: Games and wheels (Sprint 17): `core/arcade.h/.cpp` (Catch, Hop,
+  Runner — 60 s rounds, no losing, 1–3 shells capped at 10/day, `B` switches
+  game, `C` exits anytime) and `core/ride.h/.cpp` (Skateboard, Bicycle with
+  bell on `B`, Electric Scooter for Teen+ with night headlight — one-hand
+  controls, autonomous shore cruising, helmet always on). Added `Go::Play`
+  (bit 21) and `Go::Ride` (bit 22) and Hub guide icons. Not tried on a stick
+  yet.
+
 - 2026-12-30: Out in the world (Sprint 23): `server/src/social.rs` adds per-pet
   Instagram (`off` / `ask` / `auto`, max 3/day) and Reddit (`off` / `ask`
   drafts with Copy button) under each home's **World** tab (`/h/<slug>?tab=social`).

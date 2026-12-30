@@ -82,7 +82,7 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [x] **Sprint 14: a brain.** AI answers what you do, inside a fixed list. Off by default, cost and limit shown. Not tried against a live provider yet.
 - [ ] **Sprint 15: the maker.** Ask for a toy, clothes or furniture, see it, give it. Needs Sprint 10.
 - [x] **Sprint 16: the village.** Classmates, café, stalls, people. Not tried on a stick yet.
-- [ ] **Sprint 17: games and wheels.** Three small games, skateboard, bicycle, electric scooter.
+- [x] **Sprint 17: games and wheels.** Three small games, skateboard, bicycle, electric scooter. Not tried on a stick yet.
 - [ ] **Sprint 18: walk in the places.** Pisa is new, Paris and Rome open up.
 - [ ] **Sprint 19: caves.** A new one each day, made from a number, always one you can finish.
 - [ ] **Sprint 20: places by AI.** Ask for a place, he flies or sails there. Needs 15, 18 and 19.

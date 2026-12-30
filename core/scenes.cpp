@@ -41,6 +41,15 @@ void go_icon(Canvas &c, Go what, int x, int y) {
       c.rect(x - 7, y - 2, 15, 9, C(0xf0dcb8));
       c.rect(x - 2, y + 1, 5, 6, WOOD);
       break;
+    case Go::Play:  // game pad
+      c.rect(x - 8, y - 4, 17, 9, C(0x3a4366));
+      c.rect(x - 6, y - 1, 5, 2, WHITE); c.rect(x - 4, y - 3, 2, 6, WHITE);  // d-pad
+      c.oval(x + 3, y + 1, 2, 2, RED); c.oval(x + 6, y - 1, 2, 2, YELLOW);
+      break;
+    case Go::Ride:  // skateboard
+      c.rect(x - 8, y + 1, 17, 3, C(0xe06a3b));
+      c.oval(x - 5, y + 5, 2, 2, WHITE); c.oval(x + 5, y + 5, 2, 2, WHITE);
+      break;
     default: fun_icon(c, what, x, y); break;
   }
 }
@@ -291,12 +300,91 @@ static void village_draw(Canvas &c, const Game &g, const Input &in) {
   number(c, g.shop.shells, 4, 194, 10, 2, YELLOW);
 }
 
+static void helmet(Canvas &c, int x, int y) {  // safety helmet: always on during rides!
+  c.oval(x, y - 11, 10, 6, C(0x3a9bd9));
+  c.rect(x - 10, y - 10, 21, 2, YELLOW);
+  c.rect(x - 5, y - 14, 11, 2, WHITE);
+}
+
+static void arcade_draw(Canvas &c, const Game &g, const Input &in) {
+  const arcade::State &s = g.arcade;
+  const Light o = light(in);
+  c.rect(0, 0, W, H, o.n ? C(0x161c3d) : C(0x88ccf2));  // full sky clear
+  sky(c, g, in, int(s.t * 14), o.n, o.dusk, 190, s.kind == arcade::Hop ? H : 108);
+  if (s.kind == arcade::Catch) {
+    c.rect(0, 108, W, H - 108, o.n ? C(0x2a5238) : C(0x69b84a));
+    for (const auto &ob : s.obj) if (ob.on) {
+      if (ob.kind == 0) apple(c, int(ob.x), int(ob.y));
+      else { c.oval(int(ob.x), int(ob.y), 5, 5, ob.kind == 1 ? YELLOW : C(0xff8020)); c.rect(int(ob.x), int(ob.y) - 7, 2, 3, C(0x3f8f34)); }
+    }
+    creature(c, kin(g), int(s.px), int(s.py), false, true, false, g.t, g.dir, Face::Smile, stage(g));
+    c.rect(int(s.px) - 10, int(s.py) - 2, 21, 7, WOOD);  // basket
+    c.rect(int(s.px) - 9, int(s.py) - 1, 19, 2, C(0xd99b66));
+  } else if (s.kind == arcade::Hop) {
+    for (const auto &ob : s.obj) if (ob.on) {
+      c.oval(int(ob.x), int(ob.y), 20, 6, WHITE);
+      c.oval(int(ob.x) + 6, int(ob.y) - 4, 10, 5, WHITE);
+    }
+    creature(c, kin(g), int(s.px), int(s.py), false, true, false, g.t, g.dir, Face::Smile, stage(g));
+  } else {  // Runner on skateboard
+    c.rect(0, 108, W, H - 108, o.n ? C(0x3a374a) : C(0xc2b29b));
+    for (const auto &ob : s.obj) if (ob.on) {
+      c.rect(int(ob.x) - 5, int(ob.y) - 6, 11, 10, ob.kind ? RED : C(0x6e7894));
+      c.rect(int(ob.x) - 4, int(ob.y) - 3, 9, 2, WHITE);
+    }
+    const int px = int(s.px), py = int(s.py);
+    c.rect(px - 14, py + 9, 29, 3, C(0xe06a3b));
+    c.oval(px - 8, py + 13, 2, 2, WHITE); c.oval(px + 8, py + 13, 2, 2, WHITE);
+    creature(c, kin(g), px, py, false, true, false, g.t, 1, s.stumble > 0 ? Face::No : Face::Smile, stage(g));
+    helmet(c, px, py);
+  }
+  c.rect(182, 6, 52, 18, NAVY);
+  number(c, s.score, 3, 192, 10, 2, YELLOW);
+}
+
+static void ride_draw(Canvas &c, const Game &g, const Input &in) {
+  const ride::State &r = g.ride;
+  const Light o = light(in);
+  const int scroll = int(r.dist);
+  sky(c, g, in, scroll / 3, o.n, o.dusk, 190, 74);
+  // Ocean & shore path
+  c.rect(0, 74, W, 24, o.n ? C(0x10305c) : C(0x2a9fd6));
+  for (int i = 0; i < 16; i++) c.rect(((i * 39 - scroll / 2) % 256 + 256) % 256 - 8, 78 + (i * 11) % 16, 8, 1, o.n ? C(0x2b5288) : C(0x7fd0ee));
+  c.rect(0, 98, W, H - 98, o.n ? C(0x3a374a) : C(0xd9c7a3));
+  for (int i = 0; i < 10; i++) c.rect(((i * 48 - scroll) % 260 + 260) % 260 - 10, 114, 16, 2, WHITE);  // road dashes
+  const int px = 86, py = int(r.y);
+  // Scooter headlight beam at night!
+  if (r.headlight) {
+    for (int i = 0; i < 70; i++) c.rect(px + 18 + i, py - 2 - i / 5, 1, 6 + i / 3, C(0xffe88a));
+  }
+  // Wheels
+  if (r.wheel == ride::Skateboard) {
+    c.rect(px - 16, py + 9, 33, 3, C(0xe06a3b));
+    c.oval(px - 9, py + 13, 3, 3, WHITE); c.oval(px + 9, py + 13, 3, 3, WHITE);
+  } else if (r.wheel == ride::Bicycle) {
+    c.oval(px - 14, py + 10, 7, 7, INK); c.oval(px - 14, py + 10, 4, 4, WHITE);
+    c.oval(px + 14, py + 10, 7, 7, INK); c.oval(px + 14, py + 10, 4, 4, WHITE);
+    c.rect(px - 14, py + 4, 28, 2, RED);
+    c.rect(px + 10, py - 6, 2, 16, RED); c.rect(px + 8, py - 7, 7, 2, INK);
+  } else {  // Electric scooter
+    c.rect(px - 14, py + 9, 28, 3, C(0x2a3350));
+    c.rect(px + 11, py - 8, 3, 18, C(0x2a3350));
+    c.rect(px + 8, py - 9, 8, 2, YELLOW);
+    c.oval(px - 11, py + 13, 3, 3, INK); c.oval(px + 11, py + 13, 3, 3, INK);
+  }
+  creature(c, kin(g), px, py - (r.trick > 0 ? 4 : 0), false, true, false, g.t, 1, Face::Smile, stage(g));
+  helmet(c, px, py - (r.trick > 0 ? 4 : 0));  // helmet on, always!
+  if (r.bell > 0) note(c, px + 18, py - 16, YELLOW);
+}
+
 void scene(Canvas &c, const Game &g, const Input &in) {
   if (g.scene == Scene::School) school(c, g);
   else if (g.scene == Scene::Fly) flight(c, g, in);
   else if (g.scene == Scene::Shop) shop_draw(c, g, in);
   else if (g.scene == Scene::Wardrobe) wardrobe_draw(c, g);
   else if (g.scene == Scene::Village) village_draw(c, g, in);
+  else if (g.scene == Scene::Arcade) arcade_draw(c, g, in);
+  else if (g.scene == Scene::Ride) ride_draw(c, g, in);
   else space(c, g, in);
 }
 }  // namespace draw
