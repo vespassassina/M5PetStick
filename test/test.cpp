@@ -3,6 +3,7 @@
 #include "../core/claude.h"
 #include "../core/clock.h"
 #include "../core/game.h"
+#include "../core/outside.h"
 #include "../core/draw.h"
 #include "../core/emote.h"
 #include "../core/hub.h"
@@ -11,6 +12,7 @@
 #include "../core/sense.h"
 #include "../core/voice.h"
 #include "../core/web.h"
+#include "../core/outside.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -20,8 +22,8 @@
 #define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
 static void run(Game &g, Input in, float s) { for (float t = 0; t < s; t += .05f) update(g, in, .05f); }
 static void press(Game &g, bool a, Input i = {}) { Input up = i; (a ? i.a : i.b) = true; update(g, i, .05f); update(g, up, .05f); }
-static Game island() { Game g; press(g, true); run(g, {}, 5); g.hunger = g.energy = g.fun = g.love = 30; return g; }
-static void use(Game &g, Tool t, Input i = {}) { g.tool = t; g.going = false; g.tools = 3; press(g, true, i); }
+static Game island() { Game g; press(g, true); run(g, {}, 5); g.id = 0; g.x = g.goal = 416; g.hunger = g.energy = g.fun = g.love = 30; return g; }
+static void use(Game &g, Tool t, Input i = {}) { g.tool = t; g.going = false; g.tools = 3; g.sub = true; press(g, true, i); }
 static Input at(int hour) { Input i; i.hour = hour; return i; }
 static std::vector<uint16_t> pic(const Game &g, Input i = {}) { std::vector<uint16_t> v(W * H); render(g, i, v.data()); return v; }
 
@@ -57,8 +59,7 @@ static void food() {  // S2.4
   Game g = island(); g.hunger = 60; use(g, Tool::Apple); CHECK(apple_count(g) == 1); run(g, {}, 30);
   CHECK(apple_count(g) == 0 && g.hunger < 40);
   g.hunger = 10; g.apples[0] = {g.x, 108, true}; run(g, {}, 10); CHECK(apple_count(g) == 1);  // not hungry, not thrown: he leaves it
-  g = island(); Input i; i.shake = true; update(g, i, .05f); CHECK(apple_count(g) >= 2);
-  run(g, i, 1); CHECK(apple_count(g) <= MAX_APPLES);
+  g = island(); Input i; i.shake = true; run(g, i, 1); CHECK(apple_count(g) == 0);  // S7.6
 }
 static void go(Game &g, Go what, Input i = {});
 static void fetching() {  // S4.12: you throw it, he goes
@@ -86,7 +87,7 @@ static void stuffed() {  // S4.12: too much
   feed(); CHECK(g.fed == 1 && g.stuffed == 0); feed(); CHECK(g.fed == 2 && g.stuffed > 0 && g.front);
   g.tools = 0; g.talk = 0; Game thin = g; thin.stuffed = 0; CHECK(pic(g) != pic(thin));
   const float x = g.x; use(g, Tool::Apple); CHECK(g.refuse > 0 && apple_count(g) == 0); run(g, {}, 4); CHECK(g.x == x && g.fed == 2);
-  Input s; s.shake = true; update(g, s, .05f); run(g, {}, 4); CHECK(g.fed == 2 && apple_count(g) == 2);  // he leaves them
+  g.apples[0] = {g.x, 108, true, false, false}; g.apples[1] = {g.x + 20, 108, true, false, false}; run(g, {}, 4); CHECK(g.fed == 2 && apple_count(g) == 2);  // he leaves them
   go(g, Go::Dance); CHECK(g.dance == 0 && g.refuse > 0);
   Game b = g; b.refuse = 0; use(b, Tool::Ball); run(b, {}, 3); CHECK(b.ball.on); run(b, {}, 12); CHECK(b.fetched == 1);  // slow, but he goes
   run(g, {}, STUFFED); CHECK(g.stuffed == 0 && g.fed == 2); go(g, Go::Dance); CHECK(g.dance > 0);
@@ -119,7 +120,7 @@ static void tools() {  // S2.6
   Game g = island(); CHECK(g.tools == 0);
   press(g, true); CHECK(g.tools > 0 && apple_count(g) == 0 && g.tool == Tool::Apple);  // first press only shows
   press(g, false); CHECK(g.tool == Tool::Hand); press(g, false); CHECK(g.tool == Tool::Ball);
-  press(g, false); CHECK(g.tool == Tool::Apple); auto open = pic(g); run(g, {}, 3.2f); CHECK(g.tools == 0);
+  press(g, false); CHECK(g.tool == Tool::Apple && !g.sub); auto open = pic(g); run(g, {}, 3.2f); CHECK(g.tools == 0);
   press(g, false); CHECK(g.tools > 0 && g.tool == Tool::Apple);
   for (float x : {60.f, 360.f, 660.f}) for (int d : {-1, 1}) {
     g = island(); g.fun = 80; g.x = g.goal = x; g.dir = d; use(g, Tool::Ball); CHECK(g.ball.on);
@@ -154,8 +155,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 8; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 7;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 8;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -372,7 +373,7 @@ static void talking() {  // every meaning sounds different; asleep he is silent
   g = island(); CHECK(says(g, 120)[int(Sound::Chat)] >= 2);
   g = island(); run(g, at(23), 60); CHECK(g.asleep); n = says(g, 300, at(23)); CHECK(n[0] == 6000 || n[0] == 6001);
   CHECK(says(island(), 60, at(23))[int(Sound::Night)] == 1);
-  g = island(); g.tools = 3; g.tool = Tool::Hand; g.love = 80; Input a; a.a = true; update(g, a, .05f); CHECK(g.talk > 0);
+  g = island(); g.tools = 3; g.tool = Tool::Hand; g.sub = true; g.love = 80; Input a; a.a = true; update(g, a, .05f); CHECK(g.talk > 0);
 }
 static void corners() {
   for (bool in : {false, true}) for (float tilt : {-1.f, 1.f}) {  // tilted to the wall, he can leave it again
@@ -526,7 +527,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 7 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 8 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -630,7 +631,7 @@ static void mail() {  // S5.3
   i.mail = five.c_str(); r = g; press(r, true, i); for (int p = 0; p < 4; p++) { auto was = pic(r, i); press(r, p % 2, i); CHECK(r.screen == Screen::Mail && !r.mail_read && pic(r, i) != was); }
   press(r, true, i); CHECK(r.screen == Screen::Island && r.mail_read);
   r = g; press(r, true, i); update(r, none, .05f); CHECK(r.screen == Screen::Island && !r.mail_read);  // it went away
-  r = g; press(r, false, i); CHECK(r.screen == Screen::Island && r.tools > 0); r.tool = Tool::Hand; press(r, true, i); CHECK(r.screen == Screen::Island && r.heart > 0);  // the row goes first
+  r = g; press(r, false, i); CHECK(r.screen == Screen::Island && r.tools > 0); r.tool = Tool::Hand; press(r, true, i); press(r, true, i); CHECK(r.screen == Screen::Island && r.heart > 0);  // the row goes first
   r = g; r.card = 1; press(r, true, i); CHECK(r.screen == Screen::Island && r.card == 0); press(r, true, i); CHECK(r.screen == Screen::Mail);
   r = at_pond(); press(r, true, i); CHECK(r.screen == Screen::Island);
   r = g; Input held = i; held.a = true; run(r, held, 2.5f); CHECK(r.screen == Screen::Mail && !r.mail_read);  // one press, one step
@@ -1085,7 +1086,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(13), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 7 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 8 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 40 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1196,6 +1197,126 @@ static void pet_ids() {  // save 7: each pet his own number
   const uint32_t id = r.id; pack(r, 2, b); Game q; CHECK(unpack(b, SAVE_SIZE, q, w) && q.id == id);
   run(q, {}, 1); CHECK(q.id == id);
 }
+static void outdoors_hud() {  // S4.20: weather and time where he is, and the line to the server
+  Report r; const char *w = R"({"utc_offset_seconds":32400,"current":{"weather_code":71,"temperature_2m":-3.6,"relative_humidity_2m":81},"daily":{"sunrise":["2026-12-30T06:50"],"sunset":["2026-12-30T16:35"]}})";
+  CHECK(parse_weather(w, r) && r.temp == -4 && r.hum == 81);
+  CHECK(parse_weather(R"({"utc_offset_seconds":0,"current":{"weather_code":0},"daily":{"sunrise":["2026-12-30T06:50"],"sunset":["2026-12-30T16:35"]}})", r) && r.temp == NO_TEMP && r.hum == -1);
+
+  Settings s; CHECK(s.version == 2 && s.weather == 1 && s.clock == 1);
+  Settings old; old.version = 1; old.weather = 0xA5; old.clock = 7; strcpy(old.ssid, "home");  // what the padding held
+  upgrade(old); CHECK(valid(old) && old.weather == 1 && old.clock == 1 && !strcmp(old.ssid, "home"));
+  old.weather = 0; upgrade(old); CHECK(old.weather == 0);  // only once
+  Form f; CHECK(form("weather=1&bright=2", f) && f.s.weather && !f.s.clock);
+  HubMsg m; const char *j = "{\"type\":\"set\",\"weather\":0,\"clock\":0}"; CHECK(read_hub(j, strlen(j), m) && m.weather == 0 && m.clock == 0);
+  s = {}; CHECK(apply_set(m, s) && !s.weather && !s.clock && !apply_set(m, s));
+  Game g = island(); g.species = 2; char out[600]; const Stick k{83, "1.1.0", &s, -1};
+  CHECK(pet_json(g, k, out, sizeof out) > 0 && strstr(out, "\"weather\":0,\"clock\":0"));
+
+  s = {}; strcpy(s.place, "Berlin"); Input in; in.now = {2026, 12, 30, 14, 5}; in.dated = true;
+  const int64_t rtc = seconds({2026, 12, 30, 14, 5});  // the chip: Central European winter time
+  Air home{{Sky::Rain, 0, 0, 3600, 7, 90}, rtc - 60}, city{{Sky::Snow, 0, 0, 32400, -4, 81}, rtc - 60};
+  Outside o = outside(g, s, in, home, city, 4, rtc);
+  CHECK(o.weather && o.sky == Sky::Rain && o.temp == 7 && o.hum == 90 && o.minute == 14 * 60 + 5);
+  g.trip = 50; g.span = 100; g.way[0] = g.place = CITY + 4;  // he is in Tokyo
+  CHECK(city_of(g) == 4);
+  o = outside(g, s, in, home, city, 4, rtc); CHECK(o.weather && o.sky == Sky::Snow && o.temp == -4 && o.minute == 22 * 60 + 5);
+  o = outside(g, s, in, home, city, 0, rtc); CHECK(!o.weather && o.minute == -1);  // that was Paris: say nothing
+  Air stale = city; stale.at = rtc - 4 * 3600; o = outside(g, s, in, home, stale, 4, rtc); CHECK(!o.weather && o.minute == 22 * 60 + 5);
+  s.weather = 0; o = outside(g, s, in, home, city, 4, rtc); CHECK(!o.weather && o.known && o.minute >= 0);  // the sky still follows
+  s.weather = 1; s.clock = 0; o = outside(g, s, in, home, city, 4, rtc); CHECK(o.weather && o.minute == -1);
+  g.trip = 0; s = {}; o = outside(g, s, in, home, city, 4, rtc); CHECK(!o.weather && o.minute == 14 * 60 + 5);  // no town set
+  float lat, lon; city_where(4, lat, lon); CHECK(lat > 35 && lat < 36 && lon > 139 && lon < 140);
+
+  g = island(); Input plain; plain.dated = true; const auto bare = pic(g, plain);
+  Input link = plain; link.linked = true; const auto a = pic(g, link); CHECK(a != bare);
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (a[y * W + x] != bare[y * W + x]) CHECK(x > W - 24 && y < 20);
+  Input air = plain; air.out.known = air.out.weather = true; air.out.temp = -4; air.out.hum = 81; air.out.minute = 845;
+  const auto b = pic(g, air); CHECK(b != bare);
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (b[y * W + x] != bare[y * W + x]) CHECK(x < 130 && y < 44);
+  g.inside = true; CHECK(pic(g, plain) == pic(g, air));  // at home there is no sky to speak of
+}
+static uint32_t pet_who(Tool t, int item, int want, Quirk no = Quirk::Foodie) {  // a number with this taste
+  Game g = island();
+  for (g.id = 1; taste(g, t, item) != want || has_quirk(g, no); g.id++) {}
+  return g.id;
+}
+static void menus() {  // S7.1, S7.2
+  Game g = island(); press(g, true); CHECK(g.tools > 0 && !g.sub);
+  press(g, true); CHECK(g.sub && apple_count(g) == 0);  // opens the row
+  auto first = pic(g);
+  press(g, false); CHECK(g.item[0] == 1 && g.tool == Tool::Apple && pic(g) != first);
+  press(g, true); CHECK(apple_count(g) == 1 && g.apples[0].kind == 1);
+  run(g, {}, 4); CHECK(!g.tools); press(g, true); CHECK(!g.sub); press(g, true); CHECK(g.sub && g.item[0] == 1);  // the thing used last
+  for (int k = 0; k < ITEMS[0]; k++) press(g, false);
+  CHECK(g.item[0] == 1);
+  for (int t = 0; t < 3; t++) {  // every thing looks different
+    std::vector<std::vector<uint16_t>> seen;
+    for (int i = 0; i < ITEMS[t]; i++) {
+      g = island(); g.item[t] = uint8_t(i); use(g, Tool(t)); run(g, {}, t ? .5f : .1f); g.tools = g.talk = g.emote_t = 0;
+      auto p = pic(g);
+      for (auto &o : seen) CHECK(o != p);
+      seen.push_back(p);
+    }
+  }
+  for (int i = 1; i < ITEMS[2]; i++) { g = island(); g.fun = 80; g.item[2] = uint8_t(i); use(g, Tool::Ball); CHECK(g.toy_t > 0 && !g.ball.on && g.fun < 70); const float x = g.x; run(g, {}, 2); CHECK(g.x == x); run(g, {}, 8); CHECK(g.toy_t == 0); }
+}
+static void tastes() {  // S7.3
+  for (uint32_t id = 1; id < 200; id++) for (int t = 0; t < 3; t++) {
+    Game g; g.id = id; int up = 0, down = 0;
+    for (int i = 0; i < ITEMS[t]; i++) { up += taste(g, Tool(t), i) > 0; down += taste(g, Tool(t), i) < 0; }
+    CHECK(up == 1 && down == 1);
+  }
+  for (int i = 0; i < ITEMS[0]; i++) { Game g = island(); CHECK(taste(g, Tool::Apple, i) == 0); }
+  auto feed = [](int want) { Game g = island(); g.id = pet_who(Tool::Apple, 2, want); g.item[0] = 2; g.hunger = 60; g.fun = 60; use(g, Tool::Apple); run(g, {}, 4); CHECK(g.fed == 1 && g.hunger < 40); return g.fun; };
+  CHECK(feed(1) < feed(0) - 5);
+  CHECK(std::fabs(feed(-1) - feed(0)) < 1);
+  Game g = island(); g.id = pet_who(Tool::Hand, 1, -1); g.item[1] = 1; g.love = 50; use(g, Tool::Hand); CHECK(g.love >= 49.9f && g.love < 51 && g.heart == 0 && g.emote_t > 0);
+}
+static void learning() {  // S7.4
+  auto praise = [](Tool t, int want) {
+    Game g = island(); g.id = pet_who(t, 3 % ITEMS[int(t)], want); g.item[int(t)] = uint8_t(3 % ITEMS[int(t)]);
+    g.last = Act::Dance; g.taught = 5; use(g, t); return g;
+  };
+  for (Tool t : {Tool::Apple, Tool::Hand}) {
+    CHECK(praise(t, 0).habit[int(Act::Dance)] == 20);
+    CHECK(praise(t, 1).habit[int(Act::Dance)] == 30);
+    CHECK(praise(t, -1).habit[int(Act::Dance)] == 0);
+  }
+  Game g = island(); g.hobby = Hobby::Kite; g.hobby_t = 20; run(g, {}, .1f); use(g, Tool::Hand); CHECK(g.fond[int(Hobby::Kite)] == 20);
+  g.tools = 3; g.sub = true; press(g, true); CHECK(g.fond[int(Hobby::Kite)] == 20);  // once each time
+  g = island(); g.habit[0] = 50; g.fond[0] = 1;
+  elapse(g, 3 * 86400, 12); CHECK(g.habit[0] == 44 && g.fond[0] == 0);
+  g = island(); g.habit[0] = 50; g.taught = 5; g.last = Act::Fire; use(g, Tool::Hand);
+  elapse(g, 86400, 12); CHECK(g.habit[0] == 50);  // a day with praise costs nothing
+  elapse(g, 86400, 12); CHECK(g.habit[0] == 48);
+}
+static void quirks() {  // S7.5
+  int seen[6] = {};
+  for (uint32_t id = 1; id < 300; id++) {
+    Game g; g.id = id; g.l.stage = Grown; int n = 0;
+    for (int q = 0; q < 6; q++) { n += has_quirk(g, Quirk(q)); seen[q] += has_quirk(g, Quirk(q)); }
+    CHECK(n == 2 && !(has_quirk(g, Quirk::Bouncy) && has_quirk(g, Quirk::Dawdler)));
+    g.l.stage = Baby; n = 0;
+    for (int q = 0; q < 6; q++) n += has_quirk(g, Quirk(q));
+    CHECK(n == 1);
+  }
+  for (int q = 0; q < 6; q++) CHECK(seen[q] > 0);
+  for (int q = 0; q < 6; q++) { Game g = island(); CHECK(!has_quirk(g, Quirk(q))); }
+  auto first = [](Quirk q) { Game g = island(); g.l.stage = Baby; for (g.id = 1; !has_quirk(g, q); g.id++) {} return g; };
+  auto far = [](Game g) { g.apples[0] = {g.x + 200, 108, true, false, true}; g.x = g.goal = 100; g.apples[0].x = 500; g.hunger = 90; run(g, {}, 2); return g.x - 100; };
+  CHECK(far(first(Quirk::Bouncy)) > far(island()) + 10 && far(first(Quirk::Dawdler)) < far(island()) - 10);
+  auto tired = [](Game g) { g.energy = 10; run(g, {}, 100); return g.energy; };
+  CHECK(tired(first(Quirk::Sleepyhead)) > tired(island()));
+  auto hungry = [](Game g) { g.hunger = 10; run(g, {}, 100); return g.hunger; };
+  CHECK(hungry(first(Quirk::Foodie)) > hungry(island()));
+}
+static void saving_habits() {  // S7.7
+  Game g = island(); g.id = 9; g.habit[1] = 40; g.fond[2] = 60; g.item[0] = 4; g.item[2] = 3; g.praised_day = true;
+  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 8);
+  Game h; int64_t when = 0; CHECK(unpack(b, sizeof b, h, when));
+  CHECK(h.habit[1] == 40 && h.fond[2] == 60 && h.item[0] == 4 && h.item[2] == 3 && h.praised_day && h.id == 9);
+  b[0] = 7; h = Game{}; CHECK(unpack(b, 144, h, when) && h.habit[1] == 40 && h.fond[2] == 0 && h.item[0] == 0);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); mail(); visit();
@@ -1203,6 +1324,6 @@ int main() {
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
-  hub(); pet_ids();
+  hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   puts("all tests passed");
 }

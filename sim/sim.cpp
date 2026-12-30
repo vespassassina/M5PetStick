@@ -230,4 +230,24 @@ int main() {
     for (float z : {0.f, 1.f}) for (int k : {1, 9, 17}) { he(300, z); g.species = k / COATS; g.l.coat = k % COATS; g.stuffed = 20; g.front = true; shot(g, i, next("stuffed").c_str()); }
     he(300, 0); g.apples[0] = {360, 80, true, false, true}; g.moving = true; emote(g, Emote::Wow, "food!"); shot(g, i, next("stuffed").c_str());
   }
+  { Input h = day; h.linked = true; h.out = {true, true, Sky::Clear, 23, 64, 14 * 60 + 5}; g = at(1, 360); shot(g, h, "hud-1");
+    h.out = {true, true, Sky::Snow, -14, 100, 9 * 60}; h.battery = 9; shot(g, h, "hud-2");
+    h.battery = 80; h.hour = 23; h.out = {true, true, Sky::Clear, 3, 81, 23 * 60}; shot(g, h, "hud-3");
+    h.hour = 12; int n = 4; for (Sky k : {Sky::Clouds, Sky::Overcast, Sky::Rain, Sky::Storm, Sky::Fog}) { h.out = {true, true, k, 8, 90, 12 * 60}; h.sky = k; shot(g, h, ("hud-" + std::to_string(n++)).c_str()); } }
+
+  { // the three menus, and what each thing looks like
+    int k = 0;
+    auto put = [&](Tool tool, int item, float t, const char *what, bool row) {
+      g = at(1, 360); g.zoom = 1; g.t = 3.3f; g.tool = tool; g.item[int(tool)] = uint8_t(item); g.tools = row ? 3 : 0; g.sub = row;
+      if (tool == Tool::Hand && !row) { g.pet_t = 1; g.petting = uint8_t(item); }
+      if (tool == Tool::Ball && !row) { g.toy_t = t; g.toy = uint8_t(item); }
+      if (tool == Tool::Apple && !row) g.apples[0] = {390, 90, true, false, true, 0, 0, uint8_t(item)};
+      shot(g, day, (what + std::to_string(k++)).c_str());
+    };
+    for (int t = 0; t < 3; t++) put(Tool(t), 1, 0, "menu-", true);
+    for (int i = 0; i < ITEMS[0]; i++) put(Tool::Apple, i, 0, "item-", false);
+    for (int i = 0; i < ITEMS[1]; i++) put(Tool::Hand, i, 0, "item-", false);
+    for (int i = 1; i < ITEMS[2]; i++) put(Tool::Ball, i, 4, "item-", false);
+  }
+
 }

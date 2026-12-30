@@ -1,4 +1,5 @@
 #include "net.h"
+#include "../core/outside.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -107,14 +108,14 @@ static esp_err_t on_settings(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
   Settings s;
   Brain b;
-  static char song[TUNE_TEXT], quoted[2 * TUNE_TEXT + 3], out[840 + sizeof quoted];  // one server task
+  static char song[TUNE_TEXT], quoted[2 * TUNE_TEXT + 3], out[880 + sizeof quoted];  // one server task
   { Hold h; s = cur; b = brain; memcpy(song, tune, sizeof song); }
   char ssid[6 * 33], place[6 * 64];
   if (!json_text(s.ssid, ssid, sizeof ssid) || !json_text(s.place, place, sizeof place) || !json_text(song, quoted, sizeof quoted)) return ESP_FAIL;
   char host[sizeof b.host + 16];
   brain_url(b, host, sizeof host);
-  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"claude\":%d,\"bright\":%d,\"sleep\":%d,\"brain\":\"%s\",\"paired\":%s,\"tune\":%s}", ssid,
-           s.pass[0] ? "true" : "false", place, s.sound, s.claude, s.bright, s.sleep, host, b.token[0] && !refused ? "true" : "false", quoted);
+  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"claude\":%d,\"bright\":%d,\"sleep\":%d,\"weather\":%d,\"clock\":%d,\"brain\":\"%s\",\"paired\":%s,\"tune\":%s}", ssid,
+           s.pass[0] ? "true" : "false", place, s.sound, s.claude, s.bright, s.sleep, s.weather, s.clock, host, b.token[0] && !refused ? "true" : "false", quoted);
   return json(r, out);
 }
 static esp_err_t on_photos(httpd_req_t *r) {
@@ -356,8 +357,17 @@ static bool get(const char *url, char *out, size_t cap, bool cut_ok = false) {
   return true;
 }
 
+static bool forecast(float lat, float lon, char *body, size_t cap, Report &r) {
+  char url[384];
+  snprintf(url, sizeof url,
+           "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
+           "&current=weather_code,temperature_2m,relative_humidity_2m"
+           "&daily=sunrise,sunset&forecast_days=1&timezone=auto", lat, lon);
+  return get(url, body, cap) && parse_weather(body, r);
+}
+
 // Joins, then time, place, weather. Fills n; whatever worked is kept.
-static Step fetch(Settings &s, News &n) {
+static Step fetch(Settings &s, News &n, int city = -1) {
   const Step joined = join(s);
   if (joined != Step::Ok) return joined;
 
@@ -366,29 +376,31 @@ static Step fetch(Settings &s, News &n) {
     if (esp_netif_sntp_sync_wait(pdMS_TO_TICKS(8000)) == ESP_OK) n.time = true;
     esp_netif_sntp_deinit();
   }
+  static char body[3072];  // only this task
+  if (city >= 0 && !stopped()) {  // where he is, home place or not
+    float lat, lon;
+    city_where(city, lat, lon);
+    Report r;
+    if (forecast(lat, lon, body, sizeof body, r)) { n.city = city; n.there = r; }
+  }
   if (!s.place[0]) return n.time ? Step::Ok : Step::Sky;
   if (stopped()) return Step::Sky;
 
-  static char body[3072];  // only this task
-  char url[384];
   if (!s.located) {
-    char name[3 * 64 + 1];
+    char url[384], name[3 * 64 + 1];
     if (!url_text(s.place, name, sizeof name)) return Step::Place;
     snprintf(url, sizeof url, "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=%s", name);
     if (!get(url, body, sizeof body, true)) return Step::Sky;  // Lyon has 4 KB of postcodes, after what we need
     if (!parse_place(body, s)) return Step::Place;
   }
   if (stopped()) return Step::Sky;
-  snprintf(url, sizeof url,
-           "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=weather_code"
-           "&daily=sunrise,sunset&forecast_days=1&timezone=auto", s.lat, s.lon);
   Report r;
-  if (!get(url, body, sizeof body) || !parse_weather(body, r)) return Step::Sky;
+  if (!forecast(s.lat, s.lon, body, sizeof body, r)) return Step::Sky;
   s.rise = int16_t(r.rise);
   s.set = int16_t(r.set);
   if (time(nullptr) > 1767225600) s.shift = zone_shift(time(nullptr), r.offset);
   n.sky = true;
-  n.now = r.sky;
+  n.here = r;
   step_sky = r.sky;
   return Step::Ok;
 }
@@ -401,7 +413,8 @@ static void tell(News &n, const Settings &s, const Brain *b = nullptr) {
   n.s = s;
   n.settings = true;
   n.time |= fresh && news.time;  // not read yet
-  if (fresh && news.sky && !n.sky) { n.sky = true; n.now = news.now; }
+  if (fresh && news.sky && !n.sky) { n.sky = true; n.here = news.here; }
+  if (fresh && news.city >= 0 && n.city < 0) { n.city = news.city; n.there = news.there; }
   news = n;
   fresh = true;
 }
@@ -498,11 +511,12 @@ static char pet_text[400], news_text[240];
 static uint32_t pet_ver, news_n;
 static long pet_cfg_at = -1;
 static QueueHandle_t says, heard;
-struct Say { char json[320]; };
+struct Say { char json[400]; };
 // The network task's own: what this line has had
 enum class Told : uint8_t { Moment, Say, Pet, News, Shot, Chunk };
 static Told telling;
 static bool hub;  // it said so
+static std::atomic<bool> linked;
 static int telling_moment;
 static uint32_t telling_at, pet_sent, news_sent, shot_done;
 static int64_t news_at, shot_at, look_at;
@@ -512,6 +526,7 @@ static bool sending;  // it was asked for
 static size_t shot_off, shot_step;
 
 static void up() {
+  linked = true;
   wait_s = 0;
   hub = sending = false;
   pet_sent = news_sent = shot_done = 0;
@@ -620,6 +635,7 @@ static void keep_line() {  // until it is cut or something else is to be done
   { Hold h; s = cur; b = brain; }
   Ended e = Ended::Cut;
   if (join(s, true) == Step::Ok) e = desk_talk(b, {leave, take, tell_line, told, up, hear});
+  linked = false;
   if (e == Ended::Refused) refused = true;
   wait_s = e == Ended::Left ? 0 : back_off(wait_s);
   call_at = esp_timer_get_time() + wait_s * 1000000LL;
@@ -663,7 +679,7 @@ static void net_task(void *) {
       Settings s;
       { Hold h; s = cur; }
       News n;
-      const Step end = fetch(s, n);
+      const Step end = fetch(s, n, o.what == Do::Fetch ? o.code : -1);
       Brain b;
       { Hold h; b = brain; }
       const bool moved = !b.host[0] && find_hub(b);
@@ -692,7 +708,8 @@ void net_start(const Settings &s, const Brain &b, const char *song) {
   esp_log_level_set("transport_ws", ESP_LOG_NONE);  // its errors print the request, token and all
   configASSERT(xTaskCreatePinnedToCore(net_task, "net", 10240, nullptr, 1, nullptr, 1) == pdPASS);
 }
-void net_fetch() { order(Do::Fetch); }
+void net_fetch(int city) { order(Do::Fetch, city); }
+bool net_linked() { return linked; }
 void setup_open(int password) {
   xEventGroupSetBits(bits, STOP);
   order(Do::Open, password);

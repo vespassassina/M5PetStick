@@ -28,10 +28,16 @@ enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lo
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
 enum class Emote : uint8_t { None, Shades, Love, Star, Laugh, Wow, Angry, Tear, Sweat, Music, Question, Idea, Stuffed, Count };
-constexpr int SAYS = 16, EVENTS = 12;  // letters he can say at once; kinds of Event, see emote.h
+constexpr int SAYS = 16, EVENTS = 16;  // letters he can say at once; kinds of Event, see emote.h
 constexpr float COOL = 3.5f;           // seconds with the glasses on
 enum class Scene : uint8_t { None, School, Space, Fly };
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
+struct Outside {                // the weather and the time where he is
+  bool known = false, weather = false;  // sky and air are right; show them
+  Sky sky = Sky::Clear;
+  int temp = -1000, hum = -1;   // below -999, below 0: not known
+  int minute = -1;              // of the day, there; -1: do not show
+};
 struct Input {
   bool a = false, b = false, c = false;  // held; c is the bottom button
   bool shake = false;
@@ -43,6 +49,8 @@ struct Input {
   int rise = 7 * 60, set = 19 * 60;  // sun, local minutes
   Sky sky = Sky::Clear;
   bool south = false;         // of the equator
+  Outside out;
+  bool linked = false;        // the line to the server is up
   const char *mail = nullptr;   // the oldest one not read yet,
   int unread = 0;               // and how many there are
   const uint8_t *qr = nullptr;  // on Screen::Setup: what to scan,
@@ -57,8 +65,10 @@ struct Input {
   const uint16_t *thumb = nullptr;   // the one coming out
   const Song *own = nullptr;         // the tune you gave him
 };
-struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; };  // in: it lies indoors; thrown: by you, so he goes for it
+struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; uint8_t kind = 0; };  // kind: which food; in: it lies indoors; thrown: by you, so he goes for it
 struct Ball { float x, y, vx, vy, home; bool on, held; };
+constexpr int ITEMS[3] = {6, 4, 4};  // foods, ways to pet him, toys: see Tool
+enum class Quirk : uint8_t { Bouncy, Dawdler, Grumpy, Sleepyhead, Chatterbox, Foodie };
 struct Game {
   Screen screen = Screen::Eggs;
   int species = 0;            // Pip, Ember, Bubble, Clover, Plum, Pebble, Buzz, Mochi
@@ -84,6 +94,13 @@ struct Game {
   uint8_t seen = 0;           // the home level he has shown you
   Keep gift = Keep::Egg;      // the one just found
   Tool tool = Tool::Apple;
+  bool sub = false;           // in a tool's own row
+  uint8_t item[3] = {};       // last used in each
+  float toy_t = 0, pet_t = 0;  // seconds left
+  uint8_t toy = 0, petting = 0;  // which one, while it lasts
+  uint8_t fond[HOBBIES] = {};  // 0 .. 100, hobbies petting taught him
+  int8_t last_hobby = -1;     // what praise would go to, -1: an Act
+  bool praised_day = false, sour = false;  // sour: Grumpy, not patted since he woke
   bool going = false;         // the row on show is the bottom button's
   Go pick = Go::Door, errand = Go::None;  // chosen in it, and what he is on his way to do
   float dance = 0, fade = 0;  // seconds left
@@ -143,6 +160,7 @@ struct Game {
   bool wasA = false, wasB = false, wasC = false;
   uint32_t rng = 12345;
   uint32_t id = 0;  // the pet's own number; 0 until he hatched
+  bool unnumbered = false;  // loaded from a save older than the numbers
   Apple apples[MAX_APPLES] = {};
   Ball ball = {};
   Clock clock;                // being set, on Screen::Clock
@@ -185,6 +203,8 @@ constexpr float STUFFED = 30;  // seconds on his bottom after too much food
 constexpr float NEAR = 8, ZOOM_TIME = .4f;  // seconds close to him after a touch; from far to near
 constexpr float BITE = 20, HAUL = 2.5f, LOST = 2.5f;  // seconds: the fight, the joy, the shame
 bool fishing(const Game &g);                     // sits at the pond, line out
+int taste(const Game &g, Tool t, int item);      // 1 loves, 0, -1 dislikes
+bool has_quirk(const Game &g, Quirk q);
 int skill(uint16_t uses);                        // 0..2
 int island_level(const Game &g);                 // 0..4, from finds
 float liking(const Game &g, Act a);              // 1: as likely as any other

@@ -62,6 +62,30 @@ void apple(Canvas &c, int x, int y) {
   c.oval(x, y, 4, 4, RED);
   c.rect(x, y - 6, 1, 3, C(0x3f8f34));
 }
+static void food(Canvas &c, int x, int y, int kind) {  // apple, fish, bread, cake, carrot, cheese
+  switch (kind) {
+    case 1: return fish(c, x, y, 0, 1);
+    case 2:
+      c.oval(x, y, 6, 4, C(0xc9863f));
+      for (int i = -3; i <= 3; i += 3) c.rect(x + i, y - 3, 1, 3, C(0xf2d39b));
+      return;
+    case 3:
+      c.rect(x - 5, y - 1, 11, 6, C(0xf2d39b));
+      c.rect(x - 5, y - 3, 11, 3, C(0xff9fc8));
+      c.oval(x, y - 5, 2, 2, RED);
+      return;
+    case 4:
+      for (int i = 0; i < 9; i++) c.rect(x - 3 + i / 3, y - 3 + i, 7 - 2 * (i / 3), 1, C(0xff8a3c));
+      c.rect(x - 3, y - 6, 2, 3, C(0x3f8f34)), c.rect(x + 1, y - 6, 2, 3, C(0x3f8f34));
+      return;
+    case 5:
+      for (int i = 0; i < 8; i++) c.rect(x - 6 + i, y + 3 - i, 12 - i, 1, YELLOW);
+      c.rect(x - 6, y + 4, 12, 1, C(0xc9863f));
+      c.rect(x - 1, y, 2, 2, C(0xc9863f)), c.rect(x + 3, y + 2, 2, 2, C(0xc9863f));
+      return;
+    default: return apple(c, x, y);
+  }
+}
 void hand(Canvas &c, int x, int y) {
   for (int i = 0; i < 4; i++) c.rect(x - 5 + i * 3, y - 6 + (i == 0 || i == 3), 2, 7, C(0xffd9b0));
   c.rect(x - 5, y, 11, 6, C(0xffd9b0));
@@ -70,6 +94,48 @@ void hand(Canvas &c, int x, int y) {
 void ball(Canvas &c, int x, int y) {
   c.oval(x, y, 5, 5, YELLOW);
   c.rect(x - 5, y - 1, 11, 2, RED);
+}
+static void petting(Canvas &c, int x, int y, int kind) {  // pat, tickle, brush, hug
+  switch (kind) {
+    case 1:  // a feather
+      for (int i = 0; i < 12; i++) c.rect(x - 6 + i, y + 5 - i, 2, 2, PALE), c.rect(x - 6 + i, y + 2 - i + i / 4, 2, 3 + (i % 3 == 0), WHITE);
+      return;
+    case 2:
+      c.rect(x - 6, y - 3, 12, 4, WOOD);
+      for (int i = -5; i < 6; i += 2) c.rect(x + i, y + 1, 1, 4, PALE);
+      return;
+    case 3:  // two arms round
+      for (int s : {-1, 1}) {
+        c.oval(x + s * 6, y, 2, 5, C(0xffd9b0));
+        c.rect(x + (s < 0 ? -5 : 1), y + 3, 5, 3, C(0xffd9b0));
+      }
+      return heart(c, x, y - 4);
+    default: return hand(c, x, y);
+  }
+}
+static void bubble_ring(Canvas &c, int x, int y, int r) {
+  for (int i = 0; i < 16; i++) c.rect(x + std::lround(r * std::cos(i * .39f)), y + std::lround(r * std::sin(i * .39f)), 1, 1, C(0xbdf0ff));
+  c.rect(x - r / 2, y - r / 2, 2, 1, WHITE);
+}
+static void balloon(Canvas &c, int x, int y) {
+  c.oval(x, y, 6, 7, RED);
+  c.rect(x - 3, y - 4, 2, 3, WHITE);
+  for (int i = 0; i < 12; i++) c.rect(x + (i / 3) % 2, y + 8 + i, 1, 1, PALE);
+}
+static void drum(Canvas &c, int x, int y, int beat) {
+  c.rect(x - 8, y - 4, 17, 10, RED);
+  c.rect(x - 8, y - 6, 17, 3, PALE);
+  c.rect(x - 8, y + 5, 17, 2, YELLOW);
+  for (int s : {-1, 1})
+    for (int i = 0; i < 8; i++) c.rect(x + s * (3 + i), y - 7 - i / (beat == (s > 0) ? 1 : 3), 2, 2, WOOD);
+}
+static void toy_icon(Canvas &c, int x, int y, int kind) {
+  switch (kind) {
+    case 1: bubble_ring(c, x - 3, y + 2, 4), bubble_ring(c, x + 4, y - 2, 3); return;
+    case 2: c.oval(x, y - 2, 4, 5, RED); c.rect(x, y + 3, 1, 4, PALE); return;
+    case 3: return drum(c, x, y + 1, 0);
+    default: return ball(c, x, y);
+  }
 }
 void fish(Canvas &c, int x, int y, int kind, int dir) {  // small, striped, big, golden
   static constexpr uint16_t SKIN[4] = {C(0x5fa8dc), C(0xff8a3c), C(0x5c9a72), C(0xffc93b)};
@@ -484,6 +550,17 @@ void tool_row(Canvas &c, const Game &g) {
   apple(c, 93, 19);
   hand(c, 119, 18);
   ball(c, 147, 18);
+  if (!g.sub) return;
+  const int t = int(g.tool), n = ITEMS[t], left = 120 - n * 11;  // the things this tool can do
+  c.rect(left - 3, 32, n * 22 + 6, 24, NAVY), c.rect(left - 5, 34, n * 22 + 10, 20, NAVY);
+  c.rect(left + g.item[t] * 22, 34, 22, 20, YELLOW);
+  c.rect(left + g.item[t] * 22 + 2, 36, 18, 16, C(0x3b477d));
+  for (int i = 0; i < n; i++) {
+    const int x = left + i * 22 + 11;
+    if (g.tool == Tool::Apple) food(c, x, 44, i);
+    else if (g.tool == Tool::Hand) petting(c, x, 44, i);
+    else toy_icon(c, x, 44, i);
+  }
 }
 
 Light light(const Input &in) {
@@ -993,7 +1070,10 @@ void island(Canvas &c, const Game &g, const Input &in) {
   const int tall = g.inside ? 0 : std::lround(g.grass * 10);
 
   for (auto &a : g.apples)
-    if (a.on && a.in == g.inside) apple(c, sx(a.x), a.y);
+    if (a.on && a.in == g.inside) {
+      food(c, sx(a.x), int(a.y), a.kind);
+      if (a.thrown && has_quirk(g, Quirk::Foodie)) sparkle(c, sx(a.x) + 7, int(a.y) - 7);  // he has seen it
+    }
   int px = sx(g.x) + (g.dance > 0 ? std::lround(6 * std::sin(g.t * 4.5f)) : 0);
   int py = bed ? (lv ? 86 : 99) : busy && g.x == SOFA ? (lv ? 86 : 97) : 104;
   const bool sunk = busy && g.x == FIRE;  // eyes shut, warm
@@ -1068,7 +1148,32 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oval(px + 4, 76, 24, 6, C(0x4fae4a));
     c.rect(px - 19, 76, 46, 1, C(0x2f8f4a));
   }
-  if (g.refuse > 0 && !g.going) apple(c, px + (g.dir > 0 ? 24 : -24), 108);
+  if (g.refuse > 0 && !g.going) food(c, px + (g.dir > 0 ? 24 : -24), 108, g.item[0]);
+  if (g.pet_t > 0) {
+    const int sway = std::lround(6 * std::sin(g.t * 9));
+    if (g.petting == 3) {  // held from both sides
+      for (int s : {-1, 1}) {  // sleeves from the sides, hands on his flanks
+        c.rect(px + (s < 0 ? -34 : 17), py - 1, 18, 7, C(0x3b6fb5));
+        c.oval(px + s * 15, py + 2, 4, 4, C(0xffd9b0));
+      }
+    } else petting(c, px + sway, py - 26, g.petting);
+  }
+  if (g.toy_t > 0) {
+    const int side = g.dir > 0 ? 1 : -1;
+    if (g.toy == 1)
+      for (int i = 0; i < 5; i++) {
+        const float k = std::fmod(g.t * .4f + i * .2f, 1.f);
+        bubble_ring(c, px + side * (14 + i * 5) + std::lround(4 * std::sin(k * 7 + i)), py - int(k * 46), 3 + i % 2);
+      }
+    else if (g.toy == 2) balloon(c, px + side * 20, py - 28 + std::lround(8 * std::sin(g.t * 3)));
+    else if (g.toy == 3) {
+      drum(c, px + side * 24, 108, int(g.t * 5) % 2);
+      for (int i = 0; i < 2; i++) {
+        const float k = std::fmod(g.t * .8f + i * .5f, 1.f);
+        note(c, px + side * (20 + i * 10), 90 - int(k * 40), i ? YELLOW : WHITE);
+      }
+    }
+  }
   if (g.ball.on) ball(c, g.ball.held ? px + g.dir * 14 : sx(g.ball.x), g.ball.held ? py + 4 : int(g.ball.y));
   if (tall)
     for (int i = 0; i < 160; i++) c.rect(sx(60 + (i * 97) % 600), 118 - tall + (i * 5) % 6, 1, tall, blade);
@@ -1164,6 +1269,7 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
     scene(c, g, in);
     if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
     over();
+    line_mark(c, in);
     return flat(c, in);
   }
   if (g.screen == Screen::Island) {
@@ -1175,13 +1281,17 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
     if (g.card && !away) postcard(c, g);
     else if (g.tools > 0) g.going ? go_row(c, g, in) : tool_row(c, g);
     over();
+    if (g.tools == 0 && !(g.card && !away) && !asking(g)) {
+      if (away || !g.inside) air(c, g, in);
+      line_mark(c, in);
+    }
     return flat(c, in);
   }
   c.rect(0, 0, W, H, C(0x141a3a));
   for (int i = 0; i < 40; i++) c.rect((i * 67) % 238, (i * 29) % 90, 1, 1, C(0xcfd6ff));
   if (g.screen == Screen::Clock) return clock_face(c, g);
   if (g.screen == Screen::Setup) return setup_face(c, g, in);
-  if (g.screen == Screen::Mail) return mail_face(c, g, in);
+  if (g.screen == Screen::Mail) { mail_face(c, g, in); return line_mark(c, in); }
   c.oval(W / 2, 140, 190, 30, C(0x2a5238));
   if (g.screen == Screen::Eggs) {
     for (int i : {-1, 1, 0}) {  // the one you hold is in the middle

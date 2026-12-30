@@ -43,6 +43,10 @@ void sparkle(Canvas &c, int x, int y);
 void bubble(Canvas &c, int x, int y, int w, int h);
 void text(Canvas &c, const char *s, int x, int y, uint16_t col);  // 12 a letter, 16 high
 
+// hud.cpp
+void air(Canvas &c, const Game &g, const Input &in);  // top left: the weather and the time where he is
+void line_mark(Canvas &c, const Input &in);           // top right: the server is there
+
 // emote.cpp
 void shades(Canvas &c, int x, int y, float t);  // y: his eyes
 void says(Canvas &c, const Game &g, int x, int y);

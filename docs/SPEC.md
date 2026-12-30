@@ -96,6 +96,16 @@ Known: the brain refuses a message while the stick is offline, it does not queue
 - S6.8 Off by default, on the setup page. Bluetooth runs only on USB. Nothing heard for 30 s: Claude is gone, he plays on.
 - S6.9 Claude waiting lights a dark screen once per wait. Never at his bedtime, nor in the first hour of a nap.
 
+## Menus, tastes and quirks ([specs/habits.md](specs/habits.md))
+
+- S7.1 A on a tool opens its row on the thing used last; B walks it; A does it; the row closes after 3 s.
+- S7.2 Six foods, four ways to pet, four toys, each looks different on screen.
+- S7.3 From the pet number, one loved and one disliked per row. A disliked food still feeds him. A disliked thing never takes anything away.
+- S7.4 Petting or feeding him during an act or within 5 s teaches it, once: 20, loved 30, disliked 0. Hobbies learn too. A day without praise takes 2.
+- S7.5 Two quirks from the pet number, the second from the Pupil stage, never Bouncy with Dawdler.
+- S7.6 Shaking drops no food.
+- S7.7 A save from before loads and keeps what he learnt.
+
 ## Later, each needs its own yes
 - It hears you: blow and clap, screen lit only, sound never stored or sent.
 - Visits between two sticks. Needs a second stick.

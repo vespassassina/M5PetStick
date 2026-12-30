@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include "../core/outside.h"
 #include "board.h"
 #include "claude.h"
 #include "esp_heap_caps.h"
@@ -39,6 +40,8 @@ static int64_t now;                       // microseconds since the start, sleep
 static int64_t hand;                      // when somebody last touched it
 static bool on_usb, news;                 // news: something came that he has not shown
 static bool shown;                        // the sign that Claude waits, lit at least once
+static Air air_home, air_town;
+static int town_is = -1;
 static int64_t sky_at = -24 * 3600 * SEC, try_at = -24 * 3600 * SEC, fresh_at = -24 * 3600 * SEC;
 
 // ---- polaroids
@@ -249,7 +252,7 @@ static void hub_tick() {
       net_hub_say("{\"type\":\"was_set\"}");
     } else if (m.kind == HubMsg::WantSave) {
       static uint8_t b[SAVE_SIZE];
-      static char out[320];
+      static char out[400];
       pack(g, rtc_read(), b);
       if (save_json(b, sizeof b, out, sizeof out)) net_hub_say(out);
     } else if (m.kind == HubMsg::Load) {
@@ -278,7 +281,9 @@ static void read_news(int64_t &dark_since) {
   News n;
   if (!net_news(n)) return;
   if (n.settings && valid(n.s) && memcmp(&n.s, &S, sizeof S)) {
-    if (n.s.bright != S.bright || n.s.sound != S.sound || n.s.sleep != S.sleep || n.s.claude != S.claude) cfg_at = long(now / SEC);
+    if (n.s.bright != S.bright || n.s.sound != S.sound || n.s.sleep != S.sleep || n.s.claude != S.claude ||
+        n.s.weather != S.weather || n.s.clock != S.clock) cfg_at = long(now / SEC);
+    if (strcmp(n.s.place, S.place)) air_home.at = 0;  // that was the old place's
     S = n.s;
     set_blob("cfg", &S, sizeof S);
   }
@@ -294,9 +299,11 @@ static void read_news(int64_t &dark_since) {
     g.touched = true;
   }
   if (n.sky) {
-    in.sky = n.now;
+    in.sky = n.here.sky;
     sky_at = now;
+    air_home = {n.here, rtc_read()};
   }
+  if (n.city >= 0) air_town = {n.there, rtc_read()}, town_is = n.city;
   if (n.sky || (n.time && !S.place[0])) fresh_at = now;
   read_clock();
 }
@@ -308,6 +315,20 @@ static void keep_fresh() {
   if (g.screen == Screen::Island && S.ssid[0] && now - fresh_at > 1800 * SEC && now - try_at > 600 * SEC && !net_busy()) {
     try_at = now;
     net_fetch();
+  }
+  const int city = city_of(g);
+  static int asked = -1;
+  static int64_t asked_at = 0;
+  if (city >= 0 && g.screen == Screen::Island && S.ssid[0] && (S.weather || S.clock) && (city != asked || now - asked_at > 600 * SEC) && !net_busy()) {
+    asked = city;
+    asked_at = now;
+    net_fetch(city);
+  }
+  in.linked = net_linked();
+  static int64_t looked = 0;
+  if (now - looked >= SEC || !looked) {
+    looked = now;
+    in.out = outside(g, S, in, air_home, air_town, town_is, rtc_read());
   }
 }
 static void read_mail() {
@@ -390,7 +411,10 @@ extern "C" void app_main() {
 
   Settings kept;
   size_t len = sizeof kept;
-  if (get_blob("cfg", &kept, len) && len == sizeof kept && valid(kept)) S = kept;
+  if (get_blob("cfg", &kept, len) && len == sizeof kept) {
+    upgrade(kept);
+    if (valid(kept)) S = kept;
+  }
   Brain paired;
   len = sizeof paired;
   if (get_blob("desk", &paired, len) && len == sizeof paired && valid(paired)) B = paired;

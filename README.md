@@ -29,7 +29,11 @@ Also:
 - The picture comes close when you touch him, and shows the island when you do not.
 - He tells you: hearts, tears, sunglasses, and a few words over his head.
 - Throw him food or the ball and he runs for it. Too many snacks and he is stuffed for half a minute.
-- Tilt the stick and he slides. Shake it and apples fall.
+- Tilt the stick and he slides.
+- He has tastes: one food, one petting and one toy he loves, and one of each he does not.
+- He has two odd habits of his own, the second once he is older: bouncy, dawdler, grumpy, sleepyhead, chatterbox or foodie.
+- Pet or feed him while he does something you like, and he does it more.
+- At home with a server, a small link icon sits top right. Out of doors, top left shows the weather and the time where he is. Both can be hidden.
 - He can keep the [Claude](#keep-claude-company) desktop app company.
 - Optional: mail from an AgentChan server, and visits from a StackChan.
 
@@ -39,8 +43,8 @@ Also:
 
 | Do | Get |
 |---|---|
-| B | Picks a tool: apple, hand, ball |
-| A | Uses it |
+| B | Picks food, hand or toy |
+| A | Opens its things. B picks one, A gives it |
 | C | Opens [the menu](#the-menu) |
 | Hold B about 1 s, let go | Takes a picture |
 | Hold B 3 s | Sets the clock: B changes, A next |
@@ -48,7 +52,6 @@ Also:
 | Hold C 1 s, let go | Screen off. Holding it 6 s cuts the power |
 | Hold A and B 3 s | Calls the ship. A again and he leaves; B and he stays |
 | Tilt | He slides. In the plane: up and down |
-| Shake | Apples fall |
 
 ### Tools
 
@@ -56,9 +59,9 @@ Also:
 
 | | Tool | For |
 |:---:|---|---|
-| <img src="docs/img/icon-apple.png" width="42" alt=""> | Apple | Hunger |
-| <img src="docs/img/icon-hand.png" width="42" alt=""> | Hand | A cuddle |
-| <img src="docs/img/icon-ball.png" width="42" alt=""> | Ball | Boredom |
+| <img src="docs/img/icon-apple.png" width="42" alt=""> | Food: apple, fish, bread, cake, carrot, cheese | Hunger |
+| <img src="docs/img/icon-hand.png" width="42" alt=""> | Hand: pat, tickle, brush, hug | A cuddle |
+| <img src="docs/img/icon-ball.png" width="42" alt=""> | Toy: ball, bubbles, balloon, drum | Boredom |
 
 ## The menu
 

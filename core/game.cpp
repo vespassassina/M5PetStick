@@ -60,6 +60,7 @@ void inner::note(Game &g, Moment m) { g.moments |= 1 << int(m); }
 static void act_seen(Game &g, Act a) {
   if (a != g.last) g.praised = false;
   g.last = a;
+  g.last_hobby = -1;
   if (!g.praised) g.taught = 5;
 }
 static void pack_up(Game &g) { g.casts = g.pulls = 0; g.line = g.bite = g.pull_t = g.lost = 0; }  // no more fishing
@@ -110,13 +111,15 @@ static void look_up(Game &g, float room) {  // he lets go of what he is at, and 
   if (g.x < lo(g.inside) + room) g.dir = 1;
   if (g.x > hi(g.inside) - room) g.dir = -1;
   g.aside = Aside::None;
-  g.dance = g.greet = g.hug = g.cheer = g.doing = g.hobby_t = g.refuse = 0;
+  g.dance = g.greet = g.hug = g.cheer = g.doing = g.hobby_t = g.refuse = g.toy_t = g.pet_t = 0;
   if (!g.feast) g.party = 0;
 }
 static void eat(Game &g, Apple &a) {
+  const int like = taste(g, Tool::Apple, a.kind);
   a = {};
   g.eat = 1.5f;
-  react(g, g.hunger < 20 ? Event::Snack : Event::Fed);
+  react(g, like > 0 ? Event::Loved : like < 0 ? Event::Yuck : g.hunger < 20 ? Event::Snack : Event::Fed);
+  if (like > 0) { g.heart = 1.5f; add(g.fun, -12); add(g.love, -12); }
   if (g.hunger < 20) g.full += 50;
   add(g.hunger, -30);
   count(g.fed);
@@ -132,8 +135,8 @@ static void eat(Game &g, Apple &a) {
 
 static void live(Game &g, float s, bool night) {  // wants grow, sleep mends
   const bool sleeps = night || g.nap;
-  add(g.hunger, s * 100 / ((sleeps ? 16 : 8) * HOUR));
-  add(g.energy, night ? -s * 100 / (8 * HOUR) : g.nap ? -s * 100 / HOUR : s * 100 / (16 * HOUR));
+  add(g.hunger, s * 100 / ((sleeps ? 16 : 8) * HOUR) * (has_quirk(g, Quirk::Foodie) ? 1.3f : 1));
+  add(g.energy, night ? -s * 100 / (8 * HOUR) : g.nap ? -s * 100 / HOUR : s * 100 / (16 * HOUR) * (has_quirk(g, Quirk::Sleepyhead) ? 1.35f : 1));
   if (!sleeps) {
     add(g.fun, s * 100 / (6 * HOUR));
     add(g.love, s * 100 / (5 * HOUR));
@@ -222,7 +225,7 @@ void elapse(Game &g, float seconds, int hour) {
   if (g.screen == Screen::Eggs || g.screen == Screen::Hatch) return;  // nobody there yet
   end_scene(g);
   goodbye(g);  // it was a visit all the same
-  g.dance = g.taught = g.hobby_t = g.party = g.shoot = g.print_t = 0;
+  g.dance = g.taught = g.toy_t = g.pet_t = g.hobby_t = g.party = g.shoot = g.print_t = 0;
   g.aside = Aside::None;
   g.hold_b = -1;
   g.roll -= seconds;
@@ -236,7 +239,9 @@ void elapse(Game &g, float seconds, int hour) {
     elapse(g, g.trip, ((hour - int(std::ceil(std::min(rest, 60 * 24 * HOUR) / HOUR))) % 24 + 24) % 24);
     return elapse(g, rest, hour);
   }
+  const double was = g.life;
   g.life += std::min(seconds, 60 * 24 * HOUR);  // a clock set wrong does not make him ancient
+  older(g, was);
   for (float left = std::min(seconds, AWAY_MAX); left > 0; left -= 600) {
     const bool night = pet_night(((hour - int(std::ceil(left / HOUR))) % 24 + 24) % 24);
     live(g, std::min(left, 600.f), night);
@@ -269,7 +274,8 @@ void welcome(Game &g, float away, int hour) {
 }
 
 bool inner::walk(Game &g, float to, float speed, float dt) {  // true when there
-  const float d = to - g.x, step = speed * dt;
+  const float pace = has_quirk(g, Quirk::Bouncy) ? 1.35f : has_quirk(g, Quirk::Dawdler) ? .65f : 1;
+  const float d = to - g.x, step = speed * pace * dt;
   if (std::fabs(d) <= step) { g.x = to; return true; }
   g.dir = d > 0 ? 1 : -1;
   g.x += g.dir * step;
@@ -289,36 +295,50 @@ static void wander(Game &g, float centre, float range, float speed, float pause,
 }
 
 static void use(Game &g) {
+  const int item = g.item[int(g.tool)], like = taste(g, g.tool, item);
   switch (g.tool) {
     case Tool::Apple:
-      if (g.asleep && !g.nap) { drop(g, g.x + g.dir * 45, 20); break; }  // for the morning
+      if (g.asleep && !g.nap) {  // for the morning
+        if (Apple *a = drop(g, g.x + g.dir * 45, 20)) a->kind = uint8_t(item);
+        break;
+      }
       if (g.stuffed > 0) { g.refuse = 1.4f; say(g, Sound::No); react(g, Event::Refused); break; }
+      teach(g, like);
       look_up(g, 110);
-      if (Apple *a = drop(g, g.x + g.dir * 14, 90)) { a->thrown = true; a->vx = g.dir * 95; a->vy = -80; react(g, Event::Food); }
+      if (Apple *a = drop(g, g.x + g.dir * 14, 90)) { a->kind = uint8_t(item); a->thrown = true; a->vx = g.dir * 95; a->vy = -80; react(g, Event::Food); }
       break;
     case Tool::Hand:
       if (g.asleep) { g.smile = 2; break; }
-      g.heart = 1.5f;
-      add(g.love, -25);
+      g.pet_t = 1.5f;
+      g.petting = uint8_t(item);
       count(g.petted);
-      if (g.taught > 0) {
-        uint8_t &h = g.habit[int(g.last)];
-        h = std::min(100, h + 20);
-        g.taught = 0;
-        g.praised = true;
-        g.learnt = 1.5f;
-      }
-      say(g, Sound::Happy);
-      react(g, Event::Petted);
       g.touched = true;
+      if (like < 0) { say(g, Sound::No); react(g, Event::Meh); break; }
+      g.heart = like ? 2.5f : 1.5f;
+      add(g.love, like ? -40 : -25);
+      teach(g, like);
+      say(g, Sound::Happy);
+      react(g, g.sour && has_quirk(g, Quirk::Grumpy) ? Event::Grump : Event::Petted);
+      g.sour = false;
       break;
     case Tool::Ball:
       if (g.asleep && !g.nap) { g.smile = 2; break; }
       if (g.ball.on || g.door > 0) break;
+      teach(g, like);
       look_up(g, 130);
-      g.ball = {g.x + g.dir * 14, 90, g.dir * 130.f, -80, g.x, true, false};
-      react(g, Event::Toy);
       g.touched = true;
+      if (item == 0) {
+        g.ball = {g.x + g.dir * 14, 90, g.dir * 130.f, -80, g.x, true, false};
+        react(g, Event::Toy);
+        break;
+      }
+      g.toy = uint8_t(item);
+      g.toy_t = like < 0 ? 2 : 8;
+      if (like < 0) { say(g, Sound::No); react(g, Event::Meh); break; }
+      add(g.fun, like ? -35 : -20);
+      if (like) g.heart = 1.5f;
+      say(g, item == 3 ? Sound::Dance : Sound::Happy);
+      react(g, Event::Toy);
       break;
   }
 }
@@ -424,7 +444,7 @@ static void idle(Game &g, const Input &in, float dt) {  // content: he comes and
   if (g.cross) { reach(g, !g.inside, 0, 28, dt); return; }
   if (!walk(g, g.goal, 28, dt)) return;
   if (g.inside && g.wait == 0 && (feeds(g, g.x) || g.x == SHELF)) { g.doing = 6 + rnd(g) * 6; g.care = false; g.wait = 3; return; }
-  if ((g.wait += dt) < 3) return;
+  if ((g.wait += dt) < (has_quirk(g, Quirk::Bouncy) ? 2 : has_quirk(g, Quirk::Dawdler) ? 4.5f : 3)) return;
   g.wait = 0;
   if (pastime(g, in)) return;
   const float out = liking(g, Act::Out);
@@ -483,6 +503,7 @@ static void act(Game &g, const Input &in, float dt) {
     if (walk(g, food->x, food->thrown ? 70 : g.hunger > 75 ? 18 : 28, dt) && food->y >= GROUND) eat(g, *food);
     return;
   }
+  if (g.toy_t > 0) { g.front = true; g.goal = g.x; return; }  // busy with a toy
   if (pet_night(in.hour)) { g.doing = g.hobby_t = 0; g.errand = Go::None; pack_up(g); reach(g, true, BED, 24, dt); return; }
   if (g.errand != Go::None) {
     g.doing = 0;
@@ -578,7 +599,7 @@ static void earn(Game &g, const Input &in) {  // one thing at a time for the she
 }
 
 static void speak(Game &g, bool night, float dt) {  // awake only
-  g.chat -= dt;
+  g.chat -= has_quirk(g, Quirk::Chatterbox) ? 2 * dt : dt;
   if (g.sound != Sound::None || g.talk > 0) return;
   if (night) {
     if (!g.goodnight) say(g, Sound::Night);
@@ -703,6 +724,7 @@ static bool slides(Game &g, const Input &in, float dt) {
 static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   const bool night = pet_night(in.hour);
   g.life += dt;
+  older(g, g.life - dt);
   live(g, dt, night);
   if (night) g.nap = false;
   else g.goodnight = false;
@@ -718,12 +740,20 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   const bool slept = g.asleep, bed = g.inside && g.x == BED && g.door == 0 && !g.ball.on;
   g.asleep = bed && (night || (g.nap && !busy));
   if (g.asleep) g.goodnight = true;
-  if (slept && !g.asleep && !busy) say(g, Sound::Hello);
-  if (g.doing <= 0 && g.dance <= 0) g.praised = false;
+  if (slept && !g.asleep) {
+    g.sour = true;
+    if (has_quirk(g, Quirk::Grumpy)) react(g, Event::Grump);
+    if (!busy) say(g, Sound::Hello);
+  }
+  if (g.doing <= 0 && g.dance <= 0 && g.hobby_t <= 0) g.praised = false;
+  if (g.hobby_t > 0) {  // what he is at can be praised
+    g.last_hobby = int8_t(g.hobby);
+    if (!g.praised) g.taught = 5;
+  }
   if (g.asleep) goodbye(g);
   const bool leaves = g.guest > 0 && g.guest <= dt;
   if (leaves) goodbye(g);
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t, &g.toy_t, &g.pet_t}) *v = std::max(0.f, *v - dt);
   if (leaves) { g.heart = 1.5f; if (!night) say(g, Sound::Happy); }
   g.full = std::max(0.f, g.full - .4f * dt);
   letters(g, in, g.asleep || night || g.nap);
@@ -747,20 +777,17 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   } else if (a && in.mail && g.tools == 0) {
     open_mail(g);
   } else if (a || b) {
-    if (g.tools == 0 || g.going) g.going = false;
-    else if (b) g.tool = Tool((int(g.tool) + 1) % 3);
+    if (g.tools == 0 || g.going) g.going = g.sub = false;
+    else if (b) {
+      if (g.sub) g.item[int(g.tool)] = uint8_t((g.item[int(g.tool)] + 1) % ITEMS[int(g.tool)]);
+      else g.tool = Tool((int(g.tool) + 1) % 3);
+    } else if (!g.sub) g.sub = true;
     else use(g);
     g.tools = 3;
   }
-  int near = 0;
-  for (auto &ap : g.apples) near += ap.on && ap.in == g.inside;
-  if (in.shake && near < 2) {
-    if (g.emote_t <= 0 && !g.asleep) react(g, Event::Shaken);
-    for (float at : {-30.f, 35.f})
-      if (Apple *ap = drop(g, g.x + at, 50)) ap->thrown = g.stuffed == 0 && !(g.asleep && !g.nap);
-  }
+  if (in.shake && g.emote_t <= 0 && !g.asleep) react(g, Event::Shaken);
   things_move(g, in, dt);
-  if (g.asleep) { g.aside = Aside::None; g.slide = g.emote_t = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
+  if (g.asleep) { g.aside = Aside::None; g.slide = g.emote_t = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = g.toy_t = g.pet_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
   if (g.door > 0) {
     const float was = g.door;
     g.door = std::max(0.f, was - dt);
@@ -826,7 +853,7 @@ static void camera(Game &g, bool touch, float dt) {
   const bool small = g.hobby == Hobby::Paint || g.hobby == Hobby::Garden || g.hobby == Hobby::Guitar;
   const bool wide = g.errand != Go::None || g.door > 0 || (after(g) && !g.asleep) || fishing(g) || g.lost > 0 || g.haul_t > 0 || g.party > 0 || g.boards > 0 ||
                     g.hug > 0 || g.aside != Aside::None || g.slide != 0 || (g.tools > 0 && g.going) || (g.hobby_t > 0 && !small);
-  const bool close = g.near > 0 || g.doing > 0 || g.eat > 0 || g.hobby_t > 0;
+  const bool close = g.near > 0 || g.doing > 0 || g.eat > 0 || g.hobby_t > 0 || g.pet_t > 0 || g.toy_t > 0;
   g.zoom = std::clamp(g.zoom + (close && !wide ? dt : -dt) / ZOOM_TIME, 0.f, 1.f);
 }
 
@@ -892,7 +919,7 @@ static void album_update(Game &g, const Input &in, bool a, bool b, bool c) {
   g.page = (g.page + (a ? 1 : 0) + (b ? in.photos - 1 : 0)) % in.photos;
 }
 void update(Game &g, const Input &in, float dt) {
-  if (!g.id && g.screen != Screen::Eggs && g.screen != Screen::Hatch && !g.l.nobody) g.id = new_id(g);  // hatched before pets had a number
+  if (g.unnumbered && !g.id && g.screen != Screen::Eggs && g.screen != Screen::Hatch && !g.l.nobody) g.id = new_id(g);  // hatched before pets had a number
   g.today = today(g, in);
   g.t += dt;
   const bool a = in.a && !g.wasA, b = in.b && !g.wasB, c = in.c && !g.wasC;

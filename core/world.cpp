@@ -194,14 +194,16 @@ void town(Canvas &c, const Game &g, const Input &in, Light o) {
   const int city = g.place - CITY;
   constexpr int px = 58, py = 104;
   ground(c, city, o.n);
-  c.y1 = 74; sky(c, g, in, 0, o.n, o.dusk); c.y1 = H;
+  Input there = in;
+  if (in.out.known) there.sky = in.out.sky;  // the town's own weather
+  c.y1 = 74; sky(c, g, there, 0, o.n, o.dusk); c.y1 = H;
   landmark(c, city, 158, 98, 88, o.n, g.t);
   portrait(c, g, px, py);
   creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, g.snap > 0 ? 0 : 1, g.smile > 0 || g.snap > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal, stage(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
   beside_him(c, g, in, px + (mated(g) ? 34 : -32), 118);
   if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
-  falling(c, g, in, -100);
+  falling(c, g, there, -100);
   if (g.heart > 0) heart(c, px, py - 26 - int((1.5f - g.heart) * 8));
   else if (in.mail && g.asleep && in.claude != Claude::Waiting) envelope(c, px + 30, 74);
   else if (in.mail && !g.asleep) { bubble(c, px + 16, 54, 26, 22); envelope(c, px + 28, 65); }

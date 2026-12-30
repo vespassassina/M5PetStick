@@ -81,7 +81,7 @@ bool diary_watch(Diary &d, Tells &t, Game &g, uint32_t now) {
   g.news = 0;
   auto had = [&](Event e) -> bool { return bits >> int(e) & 1; };
   const struct { Tale k; bool yes; } FROM[] = {
-      {Tale::Petted, had(Event::Petted)}, {Tale::Fed, had(Event::Fed) || had(Event::Snack)}, {Tale::Played, had(Event::Toy) || had(Event::Fetched)},
+      {Tale::Petted, had(Event::Petted)}, {Tale::Fed, had(Event::Fed) || had(Event::Snack) || had(Event::Loved) || had(Event::Yuck)}, {Tale::Played, had(Event::Toy) || had(Event::Fetched)},
       {Tale::Stuffed, had(Event::Stuffed)}, {Tale::Refused, had(Event::Refused)}, {Tale::Shaken, had(Event::Shaken)}};
   for (const auto &f : FROM) if (f.yes) grew |= note(d, t, f.k, now, g.says);
 
@@ -135,7 +135,7 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
   o.add(",\"doing\":\"%s\"", g.asleep ? "asleep" : g.trip > 0 ? "at sea" : g.inside ? "at home" : "out");
   o.add(",\"battery\":%d,\"fw\":", k.battery);
   o.text(k.fw);
-  o.add(",\"bright\":%d,\"sound\":%d,\"sleep\":%d,\"claude\":%d", int(s.bright), int(s.sound), int(s.sleep), int(s.claude));
+  o.add(",\"bright\":%d,\"sound\":%d,\"sleep\":%d,\"claude\":%d,\"weather\":%d,\"clock\":%d", int(s.bright), int(s.sound), int(s.sleep), int(s.claude), int(s.weather), int(s.clock));
   if (g.id) o.add(",\"id\":%lu", (unsigned long)g.id);
   if (k.cfg_age >= 0) o.add(",\"cfg_age\":%ld", k.cfg_age);
   o.add("%s", "}");
@@ -146,7 +146,7 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
   m = HubMsg{};
   char type[8] = {};
   bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false;
-  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0;
+  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0;
   const bool ok = each(p, len, [&](const char *k, Scan &s) {
     if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
     if (!strcmp(k, "seq")) return has_seq = whole(s, seq);
@@ -157,6 +157,8 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     if (!strcmp(k, "sound")) { if (!whole(s, sound)) return false; m.sound = int(sound % 1000); return true; }
     if (!strcmp(k, "sleep")) { if (!whole(s, sleep)) return false; m.sleep = int(sleep % 1000); return true; }
     if (!strcmp(k, "claude")) { if (!whole(s, claude)) return false; m.claude = int(claude % 1000); return true; }
+    if (!strcmp(k, "weather")) { if (!whole(s, weather)) return false; m.weather = int(weather % 1000); return true; }
+    if (!strcmp(k, "clock")) { if (!whole(s, clock)) return false; m.clock = int(clock % 1000); return true; }
     if (!strcmp(k, "data")) {
       if (!s.eat('"')) return false;
       size_t c = 0;
@@ -188,7 +190,10 @@ bool apply_set(const HubMsg &m, Settings &s) {
   if (m.sound == 0 || m.sound == 1) s.sound = uint8_t(m.sound);
   if (m.sleep == 30 || m.sleep == 60 || m.sleep == 120) s.sleep = int16_t(m.sleep);
   if (m.claude == 0 || m.claude == 1) s.claude = int16_t(m.claude);
-  return s.bright != was.bright || s.sound != was.sound || s.sleep != was.sleep || s.claude != was.claude;
+  if (m.weather == 0 || m.weather == 1) s.weather = uint8_t(m.weather);
+  if (m.clock == 0 || m.clock == 1) s.clock = uint8_t(m.clock);
+  return s.bright != was.bright || s.sound != was.sound || s.sleep != was.sleep || s.claude != was.claude ||
+         s.weather != was.weather || s.clock != was.clock;
 }
 
 int shot_json(const Shot &s, char *out, size_t cap) {

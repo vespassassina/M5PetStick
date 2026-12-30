@@ -25,7 +25,11 @@ static constexpr Line SHAKEN[] = {{Emote::Angry, "hey!"}, {Emote::Question, "ear
 static constexpr Line BUMPED[] = {{Emote::Tear, "ouch"}, {Emote::Angry, "my nose!"}};
 static constexpr Line LOSTFISH[] = {{Emote::Tear, "so close"}, {Emote::Angry, "my fish!"}, {Emote::Tear, ""}};
 static constexpr Line HELLO[] = {{Emote::Love, "you're back"}, {Emote::Wow, "it's you!"}, {Emote::Shades, "hey you"}};
-static constexpr Lines ALL[] = {LINES(PETTED), LINES(FOOD), LINES(TOY), LINES(FETCHED), LINES(FED), LINES(SNACK), LINES(FULL), LINES(REFUSED), LINES(SHAKEN), LINES(BUMPED), LINES(LOSTFISH), LINES(HELLO)};
+static constexpr Line LOVED[] = {{Emote::Love, "my favourite!"}, {Emote::Star, "the best!"}, {Emote::Love, ""}};
+static constexpr Line YUCK[] = {{Emote::Stuffed, "yuck"}, {Emote::Sweat, "if I must"}, {Emote::Tear, "not that"}};
+static constexpr Line MEH[] = {{Emote::Angry, "not that"}, {Emote::Sweat, "no thanks"}};
+static constexpr Line GRUMP[] = {{Emote::Angry, "mmph"}, {Emote::Angry, "hmpf"}};
+static constexpr Lines ALL[] = {LINES(PETTED), LINES(FOOD), LINES(TOY), LINES(FETCHED), LINES(FED), LINES(SNACK), LINES(FULL), LINES(REFUSED), LINES(SHAKEN), LINES(BUMPED), LINES(LOSTFISH), LINES(HELLO), LINES(LOVED), LINES(YUCK), LINES(MEH), LINES(GRUMP)};
 static_assert(sizeof ALL / sizeof *ALL == int(Event::Count) && int(Event::Count) == EVENTS);
 
 bool idle(const Game &g) {

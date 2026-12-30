@@ -5,7 +5,7 @@
 #include <cstring>
 
 bool valid(const Settings &s) {
-  return s.version == 1 && s.bright >= 1 && s.bright <= 3 && (s.sleep == 30 || s.sleep == 60 || s.sleep == 120) &&
+  return s.version == 2 && s.bright >= 1 && s.bright <= 3 && (s.sleep == 30 || s.sleep == 60 || s.sleep == 120) &&
          memchr(s.ssid, 0, sizeof s.ssid) && memchr(s.pass, 0, sizeof s.pass) && memchr(s.place, 0, sizeof s.place) &&
          memchr(s.found, 0, sizeof s.found) && std::fabs(s.lat) <= 90 && std::fabs(s.lon) <= 180;
 }
@@ -41,6 +41,7 @@ bool parse_form(const char *body, size_t len, Form &f) {
   n.utc = n.offset = 0;
   n.s.sound = 0;  // a box left empty is not sent
   n.s.claude = 0;
+  n.s.weather = n.s.clock = 0;
   n.code[0] = 0;
   bool has_pass = false;
   for (const char *p = body, *stop = body + len; p < stop;) {
@@ -58,6 +59,8 @@ bool parse_form(const char *body, size_t len, Form &f) {
       else if (is("place")) ok = text(n.s.place, sizeof n.s.place);
       else if (is("sound")) n.s.sound = 1;
       else if (is("claude")) n.s.claude = 1;
+      else if (is("weather")) n.s.weather = 1;
+      else if (is("clock")) n.s.clock = 1;
       else if (is("bright")) { ok = number(1, 3); n.s.bright = uint8_t(v); }
       else if (is("sleep")) { ok = number(30, 120); n.s.sleep = int16_t(v); }
       else if (is("utc")) { ok = number(1767225600, 4102444800); n.utc = v; }  // 2026 .. 2099
@@ -114,6 +117,9 @@ int form_tune(const char *body, size_t len, char out[TUNE_TEXT]) {
   }
   return 0;
 }
+void upgrade(Settings &s) {
+  if (s.version == 1) s.version = 2, s.weather = s.clock = 1;
+}
 Sky sky_of(int w) {
   if (w >= 95) return Sky::Storm;
   if ((w >= 71 && w <= 77) || w == 85 || w == 86) return Sky::Snow;
@@ -134,6 +140,9 @@ bool parse_weather(const char *json, Report &r) {
   for (int i = 0; i < 2; i++)
     if (h[i] < 0 || h[i] > 23 || m[i] < 0 || m[i] > 59) return false;
   r = {sky_of(int(code)), h[0] * 60 + m[0], h[1] * 60 + m[1], int(offset)};
+  double v;
+  if (real(after(after(json, "\"current\":{"), "\"temperature_2m\":"), -90, 70, v)) r.temp = int(std::lround(v));
+  if (real(after(after(json, "\"current\":{"), "\"relative_humidity_2m\":"), 0, 100, v)) r.hum = int(std::lround(v));
   if (r.rise == r.set) r.rise = d[0] == d[1] ? 1470 : -30, r.set = 1470;  // polar night, polar day
   return true;
 }

@@ -330,12 +330,14 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
         "settings" => {
             let waiting = if home.get("set")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
             format!(
-                r#"{waiting}<form method="post" action="{base}/settings" class="form">{}{}{}{}{}</form>
+                r#"{waiting}<form method="post" action="{base}/settings" class="form">{}{}{}{}{}{}{}</form>
 <form method="post" action="{base}/flags" class="form card">{}{}{}</form>"#,
                 choice("Brightness", "bright", number("bright", 2), &[(1, "Low"), (2, "Middle"), (3, "High")]),
                 choice("Sound", "sound", number("sound", 1), &[(1, "On"), (0, "Off")]),
                 choice("Sleeps after", "sleep", number("sleep", 60), &[(30, "30 s"), (60, "1 min"), (120, "2 min")]),
                 choice("Listens for Claude", "claude", number("claude", 0), &[(1, "Yes"), (0, "No")]),
+                choice("Weather outside", "weather", number("weather", 1), &[(1, "Show"), (0, "Hide")]),
+                choice("Time outside", "clock", number("clock", 1), &[(1, "Show"), (0, "Hide")]),
                 button("Send to him", "primary"),
                 choice("On the Hub", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
                 choice("Gets the agent's messages", "claude", h.claude as i64, &[(1, "Yes"), (0, "No")]),
@@ -463,7 +465,7 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
         Ok(match action.as_str() {
             "settings" => {
                 let mut change = serde_json::Map::new();
-                for (k, ok) in [("bright", &[1, 2, 3][..]), ("sound", &[0, 1]), ("sleep", &[30, 60, 120]), ("claude", &[0, 1])] {
+                for (k, ok) in [("bright", &[1, 2, 3][..]), ("sound", &[0, 1]), ("sleep", &[30, 60, 120]), ("claude", &[0, 1]), ("weather", &[0, 1]), ("clock", &[0, 1])] {
                     if let Some(v) = num(k).filter(|v| ok.contains(v)) {
                         change.insert(k.into(), v.into());
                     }

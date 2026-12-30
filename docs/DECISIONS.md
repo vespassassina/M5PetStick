@@ -1,5 +1,14 @@
 # Decisions
 
+- 2026-12-30: Pets have tastes, habits and can be taught. Tastes and habits come
+  from the pet number, so they need no saving and never change. Disliked things
+  give nothing but never take anything away. Save format V8 holds what he was
+  praised for: older saves load, older firmware cannot read V8. Only a save from
+  before pet numbers gets one on the next tick. Shaking no longer drops food,
+  Diego's word.
+- 2026-12-30: The stick shows a link icon when it hears its server, and weather
+  and time of the place the pet is at, when he is out of doors. Each can be
+  hidden.
 - 2026-12-30: A stick with no server of its own finds one and moves in, Diego's
   word. It broadcasts `petstick?1` on UDP 8095; the server answers with its web
   port and a pairing code, and the stick pairs the usual way. Only a stick with

@@ -11,11 +11,14 @@ struct News {
   bool settings = false, time = false, sky = false;  // what is new; the time is in the system clock
   Settings s;
   Brain brain;
-  Sky now = Sky::Clear;
+  Report here;                   // with sky: the weather at the settings' place
+  int city = -1;                 // the town there is from, -1: none
+  Report there;
 };
 void net_start(const Settings &s, const Brain &b, const char *tune);
 bool net_tune(char out[TUNE_TEXT]);  // true once for each new one
-void net_fetch();                 // needs a network in the settings
+void net_fetch(int city = -1);    // needs a network in the settings; also the weather of this town
+bool net_linked();                // the line to the server is up
 void setup_open(int password);    // 8 digits
 void setup_close();
 bool setup_up();                  // the stick's own network can be joined

@@ -5,13 +5,15 @@
 #include "game.h"
 // What the setup page and the weather service say, read with care. No device code here.
 struct Settings {  // stored as it is: a change of layout needs a new version
-  uint8_t version = 1, bright = 2, sound = 1, located = 0;  // bright 1..3
+  uint8_t version = 2, bright = 2, sound = 1, located = 0;  // bright 1..3
   int16_t sleep = 60, rise = 7 * 60, set = 19 * 60, claude = 0;  // claude: listen for it over Bluetooth
   int32_t shift = 0;  // seconds from the Central European wall clock
   float lat = 0, lon = 0;
   char ssid[33] = {}, pass[65] = {}, place[64] = {}, found[64] = {};  // found: as inside a JSON string
+  uint8_t weather = 1, clock = 1;  // shown outside; since version 2, in what was padding
 };
 bool valid(const Settings &s);
+void upgrade(Settings &s);  // one kept by an older program
 struct Form {
   Settings s;
   int64_t utc = 0;   // the phone's own clock, 0 if none
@@ -21,7 +23,8 @@ struct Form {
 };
 bool parse_form(const char *body, size_t len, Form &f);                // on top of f; false leaves f alone
 int form_tune(const char *body, size_t len, char out[TUNE_TEXT]);      // the guitar tune: 0 not sent, 1 fine (empty: forget it), -1 he cannot read it
-struct Report { Sky sky; int rise, set, offset; };
+constexpr int NO_TEMP = -1000;
+struct Report { Sky sky; int rise, set, offset; int temp = NO_TEMP, hum = -1; };
 Sky sky_of(int wmo);
 bool parse_weather(const char *json, Report &r);
 bool parse_place(const char *json, Settings &s);                       // fills lat, lon, found

@@ -342,7 +342,17 @@ bool pastime(Game &g, const Input &in) {
   int n = 0;
   for (Go w : ALL) if (can(g, in, w) && !(in.sky == Sky::Storm && outdoors(g, w))) may[n++] = w;
   if (!n || rnd(g) > .12f) return false;
-  const Go w = may[int(rnd(g) * (n - .01f))];
+  auto weight = [&](Go w) {  // what you praised comes up more often
+    static constexpr Hobby BY[] = {Hobby::Paint, Hobby::Garden, Hobby::Kite, Hobby::Guitar, Hobby::Stars};
+    for (int i = 0; i < 5; i++) if (ALL[i] == w) return 1 + g.fond[int(BY[i])] / 50.f;
+    return 1.f;
+  };
+  float all = 0;
+  for (int i = 0; i < n; i++) all += weight(may[i]);
+  float r = rnd(g) * (all - .01f);
+  int k = 0;
+  while (k < n - 1 && (r -= weight(may[k])) >= 0) k++;
+  const Go w = may[k];
   if (w == Go::Guitar) play(g, Hobby::Guitar, in.own);
   else g.errand = w;
   return true;

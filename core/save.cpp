@@ -19,7 +19,8 @@ struct V4 { V3 base; float trip, span; uint16_t finds; uint8_t place, way[2], ea
 struct V5 { V4 base; int8_t trait[3]; uint8_t form, habit[int(Act::Count)]; uint16_t cooked, caught, trips; };  // V4 and who he became
 struct V6 { V5 base; Life life; };  // V5 and the rest of his life
 struct V7 { V6 base; uint32_t id, spare; };  // V6 and his own number
-static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == 136 && sizeof(V7) == SAVE_SIZE && std::is_trivially_copyable<V7>::value, "save layout");
+struct V8 { V7 base; uint8_t fond[HOBBIES], item[3], praised_day, spare[6]; };  // V7, what praise taught, his menus
+static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == 136 && sizeof(V7) == 144 && sizeof(V8) == SAVE_SIZE && std::is_trivially_copyable<V8>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
 Kin known(Kin k) { return k < SPECIES * COATS ? k : NOBODY; }
 Life whole_life(Life l) {  // nothing in it can hurt
@@ -46,13 +47,15 @@ Life whole_life(Life l) {  // nothing in it can hurt
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V6 s = {{{{7, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+  V6 s = {{{{8, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
           g.fed, g.fetched, g.petted, g.kept, g.seen},
           g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, g.trophies},
           {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips}, g.l};
   memcpy(s.base.habit, g.habit, sizeof s.base.habit);
   s.life.nobody = g.screen == Screen::Eggs || g.screen == Screen::Hatch;
-  const V7 v = {s, g.id, 0};
+  V8 v = {{s, g.id, 0}, {}, {}, g.praised_day, {}};
+  memcpy(v.fond, g.fond, sizeof v.fond);
+  memcpy(v.item, g.item, sizeof v.item);
   memcpy(out, &v, sizeof v);
 }
 
@@ -82,11 +85,14 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7))) {
-    V7 v = {};
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8))) {
+    V8 v = {};
     memcpy(&v, in, len);
-    n.id = v.id;
-    const V6 &full = v.base;
+    n.id = v.base.id;
+    for (int i = 0; i < HOBBIES; i++) n.fond[i] = std::min<int>(100, v.fond[i]);
+    for (int i = 0; i < 3; i++) n.item[i] = v.item[i] % ITEMS[i];
+    n.praised_day = v.praised_day;
+    const V6 &full = v.base.base;
     const V5 &whole = full.base;
     const V4 &all = whole.base;
     const V3 &s = all.base;
@@ -134,6 +140,7 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     for (int i = 0; i < FINDS; i++) n.trips += n.finds >> i & 1;
     n.touched = true;
   }
+  n.unnumbered = !n.id;
   g = n;
   g.young = uint8_t(young(g));
   return true;
