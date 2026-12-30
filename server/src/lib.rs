@@ -1,6 +1,7 @@
 pub mod agent;
 mod app;
 pub mod channels;
+pub mod director;
 pub mod discover;
 pub mod guide;
 mod diary;
@@ -42,6 +43,7 @@ pub fn router(app: App) -> Router {
         .route("/h/{slug}/export/{gen}", get(system::export))
         .route("/h/{slug}/tell", post(channels::page::tell))
         .route("/system/channels", get(channels::page::system).post(channels::page::set_system))
+        .route("/system/brain", get(director::page).post(director::set_page))
         .route("/h/{slug}/{action}", post(system::act))
         .with_state(app)
 }

@@ -259,6 +259,8 @@ static void hub_tick() {
       if (save_json(b, sizeof b, out, sizeof out)) net_hub_say(out);
     } else if (m.kind == HubMsg::Come) {
       call_home(g);  // asked from a phone
+    } else if (m.kind == HubMsg::Act) {
+      apply_act(g, m);  // Sprint 14: Director fixed-list reaction (dropped if busy/asleep)
     } else if (m.kind == HubMsg::Load) {
       static Game was;
       was = g;

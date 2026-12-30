@@ -75,7 +75,7 @@ fn hash(token: &str) -> String {
 impl App {
     pub fn open(dir: &Path, zone: chrono_tz::Tz) -> Res<App> {
         std::fs::create_dir_all(dir.join("homes"))?;
-        let shared = open_db(&dir.join("shared.db"), &[SHARED, crate::channels::SCHEMA].concat())?;
+        let shared = open_db(&dir.join("shared.db"), &[SHARED, crate::channels::SCHEMA, crate::director::SCHEMA].concat())?;
         Ok(App(Arc::new(Inner {
             dir: dir.to_path_buf(),
             zone,

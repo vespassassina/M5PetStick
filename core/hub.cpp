@@ -167,15 +167,19 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
 
 bool read_hub(const char *p, size_t len, HubMsg &m) {
   m = HubMsg{};
-  char type[8] = {};
-  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false;
-  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0;
+  char type[8] = {}, act_s[12] = {}, sfx_s[12] = {};
+  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false;
+  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0;
   const bool ok = each(p, len, [&](const char *k, Scan &s) {
     if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
     if (!strcmp(k, "seq")) return has_seq = whole(s, seq);
     if (!strcmp(k, "n")) return has_n = whole(s, n);
     if (!strcmp(k, "v")) return has_v = whole(s, v);
     if (!strcmp(k, "save")) return has_save = whole(s, save);
+    if (!strcmp(k, "do")) return s.text(act_s, sizeof act_s, cut);
+    if (!strcmp(k, "emote")) { if (!whole(s, emo) || emo >= uint32_t(Emote::Count)) { bad_act = true; return false; } m.emote = uint8_t(emo); return true; }
+    if (!strcmp(k, "say")) return s.text(m.say, sizeof m.say, cut);
+    if (!strcmp(k, "sfx")) return s.text(sfx_s, sizeof sfx_s, cut);
     if (!strcmp(k, "bright")) { if (!whole(s, bright)) return false; m.bright = int(bright % 1000); return true; }
     if (!strcmp(k, "sound")) { if (!whole(s, sound)) return false; m.sound = int(sound % 1000); return true; }
     if (!strcmp(k, "sleep")) { if (!whole(s, sleep)) return false; m.sleep = int(sleep % 1000); return true; }
@@ -196,7 +200,7 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     }
     return false;
   });
-  if (!ok) return false;
+  if (!ok || bad_act) return false;
   if (!strcmp(type, "hub") && has_v) m.kind = HubMsg::Hello;
   else if (!strcmp(type, "want") && has_save) m.kind = HubMsg::WantSave;
   else if (!strcmp(type, "want") && has_seq) { m.kind = HubMsg::WantShot; m.n = seq; }
@@ -205,7 +209,35 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
   else if (!strcmp(type, "set")) m.kind = HubMsg::Set;
   else if (!strcmp(type, "come")) m.kind = HubMsg::Come;
   else if (!strcmp(type, "load") && m.len) m.kind = HubMsg::Load;
+  else if (!strcmp(type, "act")) {
+    static const char *const ACTS[] = {"", "none", "dance", "sit", "look", "home"};
+    int a = -1;
+    for (int i = 0; i < 6; i++) if (!strcmp(act_s, ACTS[i])) a = i;
+    if (a < 0) return false;
+    m.act = uint8_t(a > 1 ? a - 1 : 0);  // 0 none, 1 dance, 2 sit, 3 look, 4 home
+    static const struct { const char *name; Sound s; } SFXS[] = {
+        {"", Sound::None}, {"none", Sound::None}, {"happy", Sound::Happy}, {"chat", Sound::Chat},
+        {"hello", Sound::Hello}, {"dance", Sound::Dance}, {"gift", Sound::Gift}, {"no", Sound::No}};
+    int sf = -1;
+    for (const auto &x : SFXS) if (!strcmp(sfx_s, x.name)) sf = int(x.s);
+    if (sf < 0) return false;
+    m.sfx = uint8_t(sf);
+    m.kind = HubMsg::Act;
+  }
   return m.kind != HubMsg::Other;
+}
+
+bool apply_act(Game &g, const HubMsg &m) {
+  if (m.kind != HubMsg::Act) return false;
+  if (g.screen != Screen::Island || g.asleep || g.nap || g.trip > 0 || journey::active(g) || g.scene != Scene::None ||
+      g.door > 0 || g.stuffed > 0 || g.casts > 0) return false;
+  if (m.act == 1) g.dance = 3.5f;
+  else if (m.act == 2) g.goal = g.x;
+  else if (m.act == 3) g.front = true;
+  else if (m.act == 4 && !g.inside) g.errand = Go::Door;
+  if (m.emote || m.say[0]) emote(g, Emote(m.emote), m.say);
+  if (m.sfx && g.sound == Sound::None) g.sound = Sound(m.sfx);
+  return true;
 }
 
 bool apply_set(const HubMsg &m, Settings &s) {

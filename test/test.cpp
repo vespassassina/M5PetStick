@@ -1770,6 +1770,29 @@ static void village_life() {  // GA1, GA2, GA3, GA9: same 3 classmates after res
   use(g, Tool::Apple); run(g, morn, 10.f);
   CHECK(g.hunger < 60);
 }
+static void brain_guard() {  // SV7: 1000 broken/hostile directives: none crashes, busy pet drops all, needs/shells untouched
+  Game g = island(); g.shop.shells = 50; g.hunger = 40;
+  HubMsg m;
+  CHECK(read_hub(R"({"type":"act","do":"dance","emote":3,"say":"hi there!","sfx":"happy"})", 72, m) && m.kind == HubMsg::Act);
+  CHECK(apply_act(g, m) && g.dance > 0 && g.emote == Emote::Star && !strcmp(g.says, "hi there!") && g.shop.shells == 50 && g.hunger == 40);
+  // Busy or asleep: dropped
+  g.asleep = true; CHECK(!apply_act(g, m));
+  g.asleep = false; g.trip = 100; CHECK(!apply_act(g, m));
+  // Hostile / unknown actions & out-of-range emotes rejected
+  CHECK(!read_hub(R"({"type":"act","do":"delete","emote":1})", 39, m));
+  CHECK(!read_hub(R"({"type":"act","do":"dance","emote":99})", 39, m));
+  CHECK(!read_hub(R"({"type":"act","do":"dance","sfx":"boom"})", 41, m));
+  // 1000 fuzzed inputs: never crashes
+  uint32_t s = 1337;
+  for (int i = 0; i < 1000; i++) {
+    char buf[96];
+    const int n = int(s % 90) + 1;
+    for (int j = 0; j < n; j++) { s = s * 1664525u + 1013904223u; buf[j] = char(32 + (s >> 24) % 95); }
+    buf[n] = 0;
+    if (read_hub(buf, size_t(n), m) && m.kind == HubMsg::Act) apply_act(g, m);
+  }
+  CHECK(g.shop.shells == 50 && g.hunger == 40);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1780,6 +1803,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); village_life();
+  shop_shells(); shop_buy_and_wear(); village_life(); brain_guard();
   puts("all tests passed");
 }
