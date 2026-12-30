@@ -1036,6 +1036,13 @@ void island(Canvas &c, const Game &g, const Input &in) {
   py += show.dy;
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
   creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, fishes || aware || slips ? show.dir : g.front || glance || cheese ? 0 : g.dir, face == Face::Normal ? show.face : face, stage(g));
+  if (g.stuffed > 0 && !g.asleep) {  // a belly like a drum
+    const Look l = look(kin(g));
+    const int in = std::lround(std::sin(g.t * 2.5f));
+    c.oval(px, py + 5, 15 + in, 8, l.body);
+    c.oval(px, py + 6, 11 + in, 6, l.belly);
+    c.rect(px, py + 7, 2, 1, l.mark);
+  }
   if (slips) puff(c, std::fmod(g.t * 2, 1.f), px - g.dir * 9, 114, -g.dir, C(0xd9c9a0));
   if (g.eat > 0) for (int i = 0; i < 6; i++) {  // crumbs
     const float k = std::fmod(g.t * 1.8f + i * .17f, 1.f);

@@ -85,13 +85,42 @@ bool yawning(const Game &g, const Input &in) {
 
 static void count(uint16_t &n) { n += n < 65535; }
 
-void inner::drop(Game &g, float x, float height) {
+Apple *inner::drop(Game &g, float x, float height) {
   Apple *spot = nullptr;
   for (auto &a : g.apples)
     if (!a.on || (!spot && a.in != g.inside)) { spot = &a; if (!a.on) break; }  // none free: the one he cannot reach
-  if (!spot) return;
+  if (!spot) return nullptr;
   *spot = {std::clamp(x, lo(g.inside), hi(g.inside)), height, true, g.inside};
   g.touched = true;
+  return spot;
+}
+
+static bool tasty(const Game &g, const Apple &a) { return a.on && a.in == g.inside && g.stuffed == 0 && (a.thrown || g.hunger >= 20); }
+static bool after(const Game &g) {  // you threw something: nothing else matters
+  bool any = g.ball.on;
+  for (auto &a : g.apples) any |= a.thrown && tasty(g, a);
+  return any;
+}
+static void look_up(Game &g, float room) {  // he lets go of what he is at, and you throw to where there is room
+  if (g.x < lo(g.inside) + room) g.dir = 1;
+  if (g.x > hi(g.inside) - room) g.dir = -1;
+  g.aside = Aside::None;
+  g.dance = g.greet = g.hug = g.cheer = g.doing = g.hobby_t = g.refuse = 0;
+  if (!g.feast) g.party = 0;
+}
+static void eat(Game &g, Apple &a) {
+  a = {};
+  g.eat = 1.5f;
+  if (g.hunger < 20) g.full += 50;
+  add(g.hunger, -30);
+  count(g.fed);
+  g.touched = true;
+  if (g.full <= 80) return say(g, Sound::Eat);
+  g.full = 0;
+  g.stuffed = STUFFED;
+  pack_up(g);
+  for (auto &o : g.apples) o.thrown = false;
+  say(g, Sound::Burp);
 }
 
 static void live(Game &g, float s, bool night) {  // wants grow, sleep mends
@@ -191,6 +220,8 @@ void elapse(Game &g, float seconds, int hour) {
   g.hold_b = -1;
   g.roll -= seconds;
   g.feast = false;
+  g.full = g.stuffed = 0;
+  for (auto &a : g.apples) a.thrown = false;
   g.errand = Go::None;
   pack_up(g);
   if (g.trip > 0 && seconds > g.trip) {  // he came back meanwhile
@@ -253,8 +284,10 @@ static void wander(Game &g, float centre, float range, float speed, float pause,
 static void use(Game &g) {
   switch (g.tool) {
     case Tool::Apple:
-      if (g.hunger < 20 && !g.asleep) { g.refuse = 1.4f; say(g, Sound::No); }
-      else drop(g, g.x + g.dir * 45, 20);
+      if (g.asleep && !g.nap) { drop(g, g.x + g.dir * 45, 20); break; }  // for the morning
+      if (g.stuffed > 0) { g.refuse = 1.4f; say(g, Sound::No); break; }
+      look_up(g, 110);
+      if (Apple *a = drop(g, g.x + g.dir * 14, 90)) { a->thrown = true; a->vx = g.dir * 95; a->vy = -80; }
       break;
     case Tool::Hand:
       if (g.asleep) { g.smile = 2; break; }
@@ -274,8 +307,7 @@ static void use(Game &g) {
     case Tool::Ball:
       if (g.asleep && !g.nap) { g.smile = 2; break; }
       if (g.ball.on || g.door > 0) break;
-      if (g.x < lo(g.inside) + 130) g.dir = 1;
-      if (g.x > hi(g.inside) - 130) g.dir = -1;
+      look_up(g, 130);
       g.ball = {g.x + g.dir * 14, 90, g.dir * 130.f, -80, g.x, true, false};
       g.touched = true;
       break;
@@ -331,7 +363,7 @@ static void go(Game &g, const Input &in) {
   }
   if (g.asleep) { g.smile = 2; return; }
   if (!can(g, in, g.pick)) return;
-  const bool tired = pet_night(in.hour) || g.nap || want(g) == Want::Rest;
+  const bool tired = g.stuffed > 0 || pet_night(in.hour) || g.nap || want(g) == Want::Rest;
   if (tired || (in.sky == Sky::Storm && outdoors(g, g.pick))) {
     g.refuse = 1.4f;
     say(g, Sound::No);
@@ -357,7 +389,11 @@ static void go(Game &g, const Input &in) {
 static void things_move(Game &g, const Input &in, float dt) {
   for (auto &ap : g.apples) {
     if (!ap.on) continue;
-    if (ap.y < GROUND) ap.y = std::min(GROUND, ap.y + 90 * dt);
+    if (ap.y < GROUND) {
+      if (ap.thrown) ap.vy += 260 * dt;
+      ap.y = std::min(GROUND, ap.y + (ap.thrown ? ap.vy : 90) * dt);
+      ap.x = std::clamp(ap.x + ap.vx * dt, lo(ap.in), hi(ap.in));
+    }
     else ap.x = std::clamp(ap.x + in.tilt * 30 * dt, lo(ap.in), hi(ap.in));
   }
   Ball &b = g.ball;
@@ -417,8 +453,8 @@ static void act(Game &g, const Input &in, float dt) {
   if (b.on) {
     g.doing = g.hobby_t = 0;
     if (!b.held) {
-      if (walk(g, b.x, 75, dt)) b.held = true;
-    } else if (walk(g, b.home, 60, dt)) {
+      if (walk(g, b.x, g.stuffed > 0 ? 28 : 75, dt)) b.held = true;
+    } else if (walk(g, b.home, g.stuffed > 0 ? 25 : 60, dt)) {
       b.on = b.held = false;
       g.goal = g.x;
       g.heart = 1.2f;
@@ -430,19 +466,11 @@ static void act(Game &g, const Input &in, float dt) {
     return;
   }
   Apple *food = nullptr;
-  if (g.hunger >= 20)
-    for (auto &ap : g.apples)
-      if (ap.on && ap.in == g.inside && ap.y >= GROUND && (!food || std::fabs(ap.x - g.x) < std::fabs(food->x - g.x))) food = &ap;
+  for (auto &ap : g.apples)
+    if (tasty(g, ap) && (ap.thrown || ap.y >= GROUND) && (!food || std::fabs(ap.x - g.x) < std::fabs(food->x - g.x))) food = &ap;
   if (food) {
     g.doing = g.hobby_t = 0;
-    if (walk(g, food->x, g.hunger > 75 ? 18 : 28, dt)) {
-      food->on = false;
-      g.eat = 1.5f;
-      add(g.hunger, -30);
-      count(g.fed);
-      say(g, Sound::Eat);
-      g.touched = true;
-    }
+    if (walk(g, food->x, food->thrown ? 70 : g.hunger > 75 ? 18 : 28, dt) && food->y >= GROUND) eat(g, *food);
     return;
   }
   if (pet_night(in.hour)) { g.doing = g.hobby_t = 0; g.errand = Go::None; pack_up(g); reach(g, true, BED, 24, dt); return; }
@@ -460,6 +488,7 @@ static void act(Game &g, const Input &in, float dt) {
     }
     return;
   }
+  if (g.stuffed > 0) { g.front = true; g.goal = g.x; g.doing = 0; return; }  // on his bottom
   if (g.hobby_t > 0) {
     if (in.sky == Sky::Storm && !g.inside) g.hobby_t = 0;
     else return playing(g, dt);
@@ -626,7 +655,7 @@ static bool shows(Game &g, float dt, bool night) {
   if (g.aside != Aside::None) return true;
   g.roll -= dt;
   if (night || want(g) != Want::None || g.near > 0 || g.tools > 0 || g.errand != Go::None || g.casts > 0 || g.lost > 0 || g.haul_t > 0 || g.guest > 0 ||
-      g.doing > 0 || g.hobby_t > 0 || g.ball.on || g.talk > 0 || g.smile > 0 || g.found > 0 || g.dance > 0 || g.work || (g.notice -= dt) > 0) return false;
+      g.doing > 0 || g.hobby_t > 0 || g.stuffed > 0 || after(g) || g.talk > 0 || g.smile > 0 || g.found > 0 || g.dance > 0 || g.work || (g.notice -= dt) > 0) return false;
   g.notice = 25 + rnd(g) * 25;
   if (g.roll <= 0) {  // a memory
     g.roll = 7200;
@@ -643,6 +672,7 @@ static bool shows(Game &g, float dt, bool night) {
 
 // The ground leans and he slides. True while it has him.
 static bool slides(Game &g, const Input &in, float dt) {
+  if (after(g)) { g.slide = 0; return false; }  // he digs his heels in
   if (g.casts > 0 || g.lost > 0 || (g.hobby_t > 0 && g.hobby == Hobby::Kite)) { g.slide = 0; return false; }  // both use the tilt or stay put
   const float want = in.tilt * 110, most = (in.tilt == 0 ? 200 : 160) * dt;
   g.slide += std::clamp(want - g.slide, -most, most);
@@ -674,7 +704,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (scene_update(g, in, dt, a, b, c)) return;
   if (g.card && (a || b || c)) { g.card = 0; g.touched = true; a = b = c = false; }
   bool busy = g.ball.on;
-  for (auto &ap : g.apples) busy |= ap.on && ap.in == g.inside && g.hunger >= 20;
+  for (auto &ap : g.apples) busy |= tasty(g, ap);
   const bool slept = g.asleep, bed = g.inside && g.x == BED && g.door == 0 && !g.ball.on;
   g.asleep = bed && (night || (g.nap && !busy));
   if (g.asleep) g.goodnight = true;
@@ -683,8 +713,9 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.asleep) goodbye(g);
   const bool leaves = g.guest > 0 && g.guest <= dt;
   if (leaves) goodbye(g);
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed}) *v = std::max(0.f, *v - dt);
   if (leaves) { g.heart = 1.5f; if (!night) say(g, Sound::Happy); }
+  g.full = std::max(0.f, g.full - .4f * dt);
   letters(g, in, g.asleep || night || g.nap);
   colleague(g, in, g.asleep || night || g.nap);
   g.moving = g.front = false;
@@ -714,8 +745,8 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   int near = 0;
   for (auto &ap : g.apples) near += ap.on && ap.in == g.inside;
   if (in.shake && near < 2) {
-    drop(g, g.x - 30, 55);
-    drop(g, g.x + 35, 45);
+    for (float at : {-30.f, 35.f})
+      if (Apple *ap = drop(g, g.x + at, 50)) ap->thrown = g.stuffed == 0 && !(g.asleep && !g.nap);
   }
   things_move(g, in, dt);
   if (g.asleep) { g.aside = Aside::None; g.slide = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
@@ -767,11 +798,10 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     feast(g);
   }
   if (g.party > 0) {
-    g.front = true;
     g.party = std::max(0.f, g.party - dt);
     if (g.feast && g.party == 0) feast_over(g);
     else if (g.feast && std::fmod(g.party, 5.f) < dt) say(g, Sound::Dance);
-    return;
+    if (!after(g)) { g.front = true; return; }
   }
   if (g.eat == 0 && g.refuse == 0 && !shows(g, dt, night)) act(g, in, dt);
   g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
@@ -782,7 +812,7 @@ static void camera(Game &g, bool touch, float dt) {
   if (g.trip > 0 || g.scene != Scene::None) { g.near = g.zoom = 0; return; }
   g.near = touch ? NEAR : std::max(0.f, g.near - dt);
   const bool small = g.hobby == Hobby::Paint || g.hobby == Hobby::Garden || g.hobby == Hobby::Guitar;
-  const bool wide = g.errand != Go::None || g.door > 0 || g.ball.on || fishing(g) || g.lost > 0 || g.haul_t > 0 || g.party > 0 || g.boards > 0 ||
+  const bool wide = g.errand != Go::None || g.door > 0 || (after(g) && !g.asleep) || fishing(g) || g.lost > 0 || g.haul_t > 0 || g.party > 0 || g.boards > 0 ||
                     g.hug > 0 || g.aside != Aside::None || g.slide != 0 || (g.tools > 0 && g.going) || (g.hobby_t > 0 && !small);
   const bool close = g.near > 0 || g.doing > 0 || g.eat > 0 || g.hobby_t > 0;
   g.zoom = std::clamp(g.zoom + (close && !wide ? dt : -dt) / ZOOM_TIME, 0.f, 1.f);

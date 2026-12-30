@@ -24,7 +24,7 @@ struct Shot;  // photo.h
 float aside_length(Aside a);
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Snap, Count };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Snap, Burp, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
 enum class Scene : uint8_t { None, School, Space, Fly };
@@ -54,7 +54,7 @@ struct Input {
   const uint16_t *thumb = nullptr;   // the one coming out
   const Song *own = nullptr;         // the tune you gave him
 };
-struct Apple { float x, y; bool on; bool in = false; };  // in: it lies indoors
+struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; };  // in: it lies indoors; thrown: by you, so he goes for it
 struct Ball { float x, y, vx, vy, home; bool on, held; };
 struct Game {
   Screen screen = Screen::Eggs;
@@ -66,6 +66,7 @@ struct Game {
   bool asleep = false, moving = false, nap = false;
   float t = 0, hatch = 0, wait = 0, hold = 0;
   float eat = 0, heart = 0, refuse = 0, smile = 0, greet = 0, sulk = 0, hug = 0, tools = 0;  // seconds left
+  float full = 0, stuffed = 0;  // 0..100, eaten without hunger; seconds he can not move for it
   float grass = 0;            // 0 short .. 1 long, after a long absence
   bool inside = false;        // at home; x then runs along the room
   bool cross = false;         // on his way to the other side of the door
@@ -171,6 +172,7 @@ bool pet_night(int hour);                        // its bedtime
 int apple_count(const Game &g);
 int home_level(const Game &g);                   // 0..3, better as he grows
 constexpr float AIM = .6f;  // B held this long: a picture
+constexpr float STUFFED = 30;  // seconds on his bottom after too much food
 constexpr float NEAR = 8, ZOOM_TIME = .4f;  // seconds close to him after a touch; from far to near
 constexpr float BITE = 20, HAUL = 2.5f, LOST = 2.5f;  // seconds: the fight, the joy, the shame
 bool fishing(const Game &g);                     // sits at the pond, line out

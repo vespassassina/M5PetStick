@@ -54,10 +54,42 @@ static void drives() {  // S2.3
 static void food() {  // S2.4
   Game g = island(); g.hunger = 60; use(g, Tool::Apple); CHECK(apple_count(g) == 1); run(g, {}, 30);
   CHECK(apple_count(g) == 0 && g.hunger < 40);
-  g.hunger = 10; use(g, Tool::Apple); CHECK(g.refuse > 0 && apple_count(g) == 0 && g.hunger > 9);
-  g.apples[0] = {g.x, 108, true}; run(g, {}, 10); CHECK(apple_count(g) == 1);
+  g.hunger = 10; g.apples[0] = {g.x, 108, true}; run(g, {}, 10); CHECK(apple_count(g) == 1);  // not hungry, not thrown: he leaves it
   g = island(); Input i; i.shake = true; update(g, i, .05f); CHECK(apple_count(g) >= 2);
   run(g, i, 1); CHECK(apple_count(g) <= MAX_APPLES);
+}
+static void go(Game &g, Go what, Input i = {});
+static void fetching() {  // S4.12: you throw it, he goes
+  Game g = island(); const float x0 = g.x; use(g, Tool::Apple); CHECK(apple_count(g) == 1); run(g, {}, 1); CHECK(std::fabs(g.apples[0].x - x0) > 60);
+  run(g, {}, 2); CHECK(apple_count(g) == 0 && g.fed == 1 && std::fabs(g.x - x0) > 50);  // he runs
+  for (float x : {60.f, 660.f}) { g = island(); g.x = g.goal = x; g.dir = x < 300 ? -1 : 1; use(g, Tool::Apple); run(g, {}, 3); CHECK(g.fed == 1 && std::fabs(g.x - x) > 50); }  // towards the room
+  for (Tool t : {Tool::Apple, Tool::Ball}) for (int k = 0; k < 9; k++) {  // whatever he was at
+    g = island(); g.hunger = 5; Input i;
+    if (k == 0) i.tilt = .5f;
+    if (k == 1) g.dance = 5;
+    if (k == 2) { g.hobby = Hobby::Paint; g.hobby_t = 20; }
+    if (k == 3) { g.aside = Aside::Wave; g.aside_t = 5; }
+    if (k == 4) g.greet = 2;
+    if (k == 5) g.hug = 3;
+    if (k == 6) { g.party = 12; g.feast = true; }
+    if (k == 7) { g.inside = true; g.x = g.goal = SOFA; g.doing = 12; }
+    if (k == 8) { g.inside = true; g.x = g.goal = BED; g.nap = g.asleep = true; g.energy = 90; }
+    use(g, t, i); run(g, i, 5); CHECK(t == Tool::Apple ? g.fed == 1 : g.fetched == 1);
+    if (k == 6) CHECK(g.party > 0);  // the feast goes on
+  }
+  g = island(); g.inside = true; g.x = g.goal = BED; run(g, at(23), 2); CHECK(g.asleep); use(g, Tool::Apple, at(23)); run(g, at(23), 9); CHECK(g.asleep && g.fed == 0 && apple_count(g) == 1);  // let him sleep
+}
+static void stuffed() {  // S4.12: too much
+  Game g = island(); g.hunger = 5; auto feed = [&] { use(g, Tool::Apple); run(g, {}, 4.5f); };
+  feed(); CHECK(g.fed == 1 && g.stuffed == 0); feed(); CHECK(g.fed == 2 && g.stuffed > 0 && g.front);
+  g.tools = 0; g.talk = 0; Game thin = g; thin.stuffed = 0; CHECK(pic(g) != pic(thin));
+  const float x = g.x; use(g, Tool::Apple); CHECK(g.refuse > 0 && apple_count(g) == 0); run(g, {}, 4); CHECK(g.x == x && g.fed == 2);
+  Input s; s.shake = true; update(g, s, .05f); run(g, {}, 4); CHECK(g.fed == 2 && apple_count(g) == 2);  // he leaves them
+  go(g, Go::Dance); CHECK(g.dance == 0 && g.refuse > 0);
+  Game b = g; b.refuse = 0; use(b, Tool::Ball); run(b, {}, 3); CHECK(b.ball.on); run(b, {}, 12); CHECK(b.fetched == 1);  // slow, but he goes
+  run(g, {}, STUFFED); CHECK(g.stuffed == 0 && g.fed == 2); go(g, Go::Dance); CHECK(g.dance > 0);
+  g = island(); g.hunger = 90; feed(); feed(); CHECK(g.stuffed == 0 && g.hunger < 40);  // hungry is another matter
+  g.stuffed = 20; elapse(g, 3600, 12); CHECK(g.stuffed == 0);
 }
 static void petting() {  // S2.5
   Game g = island(); g.love = 80; use(g, Tool::Hand); CHECK(g.love < 60 && g.heart > 0);
@@ -337,7 +369,7 @@ static void corners() {
   int64_t w; CHECK(unpack(b, sizeof b, g, w) && g.life < 4e9);
 }
 static void tap(Game &g, Input i = {}) { Input up = i; i.c = true; update(g, i, .05f); update(g, up, .05f); }
-static void go(Game &g, Go what, Input i = {}) { g.going = true; g.pick = what; g.tools = 3; press(g, true, i); }
+static void go(Game &g, Go what, Input i) { g.going = true; g.pick = what; g.tools = 3; press(g, true, i); }
 static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
 static void bottom() {  // the third button: what you two do
   Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
@@ -1082,7 +1114,7 @@ static void camera() {  // close when you touch him, the island when you do not
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); mail(); visit();
-  eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
+  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();

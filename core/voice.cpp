@@ -25,10 +25,11 @@ constexpr Note BITE[] = {{900, 2400, 70}, {0, 0, 40}, {900, 2800, 80}, {0, 0, 40
 constexpr Note MAIL[] = {{2000, 2100, 60}, {0, 0, 50}, {2000, 2100, 60}, {0, 0, 70}, {1500, 2600, 200}};  // a bicycle bell, and he is curious
 constexpr Note LAUNCH[] = {{250, 400, 400}, {400, 900, 700}, {900, 2400, 900}, {2400, 4200, 700}, {0, 0, 200}, {2600, 3400, 160}};  // up, up and away
 constexpr Note SNAP[] = {{4200, 1800, 35}, {0, 0, 45}, {1800, 4200, 35}, {0, 0, 120}, {500, 760, 420}};  // click, and the paper comes out
+constexpr Note BURP[] = {{420, 260, 90}, {300, 180, 160}, {240, 130, 180}, {0, 0, 200}, {1300, 1600, 90}};  // pardon
 struct Tune { const Note *n; int count; };
 #define TUNE(x) {x, int(std::size(x))}
 constexpr Tune TUNES[] = {{nullptr, 0}, TUNE(EGG), TUNE(EAT), TUNE(HAPPY), TUNE(NO), TUNE(HUNGRY), TUNE(TIRED), TUNE(BORED),
-                          TUNE(LONELY), TUNE(CHAT), TUNE(NIGHT), TUNE(HELLO), TUNE(GIFT), TUNE(DANCE), TUNE(ASK), TUNE(BITE), TUNE(MAIL), TUNE(LAUNCH), TUNE(SNAP)};
+                          TUNE(LONELY), TUNE(CHAT), TUNE(NIGHT), TUNE(HELLO), TUNE(GIFT), TUNE(DANCE), TUNE(ASK), TUNE(BITE), TUNE(MAIL), TUNE(LAUNCH), TUNE(SNAP), TUNE(BURP)};
 #undef TUNE
 static_assert(std::size(TUNES) == size_t(Sound::Count), "a tune for every sound");
 constexpr float PITCH[SPECIES] = {1, .72f, 1.3f, 1.12f, .8f, .92f, 1.5f, 1.2f};
