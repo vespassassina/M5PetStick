@@ -11,7 +11,7 @@ static void balloon(Canvas &c, int x, int y, uint16_t col) {
   c.rect(x - 3, y - 3, 2, 3, WHITE);
   c.rect(x - 1, y + 7, 3, 2, col);
 }
-static void flower(Canvas &c, int x, int y, int r, uint16_t col) {
+void flower(Canvas &c, int x, int y, int r, uint16_t col) {
   c.rect(x - r, y - 1, r * 2 + 1, 3, col);
   c.rect(x - 1, y - r, 3, r * 2 + 1, col);
   c.rect(x - 1, y - 1, 3, 3, col == YELLOW ? WOOD : YELLOW);
@@ -48,6 +48,7 @@ void fun_icon(Canvas &c, Go what, int x, int y) {
       c.rect(x - 4, y - 5, 9, 2, WHITE); c.rect(x - 2, y - 3, 1, 4, WHITE); c.rect(x + 2, y - 3, 1, 4, WHITE);
       c.rect(x + 8, y - 4, 1, 9, YELLOW); c.rect(x - 1, y + 4, 3, 3, WHITE);
       break;
+    case Go::Date: heart(c, x - 3, y + 1); c.oval(x + 6, y - 5, 2, 2, C(0xff9fc8)); c.oval(x + 9, y - 5, 2, 2, C(0xff9fc8)); for (int i = 0; i < 4; i++) c.rect(x + 4 + i, y - 3 + i, 8 - i * 2, 1, C(0xff9fc8)); break;
     default: break;
   }
 }
@@ -181,19 +182,28 @@ void hobby(Canvas &c, const Game &g, const Input &in, int px, int py, bool n) { 
 
 void friend_in(Canvas &c, const Game &g, int x, int side, bool n, uint16_t shade) {  // side: 1 when to his right
   const float gone = std::max({0.f, g.guest - 59, 1 - g.guest});
-  const bool chase = g.guest < 48 && g.guest > 33;
+  const bool date = on_date(g), chase = !date && g.guest < 48 && g.guest > 33;
   if (g.by_ship) {
     const int sx = x + side * 32;
     rocket(c, sx, 112 - int(gone * 130), gone > 0 ? 18 : 0, gone > 0 ? g.who : NOBODY, g.t, Elder);
     if (gone > 0) return;
   } else x += side * int(gone * 110);
+  if (date) {
+    x -= side * 18;
+    if (gone == 0 && !g.inside) rug(c, x - side * 14, n);
+  }
   const bool walks = chase || gone > 0;
   const int look_to = chase ? (std::sin(g.guest * .9f) > 0 ? 1 : -1) : gone > 0 && g.guest < 1 ? side : -side;
   const int st = g.by_ship ? int(Elder) : std::max(int(Toddler), stage(g)), y = 104 - (!walks && std::fmod(g.guest, 9.f) < 1.4f ? std::abs(int(5 * std::sin(g.t * 9))) : 0);
   c.oval(x, 115, 12, 2, shade);
   creature(c, g.who, x, y, false, walks, std::fmod(g.guest, 7.f) < 2, g.t + 1, look_to, Face::Smile, st);
   dress(c, g.who, x, y - (walks ? int((g.t + 1) * 8) % 2 : 0), st, false);
-  if (closeness(g, g.who) >= 3 && g.guest > 30 && !chase) {  // for you
+  if (date && gone == 0)
+    for (int i = 0; i < 2; i++) {
+      const float k = std::fmod(g.t * .35f + i * .5f, 1.f);
+      heart(c, x - side * 14 + int(6 * std::sin(k * 7 + i * 2)), 82 - int(k * 34));
+    }
+  if (closeness(g, g.who) >= 3 && g.guest > 30 && !chase && !date) {  // for you
     const int bx = x - side * 16;
     c.rect(bx - 6, 105, 13, 11, n ? C(0xa04a78) : GAY[0]); c.rect(bx - 1, 105, 3, 11, YELLOW); c.rect(bx - 4, 102, 4, 3, YELLOW); c.rect(bx + 1, 102, 4, 3, YELLOW);
   }
@@ -218,7 +228,9 @@ void party(Canvas &c, const Game &g, const Input &in, int px, bool n, uint16_t s
     line(c, x + sway, y + 8, px + (i < 3 ? -74 : 74), 112, 1, WHITE);
     balloon(c, x + sway, y, GAY[i % 5]);
   }
-  static constexpr int AT[FRIENDS] = {-32, 58, -58, 86};
+  static constexpr int ALONE[FRIENDS] = {-32, 58, -58, 86}, WED[FRIENDS] = {-62, 58, -88, 86};
+  const int *AT = mated(g) ? WED : ALONE;
+  if (g.wedding) wedding(c, px - 14, n);
   for (int i = 0; i < FRIENDS; i++) {
     const Kin k = g.l.friends[i];
     if (k == NOBODY) continue;

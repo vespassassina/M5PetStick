@@ -37,6 +37,7 @@ struct Life {                 // saved as it is
 };
 constexpr float FEAST = 20, HOBBY_TIME = 12, FLIGHT = 30, LANDING = 3;  // seconds
 constexpr int FLY_STARS = 20;
+constexpr int FOND = 4, DATES = 3, EGG_DAYS = 2;  // visits before he falls in love, dates before a wedding, days before an egg
 struct Game;
 struct Input;
 enum class Go : uint8_t;
@@ -66,6 +67,14 @@ bool pastime(Game &g, const Input &in);              // he picks one himself
 int knack(const Game &g, Hobby h);                   // 0..2, how good he is at it
 bool flies(const Game &g);                           // this trip is by plane, not by boat
 bool in_town(const Game &g);                         // he is there: time for a photo
+bool mated(const Game &g);
+bool on_date(const Game &g);                         // the one he loves is here
+int young(const Game &g);                            // children, eggs not counted
+int kid_age(const Game &g, int i);                   // days since it hatched, below 0: an egg
+void gather(Game &g);                                // his family stands round him at once
+void follow(Game &g, float dt);                      // and walks after him
+void family(Game &g, bool quiet); // a wedding, eggs, children
+void date_over(Game &g, const Input &in);
 void run_errand(Game &g, float dt);
 float star_time(int i);                              // when the plane is where the star is,
 float star_height(int i);                            // and how high that is

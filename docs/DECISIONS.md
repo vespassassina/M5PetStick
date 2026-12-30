@@ -1,5 +1,7 @@
 # Decisions
 
+- 2026-12-30: Love and family live in core/life.cpp, drawn in core/family.cpp. Nobody is lost: the one he loves leaves the list of friends because they live together now. Children are drawn as small shapes of their own, not as shrunk adults, so they stay sharp. They stay children: only he grows old, and they all leave together. An egg laid while the stick was off is found quietly, with no sound. Choosing a date ends a dance, or he would refuse for no reason you can see.
+
 - 2026-12-30: From teen he flies to eight cities: Paris, Rome, New York, London, Tokyo, Cairo, Rio, Sydney. A trip is the boat trip with another map, so it saves and catches up the same way. The first is ten minutes, the rest half an hour to two hours. The middle of the trip is spent in town; press by day and he takes a photo. He brings a postcard and a souvenir for a cabinet of eight. If nobody answers the question on the way, he picks a city he has not seen. The plane is parked on the island from teen, not from grown.
 
 - 2026-12-30: Hobbies, parties and the plane are drawn in core/play.cpp, apart from the island and the house. During a hobby he asks for nothing. Fireworks only on New Year's Eve, outside, at night, so they stay special.

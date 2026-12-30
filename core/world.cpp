@@ -195,9 +195,10 @@ void town(Canvas &c, const Game &g, const Input &in, Light o) {
   ground(c, city, o.n);
   c.y1 = 74; sky(c, g, in, 0, o.n, o.dusk); c.y1 = H;
   landmark(c, city, 158, 98, 88, o.n, g.t);
+  portrait(c, g, px, py);
   creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, g.snap > 0 ? 0 : 1, g.smile > 0 || g.snap > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal, stage(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
-  beside_him(c, g, in, px - 32, 118);
+  beside_him(c, g, in, px + (mated(g) ? 34 : -32), 118);
   if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
   falling(c, g, in, -100);
   if (g.heart > 0) heart(c, px, py - 26 - int((1.5f - g.heart) * 8));
@@ -235,6 +236,11 @@ void abroad(Canvas &c, const Game &g, const Input &in) {  // there, and the way 
   }
   const int px = 92, py = 72 + int(std::lround(3 * std::sin(g.t * 1.3f)));
   for (int i = 0; i < 6; i++) c.rect(px - 34 - i * 10 - int(g.t * 40) % 10, py - 11, 5, 2, o.n ? C(0x8f9bc8) : WHITE);
+  if (mated(g)) {  // behind the pilot
+    c.y1 = py - 10;
+    mate(c, g, px - 24, py - 21, false, false, 1, Face::Smile);
+    c.y1 = H;
+  }
   plane(c, px, py, .06f * std::cos(g.t * 1.3f), kin(g), g.t, true, stage(g));
   beside_him(c, g, in, px - 44, py + 2);
   if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 34 - i * 8 - int(g.t * 2) % 4);

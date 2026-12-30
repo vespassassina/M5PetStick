@@ -57,6 +57,11 @@ The house outside grows with it.
 
 Friends of his own kind of life: up to four, met at school and on visits. Closer each time; a close one brings a present. Those in space come by ship. They need no network.
 
+Love, from grown: a friend he likes a lot comes back with hearts. Three dates on three days, then a wedding under an arch of flowers. The one he loves lives with him from then on, at home, on the island, in town and in the ship. Two days later there is an egg in a basket, a day after that a child: the shape of one parent, the coat of the other. Three at most.
+
+## The world
+From teen he flies to eight cities, each with one landmark you know at once. Half the trip is flight, the middle is town. He brings a postcard, and a souvenir for the shelf.
+
 The pet is whole with no network. Friends add, never gate.
 
 ## Controls
@@ -69,6 +74,7 @@ The pet is whole with no network. Friends add, never gate.
 | A when the bobber dips | Lands the fish. B or C stops |
 | Tilt in the plane | Up and down, for stars. B lands. He cannot crash |
 | B or C at sea, asked | The place at the top, or at the bottom |
+| A in town, by day | A photo, for the postcard |
 | C 1 s | Screen off |
 | A 3 s | Setup, by phone |
 | B 3 s | Set the clock |

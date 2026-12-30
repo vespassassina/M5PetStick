@@ -59,9 +59,9 @@ The life, spec in [specs/life.md](specs/life.md):
   - [x] Friends and parties (S8.1 to S8.4)
   - [x] Six hobbies and flying (S8.5, S8.6)
 
-- [ ] **Sprint 9: the world and love.**
+- [x] **Sprint 9: the world and love.** He sees the world and has a family.
   - [x] Eight cities, postcards, souvenirs (S9.1 to S9.3)
-  - [ ] Dates, a wedding, children (S9.4 to S9.6)
+  - [x] Dates, a wedding, children (S9.4 to S9.6)
 
 ## Later
 Blow and clap, visits between two sticks. Rename Pip, and maybe the game, before anything public.

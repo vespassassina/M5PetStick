@@ -111,6 +111,7 @@ void inner::put(Game &g, bool inside, float x) {  // he is there now, no walking
   g.cross = false;
   if (g.errand == Go::Door) g.errand = Go::None;
   g.ball = {};
+  gather(g);
 }
 
 bool asking(const Game &g) { return g.trip > 0 && g.place == NOWHERE && !g.early && g.span - g.trip > 4; }
@@ -208,6 +209,7 @@ void elapse(Game &g, float seconds, int hour) {
     g.nap = false;
     if (!sail_on(g, seconds)) return;
   }
+  family(g, true);
   if (pet_night(hour) || g.nap) put(g, true, BED);
   else if (seconds > 600) {  // he did not stand still
     const bool in = rnd(g) < .5f;
@@ -315,6 +317,12 @@ static void go(Game &g, const Input &in) {
     say(g, Sound::No);
   } else if (g.pick == Go::Party) {
     if (g.party == 0) { g.errand = Go::None; pack_up(g); feast(g); }
+  } else if (g.pick == Go::Date) {
+    g.errand = Go::None;
+    g.hobby_t = g.dance = 0;
+    pack_up(g);
+    visit(g, false, g.l.sweet);
+    if (!on_date(g)) { g.refuse = 1.4f; say(g, Sound::No); }
   } else if (g.pick == Go::Guitar) {
     if (g.hobby_t == 0 || g.hobby != Hobby::Guitar) { pack_up(g); play(g, Hobby::Guitar); }
   } else if (g.pick != Go::Dance) {
@@ -612,6 +620,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.taught, &g.learnt, &g.guest, &g.cheer}) *v = std::max(0.f, *v - dt);
   if (leaves) {
     for (int i = 0; i < FRIENDS; i++) if (g.who != NOBODY && g.l.friends[i] == g.who) g.l.close[i] += g.l.close[i] < 250;
+    date_over(g, in);
   }
   if (leaves) { g.heart = 1.5f; g.touched = true; if (!night) say(g, Sound::Happy); }
   letters(g, in, g.asleep || night || g.nap);
@@ -678,6 +687,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     g.touched = true;
     say(g, Sound::Gift);
   }
+  family(g, night);
   if ((g.l.stage < stage(g) || (!g.form && stage(g) >= Grown)) && !night && g.party == 0) celebrate(g);
   if (g.dance > 0) {
     act_seen(g, Act::Dance);
@@ -788,6 +798,7 @@ void update(Game &g, const Input &in, float dt) {
       break;
     default:
       island_update(g, in, dt, a, b, c);
+      if (g.trip <= 0 && g.scene == Scene::None) follow(g, dt);
       if (g.screen == Screen::Mail) break;
       if (held(g, in, dt) || in.a || in.b) return;
   }

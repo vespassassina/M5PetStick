@@ -56,7 +56,7 @@ void keepsake(Canvas &c, Keep k, int x, int y);
 // scenes.cpp
 void go_icon(Canvas &c, Go what, int x, int y);  // 20x16 round its middle
 void schoolhouse(Canvas &c, int x, bool n);
-void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st);  // stands on y, who looks out
+void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st, Kin with = NOBODY);  // stands on y, who looks out
 void pasts(Canvas &c, const Game &g, int cam);     // those in space, as stars
 void scene(Canvas &c, const Game &g, const Input &in);
 
@@ -72,8 +72,18 @@ void ground(Canvas &c, int city, bool n);  // what the city stands on
 void abroad(Canvas &c, const Game &g, const Input &in);
 void which_way(Canvas &c, const Game &g, bool n);
 
+// family.cpp
+void little(Canvas &c, Kin k, int x, int foot, int age, bool asleep, bool moving, int dir, float t);  // a child
+void mate(Canvas &c, const Game &g, int x, int y, bool asleep, bool moving, int dir, Face face);
+void wedding(Canvas &c, int x, bool n);
+void veil(Canvas &c, int x, int y, int side);
+void household(Canvas &c, const Game &g, int cam, int px, int py, uint16_t shade);  // all but him
+void portrait(Canvas &c, const Game &g, int px, int py);
+void rug(Canvas &c, int x, bool n);
+
 // play.cpp
 void fun_icon(Canvas &c, Go what, int x, int y);
+void flower(Canvas &c, int x, int y, int r, uint16_t col);
 void kite(Canvas &c, int x, int y, int r, float t);
 void guitar(Canvas &c, int x, int y);
 void painting(Canvas &c, int i, int x, int y);     // 17x14 round x, from y

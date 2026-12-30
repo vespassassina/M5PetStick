@@ -35,7 +35,7 @@ void schoolhouse(Canvas &c, int x, bool n) {
   c.rect(x + 3, 91, 2, 2, YELLOW);
 }
 
-void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st) {
+void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st, Kin with) {
   const uint16_t hull = C(0xf2f5fb), side = C(0xc3ccdf);
   for (int i = 0; i < flame; i++) {
     const int w = std::max(0, 7 - i * 7 / flame) + int(t * 20 + i) % 2;
@@ -55,7 +55,8 @@ void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st) {
   const Canvas was = c;
   c.x0 = std::max(was.x0, x - 10); c.x1 = std::min(was.x1, x + 11);
   c.y0 = std::max(was.y0, cy - 10); c.y1 = std::min(was.y1, cy + 11);
-  creature(c, who, x, cy + 3, false, false, true, t, 0, Face::Smile, st);
+  if (with == NOBODY) creature(c, who, x, cy + 3, false, false, true, t, 0, Face::Smile, st);
+  else { little(c, with, x - 5, cy + 9, 1, false, false, 0, t + 1); little(c, who, x + 5, cy + 9, 1, false, false, 0, t); }  // both look out
   for (int j = -10; j <= 10; j++) {  // the frame over his corners
     const int w = std::lround(10 * std::sqrt(1 - j * j / 100.f));
     c.rect(x - 10, cy + j, 10 - w, 1, C(0x59627a));
@@ -133,7 +134,7 @@ static void space(Canvas &c, const Game &g, const Input &in) {
   }
   const float far = std::clamp((up - 4) / 2, 0.f, 1.f);  // then he is a star
   const int x = W / 2 + int(g.scene_t < 3 ? 0 : 2 * std::sin(g.t * 30) * (1 - far)), y = 112 - int(std::min(20.f, up * 8)) - int(far * 50);
-  if (far < .55f) rocket(c, x, y, up > 0 ? 20 : 0, kin(g), g.t, st);
+  if (far < .55f) rocket(c, x, y, up > 0 ? 20 : 0, kin(g), g.t, st, mated(g) ? g.l.sweet : NOBODY);
   else {
     const int r = 9 - int(far * 6), sy = 40;
     const uint16_t col = look(kin(g)).body;

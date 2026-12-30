@@ -858,6 +858,100 @@ static void scenery() {  // each new thing can be seen, by day and by night, and
     icons.push_back(a);
   }
 }
+static Game loving(float days, int hour = 14) { Game g = schooled(days, day(hour)); g.l.stars = 0; g.l.friends[0] = 9 % (SPECIES * COATS); g.l.close[0] = FOND; g.species = 0; g.l.coat = 1; g.l.sweet = 9; return g; }
+static Game married(float days, int kids = 0) {  // eggs hatched long ago
+  Game g = loving(days); g.l.friends[0] = NOBODY; g.l.close[0] = 0; g.l.dates = DATES; g.l.wed = 1; g.l.kids = uint8_t(kids);
+  for (int k = 0; k < kids; k++) { g.l.kid[k] = Kin(4 + k); g.l.kid_day[k] = uint16_t(3 + 3 * k); }
+  if (kids < KIDS) { if (kids) g.l.kid_day[kids - 1] = uint16_t(days); else g.l.wed = uint16_t(days) + 1; }
+  g.young = uint8_t(young(g)); gather(g); return g;
+}
+static void family_rules() {
+  { Game a = married(20), b; a.l.pasts = 2; a.l.past[0] = 250; a.l.past[1] = 5; uint8_t buf[SAVE_SIZE]; int64_t when = 0;  // a star of no known kind
+    pack(a, 1, buf); CHECK(unpack(buf, sizeof buf, b, when)); CHECK(b.l.pasts == 2 && b.l.past[0] == 0 && b.l.past[1] == 5); }
+  Input i = day(14);
+  int shape = 0, coat = 0;
+  for (uint32_t seed = 1; seed < 40; seed++) {  // the shape of one, the coat of the other
+    Game g = married(20); g.rng = seed * 2654435761u; g.l.wed = 18; g.l.kids = 0; g.l.sweet = 14; const Kin a = kin(g), b = g.l.sweet;
+    CHECK(a / COATS != b / COATS && a % COATS != b % COATS); run(g, i, 1); CHECK(g.l.kids == 1);
+    const Kin k = g.l.kid[0]; shape += k == a / COATS * COATS + b % COATS; coat += k == b / COATS * COATS + a % COATS;
+  }
+  CHECK(shape > 5 && coat > 5 && shape + coat == 39);
+  Game g = married(20, 1); g.x = g.goal = 100; g.mate_x = g.kid_x[0] = 900; update(g, i, .05f);  // out of sight: with him at once
+  CHECK(std::fabs(g.mate_x - g.x) < 60 && std::fabs(g.kid_x[0] - g.x) < 100);
+  g = married(20); g.l.kids = 0; g.l.wed = 60000; run(g, i, 1); CHECK(g.l.wed <= 21);  // a broken day in a save
+}
+static void family_seen() {
+  for (int hour : {12, 22}) {  // the one he loves, and the small ones
+    Input i = day(hour); i.sky = Sky::Rain; auto differ = [&](Game a, Game b) { return pic(a, i) != pic(b, i); }; Game q, r; const Game m = [] { Game g = married(20); g.x = g.goal = 300; g.t = 3.3f; gather(g); return g; }();
+    q = m; q.l.wed = 0; q.l.dates = 1; CHECK(differ(q, m)); r = q; q.guest = r.guest = 30; q.guest_x = r.guest_x = 346; q.who = 9; r.who = 13; q.l.sweet = 9; CHECK(differ(q, r)); r = q; r.l.sweet = 14; CHECK(differ(q, r));  // a date is no visit
+    q = m; q.party = 12; q.feast = true; r = q; r.wedding = true; CHECK(differ(q, r));
+    { auto veiled = [&](bool w) { q.wedding = w; const auto p = pic(q, i); q.party = 0; q.wedding = false; return p; }; Game keep = q; const auto w = veiled(true); q = keep; const auto n = veiled(false);
+      int face = 0; for (int y = 92; y < 114; y++) for (int x = W / 2 - 42; x < W / 2 - 12; x++) face += w[y * W + x] != n[y * W + x]; CHECK(face > 20); }  // under the arch, beside the face: the veil
+    { q = m; q.inside = q.asleep = true; q.x = q.goal = BED; q.l.kids = 1; q.l.kid[0] = 14; q.l.kid_day[0] = 21; r = q; r.l.kid_day[0] = 20; CHECK(differ(q, r)); }  // an egg, then a hatchling, in the basket
+    for (int age : {1, 4, 8}) { q = m; q.l.kids = 1; q.l.kid[0] = 14; q.l.kid_day[0] = uint16_t(20 - age); r = q; r.l.kid_day[0]--; CHECK(differ(q, r)); }  // each a size bigger than the last
+    for (bool bed : {false, true}) for (bool in : {false, true}) { q = m; q.inside = in; q.asleep = bed; if (in) q.x = q.goal = BED; gather(q); r = q; r.l.sweet = 14; CHECK(differ(q, r)); }
+    q = m; q.inside = true; q.x = q.goal = BED - 60; gather(q); q.l.kids = 1; q.l.kid[0] = 14; q.l.kid_day[0] = 20 + 1; CHECK(kid_age(q, 0) == -1); CHECK(differ(q, m)); r = q; r.l.kids = 0; CHECK(differ(q, r)); r = q; r.l.kid[0] = 6; CHECK(differ(q, r));  // the egg
+    r = q; r.l.kid_day[0] = 20; CHECK(differ(q, r)); q = r; q.l.kid_day[0] = 5; CHECK(differ(q, r)); r = q; r.l.kid[0] = 6; CHECK(differ(q, r)); q.asleep = r.asleep = true; q.x = r.x = BED; CHECK(differ(q, r));  // grown, asleep
+    q = m; q.scene = Scene::Space; q.scene_t = 3.4f; r = q; r.l.sweet = 14; CHECK(differ(q, r)); q = m; q.l.ship = 1; q.x = SHIP; q.boards = 30; r = q; r.l.sweet = 14; CHECK(differ(q, r));
+    q = m; q.span = 600; q.way[0] = q.place = CITY; q.way[1] = CITY + 1; q.trip = 330; r = q; r.l.sweet = 14; CHECK(differ(q, r)); r = q; r.l.kids = 1; r.l.kid[0] = 14; r.l.kid_day[0] = 5; CHECK(differ(q, r));
+    q.place = NOWHERE; q.trip = 580; r = q; r.l.sweet = 14; CHECK(differ(q, r));
+  }
+}
+static void love() {  // S9.4
+  Input i = day(14);
+  // A visitor he likes a lot, once he is grown
+  for (int k = 0; k < 3; k++) {
+    Game g = loving(k == 1 ? 8 : 13); g.l.sweet = NOBODY; g.l.close[0] = k == 2 ? FOND - 2 : FOND - 1;
+    visit(g, false, 9); CHECK(g.guest > 0); run(g, i, 61); CHECK(g.guest == 0); CHECK((g.l.sweet == 9) == (k == 0)); CHECK(g.l.dates == 0);
+  }
+  Game g = loving(13); g.l.sweet = NOBODY; g.l.close[0] = 9; visit(g, false, 9); g.by_ship = true; run(g, i, 61); CHECK(g.l.sweet == NOBODY);  // not a star
+  // Three dates on three days, then a wedding
+  g = loving(13); CHECK(in_row(g, Go::Date, i)); Game n = g; n.l.sweet = NOBODY; CHECK(!in_row(n, Go::Date, i));
+  go(g, Go::Date, i); CHECK(on_date(g)); CHECK(!in_row(g, Go::Date, i));
+  float lo = 1e9, hi = 0; for (int k = 0; k < 1100; k++) { update(g, i, .05f); lo = std::fmin(lo, g.guest_x); hi = std::fmax(hi, g.guest_x); } CHECK(hi == lo);  // they do not chase, they sit
+  run(g, i, 8); CHECK(g.guest == 0 && g.l.dates == 1 && g.l.sweet == 9 && !in_row(g, Go::Date, i));
+  visit(g, false, 9); run(g, i, 61); CHECK(g.l.dates == 1);  // once a day
+  i.now.d = 6; CHECK(in_row(g, Go::Date, i)); visit(g, false, 10); run(g, i, 61); CHECK(g.l.dates == 1);  // someone else
+  visit(g, false, 9); run(g, i, 61); CHECK(g.l.dates == 2 && !g.l.wed);
+  i.now.d = 7; g.hunger = g.energy = g.fun = g.love = 95; g.nap = false; g.asleep = false; run(g, i, 1); go(g, Go::Date, i); CHECK(on_date(g)); run(g, i, 57); CHECK(!g.l.wed && g.party == 0); g.moments = 0; run(g, i, 5);
+  CHECK(g.l.wed == 14 && mated(g) && g.party > 10 && g.feast && g.wedding && g.touched && !in_row(g, Go::Date, i));
+  CHECK(friends(g) == 0 && std::fabs(g.mate_x - g.x) < 40);  // no visitor any more
+  run(g, i, 30); CHECK(g.party == 0); feast(g); CHECK(!g.wedding);
+  i.now.d = 8; CHECK(!in_row(g, Go::Date, i));
+  for (int k = 0; k < 40; k++) { n = g; n.party = 0; n.rng = 1 + k * 7919; CHECK(meet(n) / COATS != 9 / COATS); }
+  // Refused, never lost
+  g = loving(13); Input s = i; s.sky = Sky::Storm; go(g, Go::Date, s); CHECK(g.guest == 0 && g.refuse > 0); go(g, Go::Date, at(22)); CHECK(g.guest == 0);
+  g = loving(13); go(g, Go::Party, i); go(g, Go::Date, i); CHECK(g.guest == 0 && g.refuse > 0);
+  // The third one ends at bedtime: the wedding waits for the morning
+  g = loving(13, 22); g.l.dates = DATES; g.x = g.goal = 300; run(g, day(22), 2); CHECK(!g.l.wed); run(g, day(9), 3); CHECK(g.l.wed);
+  // She comes more often than the others
+  int her = 0; for (int k = 0; k < 60; k++) { g = loving(13); g.l.friends[1] = 14; g.l.friends[2] = 18; g.l.friends[3] = 22; g.rng = 1 + k * 7919; g.visitor = 1; until_guest(g, i, 20); her += g.who == 9; } CHECK(her > 28 && her < 50);
+}
+static void family() {  // S9.5, S9.6
+  const Input i = day(14); Game g = married(14);
+  // Side by side, on the island and through the door
+  g.x = g.goal = 300; g.mate_x = 420; run(g, i, .05f); CHECK(g.mate_moving); for (int k = 0; k < 400; k++) { g.goal = g.x = 300; g.hunger = g.energy = g.fun = g.love = 10; g.doing = 0; follow(g, .05f); } CHECK(std::fabs(g.mate_x - 300) < 45 && std::fabs(g.mate_x - 300) > 18);
+  go(g, Go::Door, i); run(g, i, 6); CHECK(g.inside && std::fabs(g.mate_x - g.x) < 90);
+  g = married(14); for (float x : {20.f, 700.f}) { g.x = g.goal = x; gather(g); for (int k = 0; k < 200; k++) follow(g, .05f); CHECK(std::fabs(g.mate_x - x) > 15 && g.mate_x > 10 && g.mate_x < WORLD - 10); }  // room for both at the edge
+  g = married(14); g.x = g.goal = 300; g.guest = 30; g.who = 14; g.guest_x = 254; g.mate_x = 272; for (int k = 0; k < 200; k++) follow(g, .05f); CHECK(g.mate_x > 310);  // the visitor has his side
+  // An egg two days after the wedding, a child a day later, three at most
+  g = married(14); CHECK(g.l.wed == 15); const Game wed = g; g.life += 86400 * 1.5; run(g, i, 1); CHECK(g.l.kids == 0); g.life += 86400 * .6; g.touched = false; run(g, i, 1);
+  CHECK(g.l.kids == 1 && g.l.kid_day[0] == 17 && kid_age(g, 0) == -1 && young(g) == 0 && g.touched);
+  const Kin k0 = g.l.kid[0]; CHECK((k0 / COATS == g.species && k0 % COATS == 9 % COATS) || (k0 / COATS == 9 / COATS && k0 % COATS == g.l.coat));
+  g.life += 86400; g.moments = 0; run(g, i, 1); CHECK(young(g) == 1 && kid_age(g, 0) == 0 && g.moments & 1 << int(Moment::Hatched) && g.greet > 0);
+  g.greet = 0; g.moments = 0; run(g, i, 2); CHECK(g.moments == 0 && g.greet == 0);  // once
+  g = wed; elapse(g, 86400 * 20.f, 14); CHECK(g.l.kids == 3 && young(g) == 3 && g.l.kid_day[0] == 17 && g.l.kid_day[1] == 20 && g.l.kid_day[2] == 23); elapse(g, 86400 * 9.f, 14); CHECK(g.l.kids == 3);
+  bool shape[2] = {}; for (int k = 0; k < 30; k++) { g = wed; g.rng = 1 + k * 7919; elapse(g, 86400 * 3.f, 14); shape[g.l.kid[0] / COATS == g.species] = true; } CHECK(shape[0] && shape[1]);
+  // They run after him
+  g = married(20, 3); for (int k = 0; k < 3; k++) g.kid_x[k] = 200; g.x = g.goal = 330; for (int k = 0; k < 300; k++) follow(g, .05f); for (int k = 0; k < 3; k++) CHECK(std::fabs(g.kid_x[k] - 330) < 90 && g.kid_x[k] != 200);
+  // Saved, and safe
+  uint8_t b[SAVE_SIZE]; g = married(20, 2); g.l.kid_day[1] = 999; pack(g, 1000, b); Game r; int64_t when; CHECK(unpack(b, SAVE_SIZE, r, when) && mated(r) && r.l.kids == 2 && r.young == 1);
+  run(r, i, 1); CHECK(r.l.kid_day[1] <= 21);
+  g.l.sweet = 200; g.l.dates = 99; pack(g, 1000, b); CHECK(unpack(b, SAVE_SIZE, r, when) && !mated(r) && !r.l.wed && r.l.dates == 0 && r.l.kids == 0);
+  g.l.sweet = 9; pack(g, 1000, b); CHECK(unpack(b, SAVE_SIZE, r, when) && r.l.dates == DATES);
+  // They go to space together: the next eggs have the children's looks
+  g = married(31, 3); const Life l = g.l; leave(g); CHECK(!mated(g) && g.l.kids == 0 && g.l.sweet == NOBODY && g.l.heir[2] == l.kid[2]);
+}
 static void save6() {
   Game g = aged(13), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
   pack(g, 7, b); CHECK(b[0] == 6 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
@@ -874,6 +968,6 @@ int main() {
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
-  stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); looks(); scenery(); save6();
+  stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); love(); family(); family_rules(); family_seen(); looks(); scenery(); save6();
   puts("all tests passed");
 }

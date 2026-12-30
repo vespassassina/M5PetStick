@@ -169,4 +169,23 @@ int main() {
     for (int d : {8, 14, 40}) { lad(9); g.life = d * 86400; g.inside = true; g.x = SHELF + 40; g.l.cities = d > 8 ? 255 : 5; shot(g, i, next("souvenirs").c_str()); }
     lad(9); g.going = true; g.tools = 3; g.pick = Go::Trip; shot(g, i, next("suitcase").c_str());
   }
+  n = 800;
+  for (const Input &i : {day, night}) {  // the one he loves, and the small ones
+    auto two = [&](float x, int kids) {
+      g = who(9, 36, x); g.t = 3.3f; g.form = 1; g.l.sweet = 3 * COATS + 2; g.l.dates = 3; g.l.wed = 2; g.l.kids = uint8_t(kids);
+      for (int k = 0; k < KIDS; k++) { g.l.kid[k] = Kin((k + 3) * COATS + k); g.l.kid_day[k] = uint16_t(36 - (2 - k) * 6 + (k == 2)); g.kid_x[k] = x + 46 + k * 22; g.kid_dir[k] = -1; }
+      g.mate_x = x - 28; g.mate_dir = 1; g.asleep = false;
+    };
+    two(300, 0); g.l.wed = 0; g.l.dates = 1; g.who = g.l.sweet; g.guest = 30; g.guest_x = 346; shot(g, i, next("love").c_str());
+    g.inside = g.guest_in = true; g.x = 180; g.guest_x = 226; shot(g, i, next("love").c_str());
+    two(300, 0); g.party = 12; g.feast = g.wedding = true; g.l.friends[0] = 5; g.l.friends[1] = 18; shot(g, i, next("love").c_str());
+    two(180, 2); g.inside = true; g.party = 12; g.feast = g.wedding = true; shot(g, i, next("love").c_str());
+    two(300, 2); shot(g, i, next("love").c_str()); two(300, 3); g.life = 60 * 86400; g.moving = g.mate_moving = g.kid_moving[0] = g.kid_moving[1] = true; shot(g, i, next("love").c_str());
+    two(BED - 60, 3); g.inside = true; shot(g, i, next("love").c_str());
+    two(BED, 3); g.life = 60 * 86400; g.inside = g.asleep = true; shot(g, i, next("love").c_str());
+    two(SHIP, 3); g.l.ship = 1; g.boards = 30; shot(g, i, next("love").c_str()); two(SHIP, 3); g.scene = Scene::Space; g.scene_t = 3.4f; shot(g, i, next("love").c_str());
+    two(PLANE, 3); g.life = 60 * 86400; g.span = 600; g.way[0] = CITY; g.way[1] = CITY + 1; g.place = CITY; g.trip = 330; shot(g, i, next("love").c_str()); g.place = NOWHERE; g.trip = 580; shot(g, i, next("love").c_str());
+    two(300, 0); g.l.wed = 0; g.l.dates = 1; g.going = true; g.tools = 3; g.pick = Go::Date; shot(g, i, next("love").c_str());
+    two(300, 1); g.guest = 30; g.who = 24; g.guest_x = 346; shot(g, i, next("love").c_str());
+  }
 }

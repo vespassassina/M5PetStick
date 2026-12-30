@@ -37,6 +37,9 @@ Life whole_life(Life l) {  // nothing in it can hurt
   l.kids = std::min<uint8_t>(l.kids, KIDS);
   for (int i = 0; i < l.kids; i++) if (known(l.kid[i]) == NOBODY) l.kid[i] = 0;
   l.photo = l.photo != 0;
+  if (l.sweet == NOBODY) l.wed = 0;
+  l.dates = l.sweet == NOBODY ? 0 : std::min<uint8_t>(l.dates, DATES);
+  if (!l.wed) l.kids = 0;
   return l;
 }
 }  // namespace
@@ -128,5 +131,6 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     n.touched = true;
   }
   g = n;
+  g.young = uint8_t(young(g));
   return true;
 }

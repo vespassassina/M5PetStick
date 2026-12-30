@@ -14,7 +14,7 @@ constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places:
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Count };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
@@ -90,6 +90,11 @@ struct Game {
   float taught = 0, learnt = 0;  // seconds left to pet him for it, and to show that he learnt
   bool praised = false;       // petted for it already: once each time
   float guest = 0, guest_x = 0;  // seconds a visitor stays, and where he stands
+  float mate_x = WORLD / 2, kid_x[KIDS] = {WORLD / 2, WORLD / 2, WORLD / 2};  // his family runs after him
+  int mate_dir = 1, kid_dir[KIDS] = {1, 1, 1};  // where they look: 0 at you
+  bool mate_moving = false, kid_moving[KIDS] = {};
+  uint8_t young = 0;          // how many children he has shown you
+  bool wedding = false;       // that is what the party is for
   Kin who = NOBODY;           // that visitor, NOBODY: the robot
   bool by_ship = false;       // he came from space
   float visitor = 20 * 60;    // seconds until the next friend comes
