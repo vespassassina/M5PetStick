@@ -310,19 +310,22 @@ bool outdoors(const Game &g, Go what) {
   }
 }
 int knack(const Game &g, Hobby h) { return skill(g.l.hobby[int(h)] * 2); }
-void play(Game &g, Hobby h) {
+int tunes_known(const Game &g) { return std::min(FREE_TUNES, 1 + g.l.hobby[int(Hobby::Guitar)] / 3); }
+void play(Game &g, Hobby h, const Song *own) {
   g.errand = Go::None;
   g.hobby = h;
   g.hobby_t = HOBBY_TIME;
   g.doing = 0;
   g.goal = g.x;
   g.dir = 1;
-  if (h == Hobby::Guitar) say(g, Sound::Guitar);
+  if (h != Hobby::Guitar) return;
+  g.song = own && own->count ? own : &free_tune(g.l.hobby[int(h)] % tunes_known(g));
+  g.hobby_t = song_length(*g.song) + .5f;
+  g.strum = true;
 }
 void playing(Game &g, float dt) {
   g.dir = 1;
   g.goal = g.x;
-  if (g.hobby == Hobby::Guitar && g.sound == Sound::None && std::fmod(g.hobby_t, 4.f) < dt && g.hobby_t > 3) say(g, Sound::Guitar);
   if ((g.hobby_t -= dt) > 0) return;
   g.hobby_t = 0;
   uint8_t &n = g.l.hobby[int(g.hobby)];
@@ -340,7 +343,7 @@ bool pastime(Game &g, const Input &in) {
   for (Go w : ALL) if (can(g, in, w) && !(in.sky == Sky::Storm && outdoors(g, w))) may[n++] = w;
   if (!n || rnd(g) > .12f) return false;
   const Go w = may[int(rnd(g) * (n - .01f))];
-  if (w == Go::Guitar) play(g, Hobby::Guitar);
+  if (w == Go::Guitar) play(g, Hobby::Guitar, in.own);
   else g.errand = w;
   return true;
 }

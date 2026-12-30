@@ -159,11 +159,17 @@ void hobby(Canvas &c, const Game &g, const Input &in, int px, int py, bool n) { 
     kite(c, kx, ky, 10 + good * 2, g.t);
   } else if (g.hobby == Hobby::Guitar) {
     guitar(c, px, py + 6);
-    c.rect(px + int(g.t * 8) % 2 * 3 - 3, py + 7, 4, 3, look(kin(g)).mark);
-    for (int i = 0; i < 2 + good; i++) {
-      const float a = std::fmod(g.t * .5f + i / float(2 + good), 1.f);
-      note(c, px + 26 + int(8 * std::sin(a * 6 + i)), 92 - int(a * 56), GAY[i]);
+    const Song &song = g.song ? *g.song : free_tune(0);
+    const float at = song_length(song) + .5f - g.hobby_t;
+    float from = 0;
+    int hits = 0;
+    for (int i = 0; i < song.count && from <= at; from += song.n[i++].ms / 1000.f) {
+      if (!song.n[i].hz) continue;
+      hits++;
+      const float a = (at - from) / 2;  // each note he plays flies off, the high ones further out
+      if (a < 1) note(c, px + 22 + int(10 * std::log2(song.n[i].hz / 400.f) + 4 * std::sin(a * 6 + i)), 92 - int(a * 56), GAY[i % 5]);
     }
+    c.rect(px + hits % 2 * 3 - 3, py + 7, 4, 3, look(kin(g)).mark);  // down, up
   } else if (g.hobby == Hobby::Stars) {
     const int tx = px + 24;
     for (int s : {-9, 0, 9}) line(c, tx, py - 2, tx + s, 115, 1, WOOD);

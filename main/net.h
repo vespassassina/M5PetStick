@@ -12,7 +12,8 @@ struct News {
   Brain brain;
   Sky now = Sky::Clear;
 };
-void net_start(const Settings &s, const Brain &b);
+void net_start(const Settings &s, const Brain &b, const char *tune);
+bool net_tune(char out[TUNE_TEXT]);  // true once for each new one
 void net_fetch();                 // needs a network in the settings
 void setup_open(int password);    // 8 digits
 void setup_close();

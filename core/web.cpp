@@ -98,6 +98,22 @@ static bool real(const char *p, double lo, double hi, double &v) {
   return end != p && v >= lo && v <= hi;
 }
 
+int form_tune(const char *body, size_t len, char out[TUNE_TEXT]) {
+  out[0] = 0;
+  for (const char *p = body, *stop = body + len; p < stop;) {
+    const char *amp = (const char *)memchr(p, '&', stop - p), *end = amp ? amp : stop;
+    if (end - p >= 5 && !memcmp(p, "tune=", 5)) {
+      bool ok = decode(p + 5, end, out, TUNE_TEXT);
+      for (const char *c = out; ok && *c; c++) ok = (unsigned char)*c < 127;
+      static Song s;  // one server task
+      if (ok && (!*out || read_song(out, s))) return 1;
+      out[0] = 0;
+      return -1;
+    }
+    p = end + 1;
+  }
+  return 0;
+}
 Sky sky_of(int w) {
   if (w >= 95) return Sky::Storm;
   if ((w >= 71 && w <= 77) || w == 85 || w == 86) return Sky::Snow;

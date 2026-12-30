@@ -20,6 +20,7 @@ struct Form {
   char code[10] = {};
 };
 bool parse_form(const char *body, size_t len, Form &f);                // on top of f; false leaves f alone
+int form_tune(const char *body, size_t len, char out[TUNE_TEXT]);      // the guitar tune: 0 not sent, 1 fine (empty: forget it), -1 he cannot read it
 struct Report { Sky sky; int rise, set, offset; };
 Sky sky_of(int wmo);
 bool parse_weather(const char *json, Report &r);

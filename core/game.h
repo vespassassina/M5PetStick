@@ -3,6 +3,7 @@
 #include "claude.h"
 #include "clock.h"
 #include "life.h"
+#include "song.h"
 constexpr int W = 240, H = 135, WORLD = 720, MAX_APPLES = 4;
 constexpr int ROOM = 480;  // indoors, and where he stands there
 constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED = 430, HUT = 286;  // HUT: the door from outside
@@ -23,7 +24,7 @@ struct Shot;  // photo.h
 float aside_length(Aside a);
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Guitar, Snap, Count };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Snap, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
 enum class Scene : uint8_t { None, School, Space, Fly };
@@ -51,6 +52,7 @@ struct Input {
   const uint16_t *photo = nullptr;   // the one open, W x H,
   const Shot *shot = nullptr;        // and when it was
   const uint16_t *thumb = nullptr;   // the one coming out
+  const Song *own = nullptr;         // the tune you gave him
 };
 struct Apple { float x, y; bool on; bool in = false; };  // in: it lies indoors
 struct Ball { float x, y, vx, vy, home; bool on, held; };
@@ -113,6 +115,8 @@ struct Game {
   bool feast = false;         // the party is a big one
   Hobby hobby = Hobby::Paint;
   float hobby_t = 0;          // seconds left of it
+  const Song *song = nullptr; // what he plays on the guitar
+  bool strum = false;         // set: start it, the caller clears it
   bool guest_in = false;      // indoors
   int page = 0;               // of the mail being read
   uint8_t heard = 0;          // how many letters he has told you of

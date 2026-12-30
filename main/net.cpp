@@ -46,6 +46,8 @@ static Brain brain;
 static Form form;
 static News news;
 static bool fresh;
+static char tune[TUNE_TEXT];  // for his guitar
+static bool tune_new;
 static char scan_json[2048] = "[]";
 
 static std::atomic<int> pending{0}, guests{0}, reason{0};
@@ -105,13 +107,14 @@ static esp_err_t on_settings(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
   Settings s;
   Brain b;
-  { Hold h; s = cur; b = brain; }
-  char ssid[6 * 33], place[6 * 64], out[840];
-  if (!json_text(s.ssid, ssid, sizeof ssid) || !json_text(s.place, place, sizeof place)) return ESP_FAIL;
+  static char song[TUNE_TEXT], quoted[2 * TUNE_TEXT + 3], out[840 + sizeof quoted];  // one server task
+  { Hold h; s = cur; b = brain; memcpy(song, tune, sizeof song); }
+  char ssid[6 * 33], place[6 * 64];
+  if (!json_text(s.ssid, ssid, sizeof ssid) || !json_text(s.place, place, sizeof place) || !json_text(song, quoted, sizeof quoted)) return ESP_FAIL;
   char host[sizeof b.host + 16];
   brain_url(b, host, sizeof host);
-  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"claude\":%d,\"bright\":%d,\"sleep\":%d,\"brain\":\"%s\",\"paired\":%s}", ssid,
-           s.pass[0] ? "true" : "false", place, s.sound, s.claude, s.bright, s.sleep, host, b.token[0] && !refused ? "true" : "false");
+  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"claude\":%d,\"bright\":%d,\"sleep\":%d,\"brain\":\"%s\",\"paired\":%s,\"tune\":%s}", ssid,
+           s.pass[0] ? "true" : "false", place, s.sound, s.claude, s.bright, s.sleep, host, b.token[0] && !refused ? "true" : "false", quoted);
   return json(r, out);
 }
 static esp_err_t on_photos(httpd_req_t *r) {
@@ -169,7 +172,7 @@ static void order(Do what, int code = 0) {
 static esp_err_t on_save(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
   if (step == Step::Busy) return refuse(r, "409 Conflict");
-  char body[1024];
+  static char body[1024 + 3 * TUNE_TEXT], song[TUNE_TEXT];  // one server task
   if (r->content_len == 0 || r->content_len > sizeof body) return refuse(r, "413 Content Too Large");
   for (size_t got = 0; got < r->content_len;) {
     const int n = httpd_req_recv(r, body + got, r->content_len - got);
@@ -179,7 +182,9 @@ static esp_err_t on_save(httpd_req_t *r) {
   Form f;
   { Hold h; f.s = cur; f.brain = brain; }
   if (!parse_form(body, r->content_len, f)) return refuse(r, "400 Bad Request");
-  { Hold h; form = f; }
+  const int sung = form_tune(body, r->content_len, song);
+  if (sung < 0) return refuse(r, "422 Unprocessable Content");
+  { Hold h; form = f; if (sung) { tune_new |= strcmp(tune, song) != 0; memcpy(tune, song, sizeof tune); } }
   step = Step::Busy;
   order(Do::Save);
   return json(r, "{}");
@@ -521,7 +526,8 @@ static void net_task(void *) {
   }
 }
 
-void net_start(const Settings &s, const Brain &b) {
+void net_start(const Settings &s, const Brain &b, const char *song) {
+  strlcpy(tune, song, sizeof tune);
   cur = s;
   brain = b;
   bits = xEventGroupCreate();
@@ -556,6 +562,13 @@ Frame net_mail(Mail &m) {
   if (!xQueueReceive(letters, &l, 0)) return Frame::Other;
   m = l.m;
   return l.what;
+}
+bool net_tune(char out[TUNE_TEXT]) {
+  Hold h;
+  if (!tune_new) return false;
+  tune_new = false;
+  memcpy(out, tune, sizeof tune);
+  return true;
 }
 bool net_news(News &n) {
   Hold h;

@@ -344,7 +344,7 @@ static void go(Game &g, const Input &in) {
     visit(g, false, g.l.sweet);
     if (!on_date(g)) { g.refuse = 1.4f; say(g, Sound::No); }
   } else if (g.pick == Go::Guitar) {
-    if (g.hobby_t == 0 || g.hobby != Hobby::Guitar) { pack_up(g); play(g, Hobby::Guitar); }
+    if (g.hobby_t == 0 || g.hobby != Hobby::Guitar) { pack_up(g); play(g, Hobby::Guitar, in.own); }
   } else if (g.pick != Go::Dance) {
     g.hobby_t = 0;
     if (g.door == 0 || g.pick != Go::Door) g.errand = g.pick;

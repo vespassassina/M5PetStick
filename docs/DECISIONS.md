@@ -1,5 +1,11 @@
 # Decisions
 
+- 2026-12-30: The guitar plays tunes older than copyright (Ode to Joy,
+  Greensleeves, Für Elise). A pop song's melody is somebody's, and this repo is
+  public, so none goes in it. You paste your own as ringtone text on the setup
+  page; it stays on the stick. Bad text is refused with the reason and the old
+  tune is kept.
+
 - 2026-12-30: The picture comes close to him, twice as big, when you touch him
   and while his hands are busy: eating, cooking, painting. After 8 s it goes
   back. It stays wide when he needs the view: fishing, the ball, the kite, a

@@ -767,6 +767,33 @@ static void parties() {  // S8.4
   Input ny = i; ny.now = {2026, 12, 31, 18, 0}; ny.hour = 17; g = schooled(4, ny); run(g, ny, 3); CHECK(g.party == 0); ny.hour = 18; run(g, ny, 3); CHECK(g.feast && g.l.year == 2026);
   run(g, ny, 30); CHECK(g.party == 0); run(g, ny, 60); CHECK(g.party == 0); ny.now.y = 2027; run(g, ny, 2); CHECK(g.feast);  // once a year
 }
+static void songs() {  // S4.11
+  Song s;
+  CHECK(read_song("x:d=4,o=5,b=120:a4,8p,c#.,d.6,2h", s) && s.count == 5 && s.n[0].hz == 440 && s.n[0].ms == 500 && s.n[1].hz == 0 && s.n[1].ms == 250);
+  CHECK(s.n[2].hz == 554 && s.n[2].ms == 750 && s.n[3].hz == 1175 && s.n[3].ms == 750 && s.n[4].hz == 988 && s.n[4].ms == 1000);
+  CHECK(read_song(" X : D=8, O=4 , B=60 :\r\n C , E,G, C5\n", s) && s.count == 4 && s.n[0].hz == 523 && s.n[3].hz == 1047 && s.n[0].ms == 500);  // up one octave, all of it
+  CHECK(std::fabs(song_length(s) - 2) < .001f && song_hz(s, 0) == 523 && song_hz(s, .495f) == 0 && song_hz(s, .5f) == s.n[1].hz && song_hz(s, 2.1f) == 0 && song_hz(s, -1) == 0);
+  CHECK(song_at(s, .1f) == 0 && song_at(s, 1.9f) == 3 && song_at(s, 2.1f) == -1);
+  const char *bad[] = {"", "hello", "x:", "x::", "x:d=4", "x:d=3:a,a,a", "x:b=0:a,a", "x:b=99999999999999:a", "x:o=9:a", "x:d=4,b=100:a,j,b", "x::a9,a", "x::5a,a", "x::a a", "x:b=60:p,p,p", "x:b=900:a", "x:b=25,d=1:a,a,a,a,a,a,a,a,a,a", "x:d=:a", "x::\xff\xfe,a", "x::a#", "a=b&c"};
+  for (const char *b : bad) { CHECK(!read_song(b, s) && s.count == 0 && song_length(s) == 0); }
+  CHECK(!read_song(nullptr, s));
+  std::string many = "x:d=32,b=900:"; for (int k = 0; k < NOTES; k++) many += k ? ",a" : "a";
+  CHECK(read_song(many.c_str(), s) && s.count == NOTES); CHECK(!read_song((many + ",a").c_str(), s)); CHECK(!read_song((many + std::string(TUNE_TEXT, ' ')).c_str(), s));
+  unsigned seed = 7;
+  const std::string seedy = "x:d=8,o=5,b=200:e6,d#6,4a.,p,c";
+  for (int k = 0; k < 20000; k++) { std::string t = seedy; for (int j = 0; j < 3; j++) { seed = seed * 1103515245 + 12345; t[(seed >> 8) % t.size()] = char(seed >> 20); } if (read_song(t.c_str(), s)) CHECK(s.count > 0 && s.count <= NOTES && song_length(s) <= 90.1f); }
+  for (int k = 0; k < FREE_TUNES; k++) { const Song &f = free_tune(k); CHECK(f.count > 20 && song_length(f) > 8 && song_length(f) < 25); for (int j = 0; j < f.count; j++) CHECK(f.n[j].hz == 0 || (f.n[j].hz >= 395 && f.n[j].hz <= 5000)); }
+  Input i = day(14); Game g = schooled(8, i);
+  for (int k = 0; k < 9; k++) { g.l.hobby[int(Hobby::Guitar)] = uint8_t(k); play(g, Hobby::Guitar); CHECK(g.strum && g.song == &free_tune(k < 3 ? 0 : k < 6 ? k % 2 : k % 3)); }  // he learns
+  Song own; CHECK(read_song("mine:d=4,b=60:c,d,e", own)); i.own = &own; g.strum = false; g.hobby_t = 0; go(g, Go::Guitar, i);
+  CHECK(g.strum && g.song == &own && g.hobby_t > 2 && g.hobby_t <= 3.5f);
+  own.count = 0; play(g, Hobby::Guitar, &own); CHECK(g.song != &own);
+}
+static void tune_box() {
+  char t[TUNE_TEXT]; auto f = [&](const std::string &b) { return form_tune(b.data(), b.size(), t); };
+  CHECK(f("ssid=a&place=b") == 0 && !*t); CHECK(f("x=1&tune=") == 1 && !*t); CHECK(f("ssid=a&tune=My+song%3Ad%3D4%2Cb%3D60%3Ac%2Cd&place=b") == 1 && !strcmp(t, "My song:d=4,b=60:c,d"));
+  CHECK(f("tune=hello") == -1 && !*t); CHECK(f("tune=%C3%A8%3Ab%3D60%3Ac%2Cd") == -1); CHECK(f("tune=%0") == -1); CHECK(f("tune=a:b=60:c,d" + std::string(600, '+')) == -1); CHECK(f("neptune=1") == 0);
+}
 static void hobbies() {  // S8.5
   const Input i = day(14), eve = day(20); const Go all[] = {Go::Garden, Go::Kite, Go::Paint, Go::Guitar, Go::Stars, Go::Fly}; const int from[] = {1, 1, 2, 2, 3, 4};
   const float days[] = {.5f, 2, 4, 8, 20, 40};
@@ -775,7 +802,7 @@ static void hobbies() {  // S8.5
   for (int h = 0; h < 5; h++) {
     Game g = schooled(8, eve); g.fun = 50; const Hobby is = h == 0 ? Hobby::Garden : h == 1 ? Hobby::Kite : h == 2 ? Hobby::Paint : h == 3 ? Hobby::Guitar : Hobby::Stars;
     if (h == 3) go(g, all[h], eve); else walk_in(g, all[h], eve);
-    CHECK(g.hobby_t > 11 && g.hobby == is && g.inside == (h == 2)); g.touched = false; run(g, eve, 13);
+    CHECK(g.hobby_t > 11 && g.hobby == is && g.inside == (h == 2)); g.touched = false; CHECK(g.strum == (h == 3)); run(g, eve, 14);
     CHECK(g.hobby_t == 0 && g.l.hobby[int(is)] == 1 && g.fun < 36 && g.touched && g.l.paints == (h == 2));
   }
   Game g = schooled(8, i); g.inside = true; CHECK(!outdoors(g, Go::Party)); g.inside = false; CHECK(outdoors(g, Go::Party));  // a storm spoils only the one outside
@@ -849,7 +876,7 @@ static void scenery() {  // each new thing can be seen, by day and by night, and
     int px = 0;
     for (size_t j = 0; j < a.size(); j++) px += a[j] != b[j];
     CHECK((px > 80) == (hour == 22));
-    for (int k = 0; k < HOBBIES - 1; k++) { q = g; q.hobby = Hobby(k); q.hobby_t = 6; CHECK(differ(q, g)); r = q; r.hobby_t = 3; CHECK(differ(q, r) == (k != int(Hobby::Kite) && k != int(Hobby::Guitar))); }  // you see it getting done
+    for (int k = 0; k < HOBBIES - 1; k++) { q = g; q.hobby = Hobby(k); q.hobby_t = 6; CHECK(differ(q, g)); r = q; r.hobby_t = 3; CHECK(differ(q, r) == (k != int(Hobby::Kite))); }  // you see it getting done
     q = g; q.hobby = Hobby::Kite; q.hobby_t = 6; Input t = i, u = i; t.tilt = .8f; u.tilt = -.8f; CHECK(pic(q, t) != pic(q, u));
     r = q; q.hunger = 95; CHECK(!differ(q, r));  // he asks for nothing while he plays
     q = g; q.x = GARDEN; r = q; r.l.hobby[int(Hobby::Garden)] = 1; CHECK(differ(q, r)); q = r; q.l.hobby[int(Hobby::Garden)] = 200; CHECK(differ(q, r));
@@ -1058,6 +1085,6 @@ int main() {
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
-  stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
+  stages(); school(); ship(); company(); parties(); songs(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
   puts("all tests passed");
 }

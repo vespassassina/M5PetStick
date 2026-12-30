@@ -39,6 +39,7 @@ constexpr float FEAST = 20, HOBBY_TIME = 12, FLIGHT = 30, LANDING = 3;  // secon
 constexpr int FLY_STARS = 20;
 constexpr int FOND = 4, DATES = 3, EGG_DAYS = 2;  // visits before he falls in love, dates before a wedding, days before an egg
 struct Game;
+struct Song;
 struct Input;
 enum class Go : uint8_t;
 enum class Scene : uint8_t;
@@ -61,9 +62,10 @@ int friends(const Game &g);
 int closeness(const Game &g, Kin k);                 // visits so far
 void company(Game &g, const Input &in, float dt);    // friends come, play and go
 void visit(Game &g, bool night, Kin who);
-void play(Game &g, Hobby h);
+void play(Game &g, Hobby h, const Song *own = nullptr);   // own: your tune, for the guitar
 void playing(Game &g, float dt);
 bool pastime(Game &g, const Input &in);              // he picks one himself
+int tunes_known(const Game &g);                         // 1..FREE_TUNES, more as he plays
 int knack(const Game &g, Hobby h);                   // 0..2, how good he is at it
 bool flies(const Game &g);                           // this trip is by plane, not by boat
 bool in_town(const Game &g);                         // he is there: time for a photo

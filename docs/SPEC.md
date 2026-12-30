@@ -67,6 +67,7 @@ Not confirmed on the device: tilt direction, sound.
 - S4.8 Pictures. Hold B 0.6 to 3 s and let go: a picture of the moment, without menus. He takes his own after 6 minutes together, then every 2 hours, and of a first fish and a city. 48 are kept. Full, his oldest goes; yours are never replaced by his.
 - S4.9 The album is on the bottom button: A older, B newer, C closes. The setup page shows the same pictures and saves one as a PNG with its date.
 - S4.10 A touch brings the picture close to him, twice as big, within half a second. 8 s without one and the island is back. Close while he eats, cooks, reads, paints, gardens or plays guitar. Wide for fishing, the ball, the kite, a slide, a party and the bottom menu.
+- S4.11 With the guitar he plays a real tune: one of three free ones, or yours. Yours is ringtone text (RTTTL) pasted on the setup page, kept on the stick, sent nowhere.
 
 ## Sprint 5: AgentChan and StackChan
 - S5.1 The setup page (S2.15) also takes the brain's address and the desk code. Nothing is compiled in. The code is used once; a new address forgets the token, an empty one forgets the brain.

@@ -52,7 +52,7 @@ dialog::backdrop { background: var(--bg); opacity: .92; }
   <button class="btn btn-ghost icon" id="info" type="button" aria-label="About" aria-expanded="false" aria-controls="about">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg></button>
 </header>
-<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. AgentChan, if you add it, hears when he hatches, grows, sails, comes back, finds something or misses you. Claude, if on, shows him what the Claude desktop app does: working, waiting for you, done. Bluetooth, on USB power only. The stick keeps the counts and no words, and approves nothing. To connect, turn on Developer Mode in the app, open Hardware Buddy and type the code the stick shows. Your Wi-Fi password stays on the stick. Photos stay on it too: to keep one, open it and hold a finger on it, or press save.</p>
+<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. AgentChan, if you add it, hears when he hatches, grows, sails, comes back, finds something or misses you. Claude, if on, shows him what the Claude desktop app does: working, waiting for you, done. Bluetooth, on USB power only. The stick keeps the counts and no words, and approves nothing. To connect, turn on Developer Mode in the app, open Hardware Buddy and type the code the stick shows. A guitar tune is ringtone text; he plays yours when he takes his guitar, and it stays on the stick. Your Wi-Fi password stays on the stick. Photos stay on it too: to keep one, open it and hold a finger on it, or press save.</p>
 <section id="photos" aria-label="Photos" hidden></section>
 <form id="form" novalidate>
   <div class="group">
@@ -86,6 +86,13 @@ dialog::backdrop { background: var(--bg); opacity: .92; }
       <label class="label" for="code">Desk code</label>
       <input class="input" id="code" maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
       <p class="error" id="e-code" role="alert" hidden></p>
+    </div>
+  </div>
+  <div class="group">
+    <div class="field">
+      <label class="label" for="tune">Guitar tune</label>
+      <input class="input" id="tune" maxlength="511" placeholder="Ringtone text (RTTTL)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p class="error" id="e-tune" role="alert" hidden></p>
     </div>
   </div>
   <div class="group">
@@ -156,6 +163,7 @@ async function load() {
   for (;;) try { old = await get('/settings'); break; } catch { await wait(1000); }
   $('place').value = old.place;
   $('brain').value = old.brain || '';
+  $('tune').value = old.tune || '';
   brain();
   for (const k of ['claude', 'sound', 'bright', 'sleep']) for (const r of document.getElementsByName(k)) r.checked = +r.value === old[k];
   networks([]);
@@ -221,14 +229,14 @@ async function follow() {
 }
 $('form').onsubmit = async e => {
   e.preventDefault();
-  for (const id of ['e-net', 'e-pass', 'e-place', 'e-brain', 'e-code', 'done', 'fail']) show(id);
+  for (const id of ['e-net', 'e-pass', 'e-place', 'e-brain', 'e-code', 'e-tune', 'done', 'fail']) show(id);
   if ($('net').value === OTHER && !ssid()) return show('e-net', 'Type the network name.');
   if (!ssid() && $('place').value.trim()) return show('e-net', 'The weather needs a Wi-Fi network.');
   const at = $('brain').value.trim(), code = $('code').value.trim();
   if (!ssid() && at) return show('e-net', 'AgentChan needs a Wi-Fi network.');
   if (at && !code && !(old.paired && at === old.brain)) { $('code').focus(); return show('e-code', 'Type the desk code from AgentChan.'); }
   if ($('pass').value && $('pass').value.length < 8) return show('e-pass', 'At least 8 characters.');
-  const f = new URLSearchParams({ ssid: ssid(), place: $('place').value.trim(), brain: at,
+  const f = new URLSearchParams({ ssid: ssid(), place: $('place').value.trim(), brain: at, tune: $('tune').value.trim(),
     utc: Math.floor(Date.now() / 1000), off: -60 * new Date().getTimezoneOffset() });
   if (at && code) f.set('code', code);
   if ($('pass').value && !open[ssid()]) f.set('pass', $('pass').value);
@@ -236,7 +244,10 @@ $('form').onsubmit = async e => {
   for (const k of ['claude', 'sound']) if (document.querySelector(`[name=${k}]:checked`).value === '1') f.set(k, 1);
   busy(true);
   try { await get('/save', { method: 'POST', body: f }); await follow(); old = await get('/settings').catch(() => old); if (old.paired) $('code').value = ''; brain(); network(); }
-  catch { show('fail', 'The stick did not take it. Try again.'); }
+  catch (e) {
+    if (e.message === '422') { $('tune').focus(); show('e-tune', 'He cannot read this tune, so nothing was saved. Paste ringtone text of up to 90 s, like name:d=4,o=5,b=120:c,d,e,f'); }
+    else show('fail', 'The stick did not take it. Try again.');
+  }
   busy(false);
 };
 $('net').onchange = () => { picked = true; network(); };

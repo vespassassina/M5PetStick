@@ -118,6 +118,14 @@ B or C stops.
 
 He takes his own too: after some time together, for a new kind of fish, in a city. There is room for 48. When it is full his oldest goes first. He never writes over yours. The stick sends no picture anywhere by itself.
 
+### Teach him a tune
+
+1. Hold A for 3 s and open the setup page.
+2. Paste a ringtone text (RTTTL) under Guitar tune. Save.
+3. Bottom button, Guitar. He plays yours.
+
+Empty box: he plays Ode to Joy, Greensleeves or Für Elise.
+
 ### Travel
 <img src="docs/img/postcard.png" width="360" alt="A postcard from Tokyo">
 

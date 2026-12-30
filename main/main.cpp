@@ -141,10 +141,20 @@ static Sound said;
 static uint32_t phrase;
 static int64_t said_at;
 static int note;
+static const Song *volatile strummed;  // the guitar: nothing else sounds meanwhile
 
 static void sing(void *) {
   xSemaphoreTake(mouth, portMAX_DELAY);
-  if (said != Sound::None) {
+  if (const Song *s = strummed) {
+    const float t = (esp_timer_get_time() - said_at) / 1e6f;
+    const int hz = song_hz(*s, t);
+    if (hz != note) hz ? tone_on(hz) : tone_off();
+    note = hz;
+    if (t >= song_length(*s)) {
+      strummed = nullptr;
+      esp_timer_stop(singing);
+    }
+  } else if (said != Sound::None) {
     const float t = (esp_timer_get_time() - said_at) / 1e6f;
     const int hz = voice(said, g.species, phrase, t);
     if (hz != note) hz ? tone_on(hz) : tone_off();
@@ -160,6 +170,7 @@ static void hush() {
   esp_timer_stop(singing);  // an error only says it was not running
   xSemaphoreTake(mouth, portMAX_DELAY);
   said = Sound::None;
+  strummed = nullptr;
   note = 0;
   tone_off();
   xSemaphoreGive(mouth);
@@ -174,6 +185,15 @@ static void play(Sound s) {
   xSemaphoreGive(mouth);
   ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_start_periodic(singing, 10000));
 }
+static void strum(const Song *s) {
+  hush();
+  if (!s || !S.sound) return;
+  xSemaphoreTake(mouth, portMAX_DELAY);
+  said_at = esp_timer_get_time();
+  strummed = s;
+  xSemaphoreGive(mouth);
+  ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_start_periodic(singing, 10000));
+}
 static void voice_init() {
   mouth = xSemaphoreCreateMutex();
   esp_timer_create_args_t t = {};
@@ -181,6 +201,27 @@ static void voice_init() {
   t.name = "voice";
   configASSERT(mouth);
   ESP_ERROR_CHECK(esp_timer_create(&t, &singing));
+}
+
+// ---- the tune you gave him
+
+static char own_text[TUNE_TEXT];
+static Song own;
+static void use_tune() {
+  if (g.song == &own && g.hobby_t > 0 && g.hobby == Hobby::Guitar) { hush(); g.hobby_t = 0; }  // not while he plays it
+  in.own = read_song(own_text, own) ? &own : nullptr;
+}
+static void load_tune() {
+  size_t len = sizeof own_text;
+  if (!get_blob("tune", own_text, len) || len != sizeof own_text) own_text[0] = 0;
+  own_text[TUNE_TEXT - 1] = 0;
+  use_tune();
+}
+static void read_tune() {
+  if (!net_tune(own_text)) return;
+  use_tune();
+  set_blob("tune", own_text, sizeof own_text);
+  ESP_LOGI(TAG, "a tune of %d notes", own.count);
 }
 
 // ---- network
@@ -313,7 +354,8 @@ extern "C" void app_main() {
   g.rng = esp_random() | 1;
   load();
   read_battery(true);
-  net_start(S, B);
+  load_tune();
+  net_start(S, B, own_text);
 
   Rest rest;
   bool dark = false, unlit = true, swallow = true, was_c = false;
@@ -399,7 +441,7 @@ extern "C" void app_main() {
       active = hand = now;
       idle_max = S.sleep * SEC;
     }
-    if (g.screen == Screen::Setup || g.casts > 0) active = now;  // stays lit while he fishes
+    if (g.screen == Screen::Setup || g.casts > 0 || strummed) active = now;  // stays lit while he fishes or you hear him play
     if (now - minute > 60 * SEC) {
       read_battery(false);
       ESP_LOGI(TAG, "slowest picture %d us", slowest);
@@ -411,6 +453,7 @@ extern "C" void app_main() {
       hour = now;
     }
     read_news(dark_since);
+    read_tune();
     read_clock();
     keep_fresh();
     feel_usb();
@@ -458,8 +501,13 @@ extern "C" void app_main() {
     }
     if (g.shot != Snap::None && !off) take(fb);
     turn_page();
+    if (strummed && !(g.hobby_t > 0 && g.hobby == Hobby::Guitar)) hush();
+    if (g.strum) {
+      if (audible((now - touch) / 1e6f)) strum(g.song);
+      g.strum = false;
+    }
     if (g.sound != Sound::None) {
-      if (audible((now - touch) / 1e6f)) play(g.sound);
+      if (audible((now - touch) / 1e6f) && !strummed) play(g.sound);
       g.sound = Sound::None;
     }
     if ((g.touched && now - saved > 2 * SEC) || now - saved > 60 * SEC) {
