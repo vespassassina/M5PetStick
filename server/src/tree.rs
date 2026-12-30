@@ -245,7 +245,7 @@ fn notes(app: &App, slug: &str, night: &Night, twigs: &[Twig], pictures: &[Pictu
 }
 
 const SLIDE: &str = r#"<script>
-const f=document.querySelector('.slide');if(f){f.querySelector('button').hidden=true;f.d.onchange=()=>f.submit()}
+const f=document.querySelector('.slide');if(f){const b=f.querySelector('button');if(b)b.hidden=true;if(f.d)f.d.onchange=()=>f.submit()}
 </script>"#;
 
 pub async fn page(State(app): State<App>, Path(slug): Path<String>, Query(q): Query<HashMap<String, String>>) -> Response {

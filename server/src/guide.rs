@@ -76,8 +76,9 @@ fn line(cell: usize, (name, what): Entry) -> String {
 /// `state` is the last thing his stick said; `album` is whether there is a picture of him.
 pub fn aside(state: Option<&Value>, album: bool) -> String {
     let has = state.and_then(|s| s["has"].as_u64()).unwrap_or(BASICS) | u64::from(album) << 16;
-    let mut out = String::from(r#"<aside class="guide card"><h3>Menus</h3>"#);
-    out.push_str("<small>The side button picks a tool, the front button opens it, then does it. The arrow goes back.</small>");
+    let mut out = String::from(
+        r#"<aside class="guide card"><details class="guide-box" open><summary class="guide-summary"><h3>Menus</h3><span class="badge">Guide</span></summary><div class="guide-body"><small>Side picks a tool, front opens it. Arrow goes back.</small>"#,
+    );
     let mut cell = ITEMS_AT;
     for (t, (tool, things)) in TOOLS.into_iter().enumerate() {
         out.push_str(&format!(r#"<section><ul class="tool">{}</ul><ul>"#, line(t, tool)));
@@ -87,12 +88,12 @@ pub fn aside(state: Option<&Value>, album: bool) -> String {
         }
         out.push_str("</ul></section>");
     }
-    out.push_str("<section><h4>Together</h4><small>The bottom button shows these, the front button does one.</small><ul>");
+    out.push_str("<section><h4>Together</h4><small>Bottom button shows these, front does one.</small><ul>");
     for (i, entry) in TOGETHER.into_iter().enumerate() {
         if has >> (i + 1) & 1 == 1 {
             out.push_str(&line(ROW_AT + i, entry));
         }
     }
-    out.push_str("</ul></section><small>More turns up as he grows.</small></aside>");
+    out.push_str(r#"</ul></section><small>More turns up as he grows.</small></div></details><script>if(innerWidth<=900)document.querySelector('.guide-box')?.removeAttribute('open');</script></aside>"#);
     out
 }
