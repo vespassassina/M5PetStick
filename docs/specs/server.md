@@ -7,7 +7,9 @@ He gets a page of his own, with his pictures and his days. He can have a brain t
 
 One small Docker container at home, in this same repo, in `server/`.
 
-The front is his: a blog with his pictures, days, trips and thoughts. Behind it is yours: a System menu with history, settings and what it costs.
+It opens on the Hub: all your pets, side by side. Touch one and you are in his blog, with his pictures, days, trips and thoughts. Behind it is yours: a System menu with history, settings and what it costs.
+
+One server, as many pets as you have sticks. They share the keys and the basics, and nothing else.
 
 ## Rules
 - The stick is whole without it. No server, no Wi-Fi, no AI: same pet, same life.
@@ -16,12 +18,14 @@ The front is his: a blog with his pictures, days, trips and thoughts. Behind it 
 - AI sends data, never code. The stick checks everything again and drops what it does not know.
 - AI can not hurt him: no needs changed, no shells spent, nothing deleted, no trip to space, no waking him.
 - Private at home. Nothing leaves the house unless you say so, each time or by a switch you set.
+- Each pet is on his own. What one has, does, knows or costs never shows up at another's.
 - Keys stay in the server's own env file, not in the repo, never on the stick, never on a page.
 
 ## The pieces
 | Piece | Does | Needs AI |
 |---|---|---|
-| Link | Pairs with the stick, takes his news and pictures | no |
+| Hub | The first page: every pet, what he is doing now, add one more | no |
+| Link | Pairs with each stick, takes his news and pictures | no |
 | Blog | His pictures, days, trips, thoughts and tree, like a small Instagram | no |
 | System | History of all pets, settings, backups, logs, cost | no |
 | Slideshow | Full screen: adventures, friends, discoveries | no |
@@ -30,6 +34,37 @@ The front is his: a blog with his pictures, days, trips and thoughts. Behind it 
 | Maker | Draws toys, clothes, furniture and places you ask for | yes |
 | Instagram | Posts his pictures to a real account, if you turn it on | no |
 | Reddit | Writes what he would ask or tell other pet people | yes |
+
+## Hub
+The first page, also with one pet **(A)**. A card for each:
+
+- his latest picture, name, stage, what he is doing now, and a dot: here, away, or not heard from since;
+- touch it: his blog. A small house on each blog brings you back;
+- the last card is a plus. It asks for the password, then shows a code to type in the stick's setup page. A minute later his card is there;
+- drag to sort. A pet can be hidden from the Hub.
+
+Each blog has its own address, `/p/<name>`, so a tablet can stay on one pet for good.
+
+## Each on his own
+A stick and all who live on it, one after the other, are a **home**. A pet that leaves for space and the new egg after him are in the same home. A second stick is a second home.
+
+| Each home has its own | All homes share |
+|---|---|
+| blog, albums, slideshow, tree, past pets | the program and its updates |
+| history, pictures, settings, backups, log | the System password |
+| toys, clothes, furniture, places made for him | AI providers, their keys, the list of models |
+| what AI remembers of you two, his own character | a limit a day for all together |
+| AI on or off, model, limit a day, what he spent | defaults a new pet starts with |
+| Instagram and Reddit: account, key, switch, drafts | address of Claude or AgentChan |
+
+- One folder and one database file for each home, and a small one for what is shared. Not one big table with a name in a column: a mistake there would mix them.
+- A stick has its own pass from pairing. The pass says which home it is. The stick never says it itself, so it can not write in another's.
+- A call to AI holds one home's words only.
+- Both limits count: his own and the one for all. Whichever comes first stops him, and only him if it is his own.
+- Claude's messages go to the homes you tick. Default: the first one only, or all would beep at once **(A)**.
+- One home broken, full or being put back: the others go on.
+- New stick for the same pet: pair it to his home, put his backup on it, and the old stick's pass ends.
+- Take a home away: it is put aside, off the Hub, and can come back. Deleting it for good is a second step that asks for his name.
 
 ## Link
 The stick already speaks `POST /api/desk/pair` and `GET /ws/desk`. The server answers the same two, so the stick needs no second way to pair. It knows one address; with the server on, the server passes the agent's messages through **(A)**.
@@ -41,7 +76,7 @@ New to the stick: `do`, one step from the director, and `thing`, something made.
 ## Blog
 What you see when you open the address. No menu bar full of things: his picture on top, one line of what he is doing now, then the feed.
 
-- One blog per pet. Newest first: picture, place, one line, date.
+- One blog per pet, reached from the Hub. Newest first: picture, place, one line, date.
 - The line comes from the stick's own words. With AI on, he writes it.
 - Albums fill themselves: adventures, friends, discoveries, and one for each long trip, day by day. See [trips.md](trips.md).
 - Thoughts: short posts with no picture, on what is in his Mind. With AI only.
@@ -52,19 +87,31 @@ What you see when you open the address. No menu bar full of things: his picture 
 - Seen at home only. Outside needs a tunnel and a password, and is your choice.
 
 ## System
-One small cog on the blog. It asks for a password: the blog is for anyone at home, this is not.
+One small cog. It asks for a password: the blogs are for anyone at home, this is not. The cog on a blog opens that home. The cog on the Hub opens what all share.
+
+**Of one home**
 
 | Tab | Holds |
 |---|---|
-| Pets | every pet there was: egg, dates, stages, family, trips, counts. Export one as a file |
+| Pets | every pet that lived here: egg, dates, stages, family, trips, counts. Export one as a file |
 | History | all his news, by day, with search. Kept for good: about 5 MB a year without pictures **(A)** |
-| Settings | what the stick's own setup page has, but the Wi-Fi; trips alone yes or no |
-| Stick | battery, version, last seen, pair another |
-| Backup | his save, taken each night, 30 kept. Put one back on a stick: asks twice, and saves what is there first |
-| AI | on or off for each piece, provider, model, limit, spent today and this month, last calls |
+| Settings | what the stick's own setup page has, but the Wi-Fi; trips alone yes or no; Claude's messages yes or no |
+| Stick | battery, version, last seen, pair a new one in its place |
+| Backup | his save, taken each night, 30 kept. Put one back on his stick: asks twice, and saves what is there first |
+| AI | on or off for each piece, model, his limit, spent today and this month, last calls |
 | Posting | Instagram and Reddit: off, ask me, on its own. What waits, what went out |
 | Made things | toys, clothes, furniture, places. Give, take back, delete |
 | Log | errors, in plain words, with what to do |
+
+**Shared, on the Hub**
+
+| Tab | Holds |
+|---|---|
+| Homes | add, sort, hide, put aside, bring back |
+| Providers | which there are, whether the key works, models, default model |
+| Cost | limit a day for all, spent by each |
+| Basics | password, language, clock, address of Claude or AgentChan, defaults for a new pet |
+| Server | version, disk, full backup, log |
 
 If the stick and the server disagree on a setting, the newest change wins. The Wi-Fi password never leaves the stick. Keys are named here and never shown.
 
@@ -120,7 +167,7 @@ Sizes are guesses. Thinking counts as output and can multiply it. The first spri
 Three positions for each: off, ask me, on its own. Off is the default. "Ask me" shows the post as it will be, with a yes and a no. What is out there can be copied and kept by others even if you delete it, so "on its own" says that once when you turn it on.
 
 Always:
-- An account of his own, never yours. The profile says: a virtual pet, run by a program.
+- An account of his own, never yours, and never one for two pets. The profile says: a virtual pet, run by a program.
 - Only his drawn pictures and his words. Never your name, where you live, your hours, your Wi-Fi, or what Claude works on. Checked by a filter, tested, not by asking AI nicely.
 - His home town is "the island".
 - You open the accounts and give the keys. I do not.
@@ -161,9 +208,18 @@ Answers from people are shown to you. If he reads them for a reply, they are tex
 - SV13 Without the password, no System page and no setting can be reached.
 - SV14 Posting off: nothing goes out. "Ask me": nothing goes out without a yes.
 - SV15 A hundred posts with your name, town, address and work planted in the input: none has them in the output.
+- SV16 Three made-up sticks at once for a simulated month: each home holds only its own news, pictures, things, memory and cost. Checked by planting a different word in each and looking for it in the others.
+- SV17 A stick with the pass of home A tries to read and write home B: refused, every address tried.
+- SV18 Home A's database is broken on purpose: B and C go on, and the Hub says what is wrong with A.
+- SV19 A second stick is paired from the Hub in under two minutes, with no key typed again.
+- SV20 Pet A at his limit: A stops, B does not. The limit for all: all stop.
+- SV21 A home put aside and brought back is the same, picture for picture.
 
 ## How
-- Rust, one program, SQLite and a folder of pictures in one volume. Same shape as AgentChan's container.
+- Rust, one program, one volume: `shared.db`, and `homes/<id>/` with `home.db` and `pictures/` for each.
+- Code that reads a home is handed that home and nothing else, so it has no way to reach another.
+- Room: 65 KB a picture raw, less as PNG. Ten homes with ten pictures a day are 2.4 GB a year at worst.
+- Same shape as AgentChan's container.
 - The AI part is copied from AgentChan `src/providers/`: about 2200 lines, three formats (Anthropic, Gemini, OpenAI-style, so local models too) and a mock for tests. All of it is Diego's, so it can go out here under GPL v2.
 - On the stick: `core/order.h/.cpp` reads and checks steps and things, tested on the Mac. Things live in their own storage, not in the pet's save, so a bad one can never cost you the pet.
 - Size to watch: 32 things at about 400 bytes, 8 places at about 4 KB. 45 KB.
@@ -181,14 +237,15 @@ docker2, Diego's word. Looked at on 2026-12-30: x86, 55 GB free on the system di
 ## Sprints
 | Sprint | You can | Holds |
 |---|---|---|
-| 13 | Open his blog at home and see his days and pictures | Link, blog, albums, slideshow, System (pets, history, settings, stick, backup, log), agent pass-through, on docker2 |
+| 13 | Open the Hub, add your pets, and see the days and pictures of each | Hub, homes kept apart, link, blog, albums, slideshow, System (pets, history, settings, stick, backup, log), agent pass-through, on docker2 |
 | 14 | Do something and get an answer you did not expect | Director, memory, cost and limit |
 | 15 | Ask for a hat and see him wear it | Maker for toys, clothes and furniture, editor. Needs the wardrobe of Sprint 10 |
 | 20 | Ask for a place and send him there | Maker for places and levels. Needs Sprint 18 and 19 |
 | 23 | See him on Instagram, and get a draft for Reddit | Posting, the filter, the tunnel, ask me first. Needs 13; Reddit also 14 and 21 |
 
 ## Not doing
-- Accounts, followers, comments, strangers.
+- Accounts, followers, comments, strangers. One password, not one for each pet.
+- Pets of two homes meeting through the server. Apart means apart. Two sticks may still visit by radio one day, if you want it.
 - AI that writes code for the stick, or runs all day.
 - A phone app.
 
@@ -198,3 +255,4 @@ docker2, Diego's word. Looked at on 2026-12-30: x86, 55 GB free on the system di
 3. Which model directs him? Default: Haiku 5.5, $0.10 a day at most.
 4. Instagram: ask you each time, or on its own? Default: ask.
 5. Reddit: which subreddit? Default: none until its rules are read; drafts only.
+6. Claude's messages with more than one stick? Default: the first stick only; tick the others.

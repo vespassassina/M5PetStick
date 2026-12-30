@@ -1,5 +1,11 @@
 # Decisions
 
+- 2026-12-30: The pet server opens on a Hub and holds many pets (Diego). Each is
+  fully apart; they share providers, keys and basics only. How: one folder and
+  one database per stick, and the stick's own pass says which. A name in a
+  column was turned down, since one forgotten filter would mix two pets.
+  Instagram and Reddit accounts are per pet, not shared.
+
 - 2026-12-30: The pet server goes on docker2, in an apps folder, when Sprint 13
   is green (Diego). The front is the pet's blog; history, settings and the rest
   sit behind a password in System.
