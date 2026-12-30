@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS shots(id INTEGER PRIMARY KEY, gen INTEGER, seq INTEGE
   place TEXT, line TEXT, album TEXT, hidden INTEGER DEFAULT 0, gone INTEGER DEFAULT 0, UNIQUE(seq, sum));
 CREATE TABLE IF NOT EXISTS saves(id INTEGER PRIMARY KEY, at INTEGER, day TEXT, hex TEXT, why TEXT);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS trees(gen INTEGER, day TEXT, n INTEGER, data TEXT, PRIMARY KEY(gen,day));
 ";
 
 pub struct Home {
@@ -73,6 +74,13 @@ pub struct Save {
     pub id: i64,
     pub at: i64,
     pub why: String,
+}
+
+/// His tree as it was one night. `n` is the day of his life then.
+pub struct Night {
+    pub day: String,
+    pub n: i64,
+    pub data: String,
 }
 
 /// A shot as the stick describes it, before its pixels arrive.
@@ -146,6 +154,30 @@ impl Home {
 
     pub fn pet(&self) -> Res<Option<Pet>> {
         Ok(self.pets()?.into_iter().next())
+    }
+
+    /// Which of the pets here has this number; 0, a pet with none, is the one here now.
+    pub fn gen_of(&self, uid: i64) -> Res<Option<i64>> {
+        if uid == 0 {
+            return Ok(Some(self.gen()?));
+        }
+        Ok(self.db.query_row("SELECT gen FROM pets WHERE uid=?", [uid], |r| r.get(0)).optional()?)
+    }
+
+    /// One tree a night, kept for good: the last of a day wins.
+    pub fn keep_tree(&self, gen: i64, day: &str, n: i64, data: &str) -> Res<()> {
+        self.db.execute(
+            "INSERT INTO trees VALUES(?1,?2,?3,?4) ON CONFLICT(gen,day) DO UPDATE SET n=?3, data=?4",
+            params![gen, day, n, data],
+        )?;
+        Ok(())
+    }
+
+    /// Oldest first.
+    pub fn trees(&self, gen: i64) -> Res<Vec<Night>> {
+        let mut q = self.db.prepare("SELECT day,n,data FROM trees WHERE gen=? ORDER BY day")?;
+        let rows = q.query_map([gen], |r| Ok(Night { day: r.get(0)?, n: r.get(1)?, data: r.get(2)? }))?.collect::<Result<_, _>>()?;
+        Ok(rows)
     }
 
     fn gen(&self) -> Res<i64> {

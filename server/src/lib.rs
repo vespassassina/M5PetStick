@@ -8,6 +8,7 @@ mod link;
 mod pages;
 mod store;
 mod system;
+pub mod tree;
 
 pub use app::{App, HomeRow};
 pub use store::{now, Home, Res};
@@ -24,6 +25,7 @@ pub fn router(app: App) -> Router {
         .route("/style.css", get(html::style))
         .route("/p/{slug}", get(pages::blog))
         .route("/p/{slug}/pics", get(pages::pictures))
+        .route("/p/{slug}/tree", get(tree::page))
         .route("/p/{slug}/show", get(pages::show))
         .route("/p/{slug}/pic/{file}", get(pages::picture))
         .route("/login", get(system::login_page).post(system::login))

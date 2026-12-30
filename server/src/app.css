@@ -46,3 +46,27 @@ select.input { appearance: auto; }
 .ticks, .hours { flex-basis: 100%; }
 .ticks { display: grid; gap: var(--space-1); }
 .hours .input { width: 6rem; }
+
+.grown { display: grid; gap: var(--space-3); }
+.grown > h3 { text-align: center; }
+.tree { width: 100%; height: auto; }
+.tree .wood { fill: none; stroke: var(--text-muted); stroke-linecap: round; }
+.tree .bud { fill: var(--success); }
+.tree .seed { fill: var(--text-muted); }
+.tree text { fill: var(--text-muted); font-size: var(--fs-sm); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: var(--space-1); }
+/* The picture shrinks with the screen; the limb names must not. */
+@media (max-width: 600px) { .grown > .tree text { font-size: var(--fs-lg); } }
+.tree .touch { fill: transparent; }
+.tree .flower { fill: var(--accent); color: var(--accent); }
+.tree .flower .heart { fill: var(--warning); }
+.tree .thorn { fill: var(--danger); }
+.tree .leaf { fill: var(--success); }
+.tree a:hover .touch, .tree a:focus .touch { fill: var(--surface-active); }
+.slide { justify-content: center; text-align: center; }
+.slide [hidden] { display: none; }
+.slide input[type="range"] { flex: 1; min-width: 8rem; max-width: 24rem; accent-color: var(--accent); }
+.twig-note { display: none; max-width: 24rem; width: 100%; margin: 0 auto; gap: var(--space-2); }
+.twig-note:target { display: grid; }
+.twig-note .flower { color: var(--accent); }
+.twig-note .thorn { color: var(--danger); }
+.twig-note .leaf { color: var(--success); }
