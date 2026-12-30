@@ -89,7 +89,7 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [ ] **Sprint 21: who he is.** Tastes, skills, a mind of his own, and the tree on his blog. Spec in [specs/personality.md](specs/personality.md). The tree page needs 13.
 - [ ] **Sprint 22: long trips.** Days in the Alps, Sardinia, Rome and Pisa, with pictures. Spec in [specs/trips.md](specs/trips.md). Needs 21.
 - [ ] **Sprint 23: out in the world.** Real Instagram if you turn it on, drafts for Reddit. Needs 13, 14 and 21.
-- [ ] **Sprint 24: he writes to you.** Postcards and big days on your phone, by Telegram, ntfy, mail or Discord, and you can write back. Browser later, it needs HTTPS. Needs 13.
+- [x] **Sprint 24: he writes to you.** Postcards and big days on your phone, by Telegram, ntfy, mail or Discord, and you can write back on Telegram. Tried against fake services only. Browser later, it needs HTTPS.
 - [x] **Sprint 25: his own way.** Food, petting and toy menus, tastes, quirks, he learns from praise. No more shaking for food. Spec in [specs/habits.md](specs/habits.md).
 
 Suggested order: 13, 24, 21, 22, 10, 16, 14, 23, 17, 15, 18, 19, 20.

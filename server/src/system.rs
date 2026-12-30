@@ -34,23 +34,23 @@ impl FromRequestParts<App> for Admin {
     }
 }
 
-fn button(word: &str, class: &str) -> String {
+pub(crate) fn button(word: &str, class: &str) -> String {
     format!(r#"<button class="btn btn-{class}">{word}</button>"#)
 }
 
-fn hidden(name: &str, value: &str) -> String {
+pub(crate) fn hidden(name: &str, value: &str) -> String {
     format!(r#"<input type="hidden" name="{name}" value="{}">"#, esc(value))
 }
 
-fn form(action: &str, inside: &str) -> String {
+pub(crate) fn form(action: &str, inside: &str) -> String {
     format!(r#"<form method="post" action="{}" class="row">{inside}</form>"#, esc(action))
 }
 
-fn field(label: &str, name: &str, kind: &str, more: &str) -> String {
+pub(crate) fn field(label: &str, name: &str, kind: &str, more: &str) -> String {
     format!(r#"<label class="field"><span class="label">{label}</span><input class="input" type="{kind}" name="{name}" {more}></label>"#)
 }
 
-fn choice(label: &str, name: &str, now: i64, options: &[(i64, &str)]) -> String {
+pub(crate) fn choice(label: &str, name: &str, now: i64, options: &[(i64, &str)]) -> String {
     let mut s = format!(r#"<label class="field"><span class="label">{label}</span><select class="input" name="{name}">"#);
     for (v, word) in options {
         let sel = if *v == now { " selected" } else { "" };
@@ -59,11 +59,11 @@ fn choice(label: &str, name: &str, now: i64, options: &[(i64, &str)]) -> String 
     s + "</select></label>"
 }
 
-fn alert(kind: &str, words: &str) -> String {
+pub(crate) fn alert(kind: &str, words: &str) -> String {
     format!(r#"<div class="alert alert-{kind}">{}</div>"#, esc(words))
 }
 
-fn tabs(base: &str, here: &str, all: &[(&str, &str, &str)]) -> String {
+pub(crate) fn tabs(base: &str, here: &str, all: &[(&str, &str, &str)]) -> String {
     let mut s = String::from(r#"<div class="tabs">"#);
     for (key, href, word) in all {
         let mark = if *key == here { " aria-current=\"page\"" } else { "" };
@@ -72,13 +72,13 @@ fn tabs(base: &str, here: &str, all: &[(&str, &str, &str)]) -> String {
     s + "</div>"
 }
 
-fn shared(here: &str, body: &str) -> Html<String> {
-    let t = tabs("/system", here, &[("homes", "", "Homes"), ("basics", "/basics", "Basics"), ("server", "/server", "Server")]);
+pub(crate) fn shared(here: &str, body: &str) -> Html<String> {
+    let t = tabs("/system", here, &[("homes", "", "Homes"), ("basics", "/basics", "Basics"), ("server", "/server", "Server"), ("channels", "/channels", "Channels")]);
     let out = form("/logout", &format!(r#"<button class="btn btn-ghost" title="Lock" aria-label="Lock">{}</button>"#, icon("out")));
     page("System", &out, &(t + body))
 }
 
-fn when(app: &App, at: i64) -> String {
+pub(crate) fn when(app: &App, at: i64) -> String {
     app.local(at).format("%Y-%m-%d %H:%M").to_string()
 }
 
@@ -294,11 +294,12 @@ pub async fn full_backup(_: Admin, State(app): State<App>) -> Response {
 
 // ---- one home ----
 
-const HOME_TABS: [(&str, &str, &str); 6] = [
+const HOME_TABS: [(&str, &str, &str); 7] = [
     ("pets", "", "Pets"),
     ("history", "?tab=history", "History"),
     ("settings", "?tab=settings", "Settings"),
     ("stick", "?tab=stick", "Stick"),
+    ("tell", "?tab=tell", "Telling you"),
     ("backup", "?tab=backup", "Backup"),
     ("log", "?tab=log", "Log"),
 ];
@@ -322,11 +323,17 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
                 let words = if n.line.is_empty() { &n.place } else { &n.line };
                 rows.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td></tr>", at.format("%H:%M"), esc(&n.what), esc(words)));
             }
+            let wipe = if rows.contains("<td>wrote</td>") {
+                form(&format!("{base}/forget"), &button("Wipe what was written to him", "danger"))
+            } else {
+                String::new()
+            };
             format!(
-                r#"<form class="row" action="{base}"><input type="hidden" name="tab" value="history"><input class="input" type="search" name="find" value="{}" aria-label="Search" placeholder="Search"></form><div class="scroll"><table class="table">{rows}</table></div>"#,
+                r#"<form class="row" action="{base}"><input type="hidden" name="tab" value="history"><input class="input" type="search" name="find" value="{}" aria-label="Search" placeholder="Search"></form><div class="scroll"><table class="table">{rows}</table></div>{wipe}"#,
                 esc(find)
             )
         }
+        "tell" => crate::channels::page::tell_tab(app, h)?,
         "settings" => {
             let waiting = if home.get("set")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
             format!(
@@ -418,7 +425,7 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
     })
 }
 
-fn home_page(app: &App, h: &HomeRow, tab: &str, find: &str, above: &str) -> Response {
+pub(crate) fn home_page(app: &App, h: &HomeRow, tab: &str, find: &str, above: &str) -> Response {
     let base = format!("/h/{}", h.slug);
     let body = app.home(h.id).and_then(|home| home_tab(app, h, &home, tab, find));
     let body = body.unwrap_or_else(|e| alert("danger", &format!("{e}. Restore it from a full backup.")));
@@ -426,7 +433,7 @@ fn home_page(app: &App, h: &HomeRow, tab: &str, find: &str, above: &str) -> Resp
     page(&h.slug, &nav, &(tabs(&base, tab, &HOME_TABS) + above + &body)).into_response()
 }
 
-fn missing() -> Response {
+pub(crate) fn missing() -> Response {
     (StatusCode::NOT_FOUND, page("Nobody here", "", "")).into_response()
 }
 
@@ -481,6 +488,10 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
                 app.restore(h.id, num("save").ok_or("which save?")?)?;
                 app.log(&format!("{slug}: a save is to be put back"));
                 back("backup")
+            }
+            "forget" => {
+                app.home(h.id)?.forget_written()?;
+                back("history")
             }
             "aside" => {
                 app.set_aside(h.id, num("aside") == Some(1))?;
