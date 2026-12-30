@@ -1,5 +1,16 @@
 # Decisions
 
+- 2026-12-30: The pet server goes on docker2, in an apps folder, when Sprint 13
+  is green (Diego). The front is the pet's blog; history, settings and the rest
+  sit behind a password in System.
+
+- 2026-12-30: Proposed: who he is lives on the stick, as a tree grown from what
+  he did; AI may only hang leaves on it. A long trip is worked out from one
+  number, so the stick can be off for days and still know where he is. Posts to
+  Instagram and Reddit are off by default and go past Diego first. Reddit gets
+  drafts only: its own rules could not be read, and others say it is closed to
+  new programs.
+
 - 2026-12-30: The pet server will live in this repo, in `server/`, not in one of
   its own: the stick and the server share one language and must change together.
   Proposed, not built. AI there sends data from a fixed list and the stick

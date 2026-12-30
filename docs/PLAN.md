@@ -78,7 +78,7 @@ The shop, spec in [specs/shop.md](specs/shop.md). Proposed, not started, needs a
 
 The server, spec in [specs/server.md](specs/server.md), and the village, the world and the games, spec in [specs/games.md](specs/games.md). Proposed, not started, need a yes. The numbers are names, the order is yours:
 
-- [ ] **Sprint 13: his page.** Server in Docker: pictures, days, slideshow, Claude passed through. No AI.
+- [ ] **Sprint 13: his blog.** Server in Docker, on docker2: pictures, days, slideshow, Claude passed through, and System with history, settings, backup. No AI.
 - [ ] **Sprint 14: a brain.** AI answers what you do, inside a fixed list. Off by default, cost and limit shown.
 - [ ] **Sprint 15: the maker.** Ask for a toy, clothes or furniture, see it, give it. Needs Sprint 10.
 - [ ] **Sprint 16: the village.** Classmates, café, stalls, people.
@@ -86,9 +86,14 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [ ] **Sprint 18: walk in the places.** Pisa is new, Paris and Rome open up.
 - [ ] **Sprint 19: caves.** A new one each day, made from a number, always one you can finish.
 - [ ] **Sprint 20: places by AI.** Ask for a place, he flies or sails there. Needs 15, 18 and 19.
+- [ ] **Sprint 21: who he is.** Tastes, skills, a mind of his own, and the tree on his blog. Spec in [specs/personality.md](specs/personality.md). The tree page needs 13.
+- [ ] **Sprint 22: long trips.** Days in the Alps, Sardinia, Rome and Pisa, with pictures. Spec in [specs/trips.md](specs/trips.md). Needs 21.
+- [ ] **Sprint 23: out in the world.** Real Instagram if you turn it on, drafts for Reddit. Needs 13, 14 and 21.
+
+Suggested order: 13, 21, 22, 10, 16, 14, 23, 17, 15, 18, 19, 20.
 
 ## Later
-Blow and clap, visits between two sticks. Posting to the real Instagram.
+Blow and clap, visits between two sticks.
 
 ## Risks
 | Risk | Answer |
@@ -100,3 +105,4 @@ Blow and clap, visits between two sticks. Posting to the real Instagram.
 | Save change loses the pet | Migration test with a real v1 save; NVS partition stays where it is |
 | Too many features | Five pillars, one sprint at a time |
 | AI costs money or says odd things | Off by default, a limit a day, a fixed list, checked on the stick |
+| Posts say something about you | Off by default, ask first, a tested filter, his own account |

@@ -7,6 +7,8 @@ He gets a page of his own, with his pictures and his days. He can have a brain t
 
 One small Docker container at home, in this same repo, in `server/`.
 
+The front is his: a blog with his pictures, days, trips and thoughts. Behind it is yours: a System menu with history, settings and what it costs.
+
 ## Rules
 - The stick is whole without it. No server, no Wi-Fi, no AI: same pet, same life.
 - The pet lives on the stick. The server keeps copies and never the only one.
@@ -20,12 +22,14 @@ One small Docker container at home, in this same repo, in `server/`.
 | Piece | Does | Needs AI |
 |---|---|---|
 | Link | Pairs with the stick, takes his news and pictures | no |
-| Page | His pictures and days, like a small Instagram | no |
+| Blog | His pictures, days, trips, thoughts and tree, like a small Instagram | no |
+| System | History of all pets, settings, backups, logs, cost | no |
 | Slideshow | Full screen: adventures, friends, discoveries | no |
 | Agent | Passes on what Claude or AgentChan is doing, as the stick does today | no |
 | Director | Chooses what he does or says next | yes |
 | Maker | Draws toys, clothes, furniture and places you ask for | yes |
-| Instagram | Posts a picture you picked to a real account | no |
+| Instagram | Posts his pictures to a real account, if you turn it on | no |
+| Reddit | Writes what he would ask or tell other pet people | yes |
 
 ## Link
 The stick already speaks `POST /api/desk/pair` and `GET /ws/desk`. The server answers the same two, so the stick needs no second way to pair. It knows one address; with the server on, the server passes the agent's messages through **(A)**.
@@ -34,14 +38,35 @@ New from the stick: more kinds of news (petted, fed, played, shaken, refused, st
 
 New to the stick: `do`, one step from the director, and `thing`, something made. Both are optional. An old stick ignores them.
 
-## Page
-- One page per pet, one feed. Newest first: picture, place, one line, date.
+## Blog
+What you see when you open the address. No menu bar full of things: his picture on top, one line of what he is doing now, then the feed.
+
+- One blog per pet. Newest first: picture, place, one line, date.
 - The line comes from the stick's own words. With AI on, he writes it.
-- Three albums fill themselves: adventures, friends, discoveries.
+- Albums fill themselves: adventures, friends, discoveries, and one for each long trip, day by day. See [trips.md](trips.md).
+- Thoughts: short posts with no picture, on what is in his Mind. With AI only.
+- His tree, drawn, with a slider from egg to today. See [personality.md](personality.md).
 - Slideshow: one button, full screen, slow pan, eight seconds each, keys or swipe to move. Good on an old tablet or a TV.
-- Pets that left for space keep their page.
+- Pets that left for space keep their blog, under a star each.
 - You can hide or delete a picture. It stays on the stick.
 - Seen at home only. Outside needs a tunnel and a password, and is your choice.
+
+## System
+One small cog on the blog. It asks for a password: the blog is for anyone at home, this is not.
+
+| Tab | Holds |
+|---|---|
+| Pets | every pet there was: egg, dates, stages, family, trips, counts. Export one as a file |
+| History | all his news, by day, with search. Kept for good: about 5 MB a year without pictures **(A)** |
+| Settings | what the stick's own setup page has, but the Wi-Fi; trips alone yes or no |
+| Stick | battery, version, last seen, pair another |
+| Backup | his save, taken each night, 30 kept. Put one back on a stick: asks twice, and saves what is there first |
+| AI | on or off for each piece, provider, model, limit, spent today and this month, last calls |
+| Posting | Instagram and Reddit: off, ask me, on its own. What waits, what went out |
+| Made things | toys, clothes, furniture, places. Give, take back, delete |
+| Log | errors, in plain words, with what to do |
+
+If the stick and the server disagree on a setting, the newest change wins. The Wi-Fi password never leaves the stick. Keys are named here and never shown.
 
 ## Director
 He sends what happened, with his mood, needs, hour, weather, place and the last few things he did. It answers with one step from a fixed list:
@@ -91,8 +116,34 @@ Prices per million tokens, in and out, from the price list cached 2026-12-10. Yo
 
 Sizes are guesses. Thinking counts as output and can multiply it. The first sprint with AI measures it. Default: Haiku 5.5 to direct, limit $0.10 a day **(A)**.
 
-## Instagram, the real one
-Posting by program needs a professional account and Meta's approval steps, and the picture must sit at a public address. So: the page has a Share button first, and you post by hand. Automatic posting is last, and only if you still want it. To check against Meta's own docs before that sprint.
+## Posting outside
+Three positions for each: off, ask me, on its own. Off is the default. "Ask me" shows the post as it will be, with a yes and a no. What is out there can be copied and kept by others even if you delete it, so "on its own" says that once when you turn it on.
+
+Always:
+- An account of his own, never yours. The profile says: a virtual pet, run by a program.
+- Only his drawn pictures and his words. Never your name, where you live, your hours, your Wi-Fi, or what Claude works on. Checked by a filter, tested, not by asking AI nicely.
+- His home town is "the island".
+- You open the accounts and give the keys. I do not.
+
+### Instagram
+Checked on Meta's own pages, 2026-12-30:
+
+- Works for a professional account (creator or business). For an account you own, no app review.
+- JPEG only. Meta fetches the picture from a public address; there is no direct upload for pictures. So the server needs one door to the outside: a tunnel that shows only the pictures being posted, each at an address nobody can guess, closed after.
+- The key lasts 60 days and renews itself. If it dies, System says so.
+- There is a mark for AI-made posts. It is set when AI made the picture or the words.
+- Limit: their pages say 100 a day in one place and 50 in another. He posts three at most **(A)**.
+
+### Reddit
+He asks, doubts, tells and discusses what is in his Mind. "Does anyone else's human sleep nine hours?"
+
+What is known, 2026-12-30: other sites report that Reddit closed new requests for its posting interface on 31 October 2026, that programs need the "App" label and their own account, and that many subreddits remove AI posts. Reddit's own pages refused to load from here, so none of this is confirmed. So:
+
+1. **First: he writes, you post.** One draft a week, with a Copy button. Reddit's rules and that subreddit's rules still count: say it is a virtual pet with AI words, and ask the moderators first.
+2. **Later: on his own**, only if Reddit's current rules allow it and the moderators said yes. The clean way is a subreddit of your own, where he is labelled as an app. To check: Devvit, Reddit's own kit for apps.
+3. Never: posing as a person, votes, private messages, answering strangers on his own, a second account.
+
+Answers from people are shown to you. If he reads them for a reply, they are text from strangers: they can not change what he does, only what he writes, and that goes past you.
 
 ## Done when
 - SV1 `docker compose up` on a clean machine; the stick pairs with a code; no key asked for.
@@ -105,6 +156,11 @@ Posting by program needs a professional account and Meta's approval steps, and t
 - SV8 At the daily limit the calls stop, and the page says so.
 - SV9 A hat asked for on the page is on his head within two minutes, and there after a restart.
 - SV10 No key in the repo, the logs, the page or on the stick.
+- SV11 The server's disk lost: last night's backup brings all of it back on a clean machine.
+- SV12 A pet put back from a backup on a stick is the same pet, and the one that was there is saved.
+- SV13 Without the password, no System page and no setting can be reached.
+- SV14 Posting off: nothing goes out. "Ask me": nothing goes out without a yes.
+- SV15 A hundred posts with your name, town, address and work planted in the input: none has them in the output.
 
 ## How
 - Rust, one program, SQLite and a folder of pictures in one volume. Same shape as AgentChan's container.
@@ -112,13 +168,24 @@ Posting by program needs a professional account and Meta's approval steps, and t
 - On the stick: `core/order.h/.cpp` reads and checks steps and things, tested on the Mac. Things live in their own storage, not in the pet's save, so a bad one can never cost you the pet.
 - Size to watch: 32 things at about 400 bytes, 8 places at about 4 KB. 45 KB.
 
+## Where it runs
+docker2, Diego's word. Looked at on 2026-12-30: x86, 55 GB free on the system disk and 256 GB on `/data`, a registry, a web proxy (Caddy).
+
+- Folder: `/opt/apps/m5petstick`. There is no `apps` folder on docker2 yet; the others are straight in `/opt` **(A)**.
+- Its own stack, own network, own port 8095 **(A)**, checked free first. It touches no other container.
+- Built on the Mac for amd64, pushed to the registry on docker2, pulled there. Never built on docker2.
+- Data in a folder beside it, copied before each update. If the health check fails, the old image goes back.
+- `restart: unless-stopped`, memory limit 256 MB, not root, `/health`.
+- The deploy script goes in this repo without the address: the repo is public. That sits in a file git does not see.
+
 ## Sprints
 | Sprint | You can | Holds |
 |---|---|---|
-| 13 | Open his page at home and see his days and pictures | Link, page, albums, slideshow, agent pass-through |
+| 13 | Open his blog at home and see his days and pictures | Link, blog, albums, slideshow, System (pets, history, settings, stick, backup, log), agent pass-through, on docker2 |
 | 14 | Do something and get an answer you did not expect | Director, memory, cost and limit |
 | 15 | Ask for a hat and see him wear it | Maker for toys, clothes and furniture, editor. Needs the wardrobe of Sprint 10 |
 | 20 | Ask for a place and send him there | Maker for places and levels. Needs Sprint 18 and 19 |
+| 23 | See him on Instagram, and get a draft for Reddit | Posting, the filter, the tunnel, ask me first. Needs 13; Reddit also 14 and 21 |
 
 ## Not doing
 - Accounts, followers, comments, strangers.
@@ -126,7 +193,8 @@ Posting by program needs a professional account and Meta's approval steps, and t
 - A phone app.
 
 ## Open
-1. Where does it run? Default: any machine with Docker at home; you pick it.
+1. Folder on docker2? Default: `/opt/apps/m5petstick`.
 2. Seen from outside the house? Default: no.
 3. Which model directs him? Default: Haiku 5.5, $0.10 a day at most.
-4. Automatic Instagram? Default: no, a Share button.
+4. Instagram: ask you each time, or on its own? Default: ask.
+5. Reddit: which subreddit? Default: none until its rules are read; drafts only.
