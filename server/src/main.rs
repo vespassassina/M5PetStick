@@ -1,6 +1,6 @@
 //! PetStick's server: DATA (folder, /data), PORT (8095), TZ (Europe/Rome).
 
-use petstick::{agent, router, App, Res};
+use petstick::{agent, discover, router, App, Res};
 
 /// Looks each hour, writes once a day.
 async fn nightly(app: App, into: std::path::PathBuf) {
@@ -29,7 +29,12 @@ async fn main() -> Res<()> {
     } else {
         println!("petstick: no folder {}, so no nightly backup", backups.display());
     }
-    let at = format!("0.0.0.0:{}", var("PORT", "8095"));
+    let port: u16 = var("PORT", "8095").parse()?;
+    match tokio::net::UdpSocket::bind(("0.0.0.0", discover::PORT)).await {
+        Ok(ears) => drop(tokio::spawn(discover::listen(app.clone(), ears, port))),
+        Err(e) => eprintln!("petstick: new sticks will not be found, UDP {}: {e}", discover::PORT),
+    }
+    let at = format!("0.0.0.0:{port}");
     let listener = tokio::net::TcpListener::bind(&at).await?;
     println!("petstick {} on {at}", env!("CARGO_PKG_VERSION"));
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;

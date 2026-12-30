@@ -4,8 +4,11 @@ services:
     image: ${PETSTICK_IMAGE:-petstick:latest}
     container_name: petstick
     restart: unless-stopped
-    ports: ["${PETSTICK_PORT:-8095}:8095"]
+    # The host's network, or a stick calling out on the LAN is never heard.
+    # Web on PETSTICK_PORT, sticks looking for a home on UDP 8095.
+    network_mode: host
     environment:
+      PORT: ${PETSTICK_PORT:-8095}
       TZ: ${TZ:-Europe/Rome}
     volumes:
       - ./data:/data

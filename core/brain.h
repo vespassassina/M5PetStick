@@ -13,6 +13,8 @@ bool valid(const Brain &b);
 bool parse_brain(const char *text, Brain &b);          // "192.168.1.5:8080", "https://brain.lan/"; forgets the token
 bool brain_url(const Brain &b, char *out, size_t cap);  // the other way, as short as it goes
 bool desk_code(const char *text, char out[10]);        // "abcd efgh" -> "ABCD-EFGH"
+// A server's answer on the network, "petstick!1 <port> <code>", from the address it came from.
+bool found_reply(const char *p, size_t len, const char *host, Brain &b, char code[10]);
 bool pair_reply(const char *json, size_t len, Brain &b);
 enum class Frame : uint8_t { Other, Ping, Text, Visit };
 struct Mail { char id[48], text[MAIL]; };

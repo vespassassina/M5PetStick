@@ -78,6 +78,22 @@ void trim(char *t) {
 }
 }  // namespace
 
+bool found_reply(const char *p, size_t len, const char *host, Brain &b, char code[10]) {
+  char t[32] = {}, c[10];
+  Brain n;
+  if (len >= sizeof t || strlen(host) >= sizeof n.host || !host_ok(host)) return false;
+  memcpy(t, p, len);
+  if (strncmp(t, "petstick!1 ", 11) || !isdigit((unsigned char)t[11])) return false;
+  char *end;
+  const long port = strtol(t + 11, &end, 10);
+  if (port < 1 || port > 65535 || *end != ' ' || strlen(end + 1) != 9 || !desk_code(end + 1, c)) return false;
+  strcpy(n.host, host);
+  n.port = uint16_t(port);
+  b = n;
+  memcpy(code, c, sizeof c);
+  return true;
+}
+
 bool pair_reply(const char *json, size_t len, Brain &b) {
   char token[sizeof b.token] = {};
   bool cut = false;

@@ -406,6 +406,41 @@ static void tell(News &n, const Settings &s, const Brain *b = nullptr) {
   fresh = true;
 }
 
+// Nobody keeps him yet: ask the network who would, and move in with the first that answers.
+static bool find_hub(Brain &b) {
+  esp_netif_ip_info_t me;
+  if (!(xEventGroupGetBits(bits) & UP) || esp_netif_get_ip_info(esp_netif_get_handle_from_ifkey("WIFI_STA_DEF"), &me) != ESP_OK)
+    return false;
+  const int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+  if (s < 0) return false;
+  const int yes = 1;
+  const timeval wait = {1, 0};
+  setsockopt(s, SOL_SOCKET, SO_BROADCAST, &yes, sizeof yes);
+  setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
+  sockaddr_in all = {};
+  all.sin_family = AF_INET;
+  all.sin_port = htons(8095);
+  all.sin_addr.s_addr = me.ip.addr | ~me.netmask.addr;
+  Brain found;
+  char code[10] = {};
+  bool heard_one = false;
+  for (int i = 0; i < 2 && !heard_one && !stopped(); i++) {  // one datagram can be lost
+    static const char ask[] = "petstick?1";
+    if (sendto(s, ask, sizeof ask - 1, 0, reinterpret_cast<sockaddr *>(&all), sizeof all) < 0) break;
+    char got[40], host[16];
+    sockaddr_in from = {};
+    socklen_t size = sizeof from;
+    const int n = recvfrom(s, got, sizeof got, 0, reinterpret_cast<sockaddr *>(&from), &size);
+    if (n <= 0 || !inet_ntoa_r(from.sin_addr, host, sizeof host)) continue;
+    heard_one = found_reply(got, size_t(n), host, found, code);
+  }
+  close(s);
+  if (!heard_one || desk_pair(found, code) != Paired::Yes) return false;
+  ESP_LOGI(TAG, "moved in with %s:%u", found.host, unsigned(found.port));
+  b = found;
+  return true;
+}
+
 static void save() {
   Form f;
   Settings before;
@@ -423,6 +458,7 @@ static void save() {
     const Paired p = desk_pair(f.brain, f.code);
     if (p != Paired::Yes) end = p == Paired::Code ? Step::Code : Step::Brain;
   }
+  if (!f.brain.host[0] && f.s.ssid[0]) find_hub(f.brain);
   if (f.brain.host[0] && !f.brain.token[0]) f.brain = was;  // the one that worked
   else if (memcmp(&f.brain, &was, sizeof was)) refused = false;
   if (end == Step::Wifi || end == Step::Pass) {  // keep the network that worked
@@ -628,9 +664,13 @@ static void net_task(void *) {
       { Hold h; s = cur; }
       News n;
       const Step end = fetch(s, n);
+      Brain b;
+      { Hold h; b = brain; }
+      const bool moved = !b.host[0] && find_hub(b);
+      if (moved) refused = false;
+      tell(n, s, moved ? &b : nullptr);
       if (!calling()) radio_off();  // else the line comes back on it
       ESP_LOGI(TAG, "fetch ended with step %d", int(end));
-      tell(n, s);
     }
     ESP_LOGI(TAG, "heap: %u free, %u at worst; stack %u", unsigned(esp_get_free_heap_size()),
              unsigned(esp_get_minimum_free_heap_size()), unsigned(uxTaskGetStackHighWaterMark(nullptr)));

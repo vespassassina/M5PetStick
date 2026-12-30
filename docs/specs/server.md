@@ -49,6 +49,8 @@ The first page, also with one pet **(A)**. A card for each:
 
 Each blog has its own address, `/p/<name>`, so a tablet can stay on one pet for good.
 
+A stick on the same network with no server set needs no code: it asks, the server answers, and a card appears. It asks when the setup page is saved, at start and every half hour on the island. System, Basics switches this off.
+
 ## Each on his own
 A stick and all who live on it, one after the other, are a **home**. A pet that leaves for space and the new egg after him are in the same home. A second stick is a second home.
 
@@ -271,6 +273,7 @@ What is known, 2026-12-30: other sites report that Reddit closed new requests fo
 Answers from people are shown to you. If he reads them for a reply, they are text from strangers: they can not change what he does, only what he writes, and that goes past you.
 
 ## Done when
+- SV26 A stick with nothing set, on a server's network, has a card without a code typed. No answer before a password is set, or with finding off.
 - SV1 `docker compose up` on a clean machine; the stick pairs with a code; no key asked for.
 - SV2 Server off for a day: the pet is the same, and his news arrives when it is back.
 - SV3 A picture taken on the stick is on the page within a minute, right colours.
@@ -316,7 +319,7 @@ Answers from people are shown to you. If he reads them for a reply, they are tex
 docker2, Diego's word. Looked at on 2026-12-30: x86, 55 GB free on the system disk and 256 GB on `/data`, a registry, a web proxy (Caddy).
 
 - Folder: `/opt/apps/m5petstick`. There is no `apps` folder on docker2 yet; the others are straight in `/opt` **(A)**.
-- Its own stack, own network, own port 8095 **(A)**, checked free first. It touches no other container.
+- Its own stack, on the host's network so that sticks can be heard: web on TCP 8095 **(A)**, finding on UDP 8095, both checked free first. It touches no other container.
 - Built on the Mac for amd64, pushed to the registry on docker2, pulled there. Never built on docker2.
 - Data in a folder beside it, copied before each update. If the health check fails, the old image goes back.
 - `restart: unless-stopped`, memory limit 256 MB, not root, `/health`.

@@ -1,6 +1,7 @@
 //! Everything behind the cog: all of it needs the password.
 
 use crate::agent;
+use crate::discover;
 use crate::app::{hex, random, App, HomeRow};
 use crate::html::{esc, icon, icon_link, page};
 use crate::pages::dot;
@@ -174,8 +175,12 @@ fn basics_page(app: &App, said: &str) -> Html<String> {
         }
         None => String::new(),
     };
+    let find = form(
+        "/system/basics",
+        &format!("{}{}", choice("Find new ones", "find", discover::finds(app) as i64, &[(1, "on"), (0, "off")]), button("Save", "secondary")),
+    );
     let body = format!(
-        r#"{said}<h2 title="AgentChan or Claude: what it says reaches the homes you tick">Agent</h2>{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form><h2>Password</h2><form method="post" action="/system/basics" class="form">{}{}</form>"#,
+        r#"{said}<h2 title="A stick on this network with no server of its own moves in by itself">Sticks</h2>{find}<h2 title="AgentChan or Claude: what it says reaches the homes you tick">Agent</h2>{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form><h2>Password</h2><form method="post" action="/system/basics" class="form">{}{}</form>"#,
         field("Address", "agent", "text", r#"required autocomplete="off""#),
         field("Pairing code", "code", "text", r#"required autocomplete="off""#),
         button("Pair", "primary"),
@@ -194,6 +199,13 @@ pub async fn set_basics(_: Admin, State(app): State<App>, Form(f): Fields) -> Re
     if f.contains_key("forget") {
         agent::forget(&app);
         return basics_page(&app, "").into_response();
+    }
+    if f.contains_key("find") {
+        let said = match app.set("find", (get("find") == "0").then_some("off")) {
+            Ok(()) => String::new(),
+            Err(e) => alert("danger", &e.to_string()),
+        };
+        return basics_page(&app, &said).into_response();
     }
     if f.contains_key("agent") {
         let said = match agent::pair(&app, get("agent"), get("code")).await {

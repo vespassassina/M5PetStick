@@ -1,5 +1,6 @@
 pub mod agent;
 mod app;
+pub mod discover;
 mod html;
 mod link;
 mod pages;

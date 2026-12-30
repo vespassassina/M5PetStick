@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-30: A stick with no server of its own finds one and moves in, Diego's
+  word. It broadcasts `petstick?1` on UDP 8095; the server answers with its web
+  port and a pairing code, and the stick pairs the usual way. Only a stick with
+  nothing in the AgentChan field asks. The server answers only once it has a
+  password, only private addresses, one code per asker every 5 seconds, and can
+  be told to stop (System, Basics). The risk taken: the first server on the
+  Wi-Fi to answer keeps the pet, and clearing the field only brings it back
+  while finding is on. Broadcasts do not cross a Docker bridge, so the container
+  now uses the host's network, in place of its own network and published port.
+
 - 2026-12-30: Fixes from the Sprint 13 review. The save goes to version 7 and
   carries a pet id, so two pets with one name stay two. Older saves load; older
   firmware refuses a version 7 save, so do not go back. A restore is sent to the

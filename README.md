@@ -169,14 +169,14 @@ cargo build --release          # for a Linux host: cargo zigbuild --release --ta
 Then:
 
 1. Open `http://<your host>:8095`. Open System and type a password. **The first one typed is the password**, so do it at once.
-2. On the Hub, add a pet. You get a code.
-3. On the stick's setup page, type `<your host>:8095` in the AgentChan field and the code under Desk code.
+2. A stick on the same network with an empty AgentChan field moves in by itself: when you save its setup page, at start, or within half an hour on the island. Turn this off in System, Basics.
+3. A stick that can not be found (another network, or Docker on a Mac or Windows): on the Hub, add a pet, then type `<your host>:8095` in the AgentChan field and the code under Desk code.
 
 If you use AgentChan too, pair the Hub with it in System, Basics: its messages reach the stick through the Hub.
 
 **Backups.** One full backup a night goes to `server/backups`, and seven are kept. Put that folder on another disk (`PETSTICK_BACKUPS`). Channel keys are not in them.
 
-It speaks plain HTTP. Keep it at home.
+It speaks plain HTTP, and it uses the host's network to hear sticks (TCP 8095, UDP 8095). Keep it at home.
 
 ## Install
 

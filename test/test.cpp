@@ -555,6 +555,14 @@ static void brain() {  // S5.1, S5.3, S5.7
   CHECK(!parse_brain(std::string(80, 'a').c_str(), b));
   char c[10]; CHECK(desk_code("abcd efgh", c) && !strcmp(c, "ABCD-EFGH")); CHECK(desk_code("AB2D-EFGH", c)); 
   for (const char *bad : {"", "ABCD", "ABCDEFGHJ", "ABCD-EF\"H", "ABCDEFG"}) CHECK(!desk_code(bad, c));
+  // a server found on the network, not typed
+  Brain f; const char *here = "petstick!1 8095 ABCD-EFGH";
+  CHECK(found_reply(here, strlen(here), "192.168.1.9", f, c) && valid(f) && !strcmp(f.host, "192.168.1.9") && f.port == 8095 && !f.tls && !*f.token && !strcmp(c, "ABCD-EFGH"));
+  for (const char *bad : {"", "petstick?1", "petstick!1 ", "petstick!1 0 ABCD-EFGH", "petstick!1 70000 ABCD-EFGH", "petstick!1 80", "petstick!1 80 ", "petstick!1 80 ABCD", "petstick!1 80 ABCD-EFGH x", "petstick!1 -1 ABCD-EFGH", "petstick!2 80 ABCD-EFGH", "petstick!1 80 AB\"D-EFGH"}) {
+    Brain n = f; CHECK(!found_reply(bad, strlen(bad), "10.0.0.1", n, c) && !memcmp(&n, &f, sizeof f));
+  }
+  Brain no; CHECK(!found_reply(here, strlen(here), "a b", no, c));
+  CHECK(!found_reply(here, strlen(here) - 1, "10.0.0.1", no, c));  // only what came counts
   const char *ok = R"({"desk":"d1","name":"Pip","token":"0123456789abcdef0123456789abcdef0123456789abcdef"})";
   CHECK(pair_reply(ok, strlen(ok), b) && strlen(b.token) == 48);
   Brain k = b;
