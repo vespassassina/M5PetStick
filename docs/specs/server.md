@@ -22,6 +22,7 @@ One server, as many pets as you have sticks. They share the keys and the basics,
 - Private at home. Nothing leaves the house unless you say so, each time or by a switch you set.
 - Each pet is on his own. What one has, does, knows or costs never shows up at another's.
 - Keys stay on the server: AI keys in its env file, channel keys in a file of its own. Not in the repo, never on the stick, never shown on a page.
+- Phone first: the Hub, blog, pictures, slideshow, tree, and System pages are fully usable on a phone (360px+ viewport, 44px touch targets, no horizontal overflow, collapsible menu guide, touch-friendly slideshow and slider, no iOS input zoom).
 
 ## The pieces
 | Piece | Does | Needs AI |

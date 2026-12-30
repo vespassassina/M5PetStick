@@ -30,6 +30,8 @@ pub fn icon(name: &str) -> String {
         "back" => r#"<path d="M15 5l-7 7 7 7"/>"#,
         "next" => r#"<path d="M9 5l7 7-7 7"/>"#,
         "out" => r#"<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>"#,
+        "sun" => r#"<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>"#,
+        "moon" => r#"<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>"#,
         _ => "",
     };
     format!(r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">{path}</svg>"#)
@@ -37,16 +39,24 @@ pub fn icon(name: &str) -> String {
 
 /// A button or link that is only an icon: its word is the tooltip.
 pub fn icon_link(href: &str, name: &str, word: &str) -> String {
-    format!(r#"<a class="btn btn-ghost" href="{}" title="{word}" aria-label="{word}">{}</a>"#, esc(href), icon(name))
+    format!(r#"<a class="btn btn-ghost icon-btn" href="{}" title="{word}" aria-label="{word}">{}</a>"#, esc(href), icon(name))
 }
+
+const THEME_INIT: &str = r#"<script>(()=>{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;})()</script>"#;
+const THEME_TOGGLE: &str = r#"<script>document.querySelector('[data-theme-toggle]')?.addEventListener('click',()=>{const r=document.documentElement;const dark=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=dark?'light':'dark';localStorage.setItem('theme',r.dataset.theme);});</script>"#;
 
 /// `nav` is what sits at the right of the top bar.
 pub fn page(title: &str, nav: &str, body: &str) -> Html<String> {
+    let toggle = format!(
+        r#"<button class="btn btn-ghost icon-btn theme-btn" type="button" data-theme-toggle title="Day or night" aria-label="Switch theme"><span class="i-moon">{}</span><span class="i-sun">{}</span></button>"#,
+        icon("moon"),
+        icon("sun"),
+    );
     Html(format!(
-        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{}</title><link rel="stylesheet" href="/style.css"></head><body>
-<header class="bar"><a class="btn btn-ghost" href="/" title="Hub" aria-label="Hub">{}</a><h4>{}</h4><nav>{nav}</nav></header>
-<main>{body}</main></body></html>"#,
+        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{}</title>{THEME_INIT}<link rel="stylesheet" href="/style.css"></head><body>
+<header class="bar"><a class="btn btn-ghost icon-btn" href="/" title="Hub" aria-label="Hub">{}</a><h4 class="bar-title">{}</h4><nav>{toggle}{nav}</nav></header>
+<main>{body}</main>{THEME_TOGGLE}</body></html>"#,
         esc(title),
         icon("home"),
         esc(title),

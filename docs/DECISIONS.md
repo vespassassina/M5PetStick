@@ -1,5 +1,14 @@
 # Decisions
 
+- 2026-12-30: Web Hub and pet pages are phone-first and match the stick's visual
+  world (Diego). `server/src/app.css` layers Day Island (light) and Starry Night
+  (dark) palette tokens from `core/render.cpp` over `design/tokens.css`, with a
+  sticky top bar, one-tap Day/Night theme toggle, navy-and-gold screen bezels
+  and segmented tabs, polaroid-framed photos, touch-friendly slideshow controls,
+  44px touch targets, and a collapsible Menus guide on mobile (`<= 900px`). Drag
+  reordering on the Hub only enables on fine-pointer devices so touch scrolling
+  stays smooth.
+
 - 2026-12-30: Long trips (Sprint 22): deterministic multi-day plans in
   `core/journey.h/.cpp` so the stick can be off for days and still know where
   he is and which pictures he took. Save format V10 (776 bytes) holds the

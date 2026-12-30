@@ -49,7 +49,7 @@ fn card(app: &App, h: &HomeRow) -> String {
             None => ("new".into(), String::new(), String::new()),
         };
         Ok(format!(
-            r#"{picture}<div class="row">{}<h4>{}</h4><span class="badge">{}</span></div><small>{}</small>"#,
+            r#"<div class="bezel">{picture}</div><div class="card-meta"><div class="row">{}<h4>{}</h4><span class="badge badge-accent">{}</span></div><small class="doing">{}</small></div>"#,
             dot(app, h),
             esc(&name),
             esc(&stage),
@@ -66,14 +66,14 @@ fn card(app: &App, h: &HomeRow) -> String {
     format!(r#"<a class="card" href="/p/{}" data-id="{}">{inside}</a>"#, h.slug, h.id)
 }
 
-/// Dragging sorts the cards. Only the one with the password can keep the order.
+/// Dragging sorts the cards on desktop. On phones, touch scrolls cleanly.
 const SORT: &str = r#"<script>
-let held;const cards=document.querySelector('.cards');
+if(matchMedia('(pointer:fine)').matches){let held;const cards=document.querySelector('.cards');
 for(const c of cards.querySelectorAll('[data-id]')){c.draggable=true;
 c.ondragstart=()=>held=c;c.ondragover=e=>{e.preventDefault();if(held&&held!==c){const r=c.getBoundingClientRect();
 cards.insertBefore(held,e.clientX<r.left+r.width/2?c:c.nextSibling)}};
 c.ondragend=()=>fetch('/system/order',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},
-body:'ids='+[...cards.querySelectorAll('[data-id]')].map(x=>x.dataset.id).join(',')});}
+body:'ids='+[...cards.querySelectorAll('[data-id]')].map(x=>x.dataset.id).join(',')});}}
 </script>"#;
 
 pub async fn hub(State(app): State<App>) -> Html<String> {
@@ -102,7 +102,7 @@ pub(crate) fn profile(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pic
         format!(r#"<a class="btn btn-ghost" href="/p/{slug}{path}"{here}>{}{word}</a>"#, icon(picture))
     };
     format!(
-        r#"<section class="who">{face}<div><div class="row">{}<h2>{}</h2>{badge}</div><small>{}</small></div></section><nav class="tabs center">{}{}{}</nav>"#,
+        r#"<section class="hero card"><div class="who">{face}<div class="who-info"><div class="row">{}<h2>{}</h2>{badge}</div><small class="doing">{}</small></div></div><nav class="tabs pill-tabs">{}{}{}</nav></section>"#,
         dot(app, h),
         esc(name),
         esc(doing),
@@ -139,7 +139,7 @@ fn days(app: &App, slug: &str, news: &[News], pictures: &[Picture]) -> String {
     for (day, (rows, shots)) in all.iter().rev() {
         let Some(entry) = diary::write(i64::from(day.num_days_from_ce()), rows, shots.len()) else { continue };
         out.push_str(&format!(
-            r#"<article class="card"><small>{day}</small><h3>{}</h3>{}<p>{}</p></article>"#,
+            r#"<article class="card post"><div class="post-head"><time class="badge">{day}</time><h3>{}</h3></div>{}<p>{}</p></article>"#,
             esc(&entry.title),
             strip(slug, shots),
             esc(&entry.text),
@@ -250,6 +250,8 @@ function go(d){s[i].hidden=true;i=(i+d+s.length)%s.length;s[i].hidden=false;clea
 if(s.length){go(0)}
 let x;addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key===' ')go(1);if(e.key==='ArrowLeft')go(-1);if(e.key==='Escape')history.back()});
 addEventListener('pointerdown',e=>x=e.clientX);addEventListener('pointerup',e=>{const d=e.clientX-x;if(Math.abs(d)>40&&s.length)go(d<0?1:-1)});
+document.querySelector('[data-prev]')?.addEventListener('click',()=>s.length&&go(-1));
+document.querySelector('[data-next]')?.addEventListener('click',()=>s.length&&go(1));
 document.querySelector('[data-full]').onclick=()=>document.documentElement.requestFullscreen?.();
 </script>"#;
 
@@ -267,9 +269,11 @@ pub async fn show(State(app): State<App>, Path(slug): Path<String>) -> Response 
         ));
     }
     body.push_str(&format!(
-        r#"<div class="over row"><button class="btn btn-ghost" data-full title="Full screen" aria-label="Full screen">{}</button>{}</div></div>{SLIDES}"#,
+        r#"<div class="over row"><button class="btn btn-ghost icon-btn" data-prev title="Previous" aria-label="Previous">{}</button><button class="btn btn-ghost icon-btn" data-next title="Next" aria-label="Next">{}</button><button class="btn btn-ghost icon-btn" data-full title="Full screen" aria-label="Full screen">{}</button>{}</div></div>{SLIDES}"#,
+        icon("back"),
+        icon("next"),
         icon("play"),
-        icon_link(&format!("/p/{slug}"), "back", "Back"),
+        icon_link(&format!("/p/{slug}"), "out", "Back"),
     ));
     page("Slideshow", "", &body).into_response()
 }

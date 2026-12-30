@@ -105,3 +105,21 @@ Two QR codes: join the stick, then open the page. The page follows the root `DES
 - Indoors at night: dim blue, warm near the fire. The fire is the only thing that moves when it sleeps.
 
 Icon meanings are not explained on the stick. Test: hand it to someone, they feed it within 30 s.
+
+## Web Hub and Blog (Phone-First, Pet-Themed)
+The Hub and pet pages (`server/src/app.css`) share the visual DNA of the M5StickC Plus2 renderer (`core/render.cpp`): pixel-crisp art, tactile game plates, and polaroid memories, usable effortlessly on a phone (360px+) and desktop.
+
+- **Palette tokens** (layered over `design/tokens.css`, no raw colours in components):
+  - **Light (Day Island)**: sunny paper `--bg: #f6f3ea`, crisp card `--surface: #fffdf8`, sky accent `--sky: #7ec8f2`, meadow green `--meadow: #4fae4a`, stick navy plate `--plate: #222b4f`, gold highlight `--gold: #ffd447`, warm ink `--text: #1c2238`.
+  - **Dark (Starry Night)**: night sky `--bg: #11162b`, cozy room card `--surface: #1a213d`, lamplight gold `--gold: #ffd447`, twilight blue `--sky: #4a8fd6`, soft meadow `--meadow: #5ec250`, starlight ink `--text: #f3f5fc`.
+  - Automatic `prefers-color-scheme` with a one-tap sun/moon toggle in the top bar.
+- **Visual motifs**:
+  - 16:9 pet photos keep `image-rendering: pixelated` inside crisp navy screen bezels (Hub cards) or white polaroid frames (Diary & Pictures).
+  - Active tabs and highlights echo the stick's navy plate + sunny gold frame.
+  - Status dot uses live meadow green (`here`) with subtle pulse, amber (`away`), or muted stone (`not heard`).
+- **Mobile-first layout**:
+  - Sticky translucent top bar (`48px`), single-row, never wraps.
+  - Pet hero card with pixel-framed avatar, stage badge, live activity, and segmented pill navigation (`Diary`, `Pictures`, `Tree`), all `>= 44px` touch targets.
+  - Menu Guide sits in a sticky sidebar on desktop (`> 900px`) and collapses cleanly inside a `<details>` toggle on phone so content comes first.
+  - Slideshow has swipe + visible prev/next/fullscreen/close buttons with `env(safe-area-inset-*)`.
+  - Form inputs stay `>= 16px` on mobile to prevent iOS Safari zoom; drag-to-reorder on the Hub only enables on fine-pointer devices so touch scrolling never fights it.
