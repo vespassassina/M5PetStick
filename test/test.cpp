@@ -1735,13 +1735,36 @@ static void shop_buy_and_wear() {  // SH3, SH4, SH5, SH6, SH7
   Game old = island(); old.fed = 500; old.trips = 20;
   pack(old, 10, buf); buf[0] = 10;
   Game mig; CHECK(unpack(buf, 776, mig, w) && mig.shop.shells == 200);
-  // SH4: every item renders visibly on the pet
+  // SH4: every wearable item renders visibly on the pet
   Game base = island(); base.shop = {};
   const auto bare = pic(base);
-  for (int i = 0; i < shop::ITEMS; i++) {
+  for (int i = 0; i < 12; i++) {
     Game wpet = base; wpet.shop.owned = uint64_t(1) << i; wpet.shop.worn[shop::item(i).slot] = uint8_t(i);
     CHECK(pic(wpet) != bare);
   }
+}
+static void shop_things_and_gifts() {  // Sprint 11 (home/garden/toys/locks) & Sprint 12 (gifts/birthdays/friends)
+  Game g = island(); g.life = 15 * 86400; g.l.stage = Grown; g.l.house = 3; g.trophies = 7; g.shop.shells = 500;
+  // Sprint 11 locks & ownership
+  CHECK(shop::unlocked(g, 12) && shop::unlocked(g, 15) && shop::unlocked(g, 16) && shop::unlocked(g, 17) && shop::unlocked(g, 20));
+  CHECK(shop::buy(g, 15) && shop::owns(g, 15));  // Aquarium
+  CHECK(shop::buy(g, 17) && shop::owns(g, 17));  // Swing
+  // Sprint 12: gift box wrap, shake, open, reaction + sweetheart date boost
+  g.trait[0] = 60; g.l.sweet = 4; g.l.dates = 1;
+  CHECK(shop::reaction(g, 0) == 2);  // loves it!
+  CHECK(shop::give_gift(g, 0) && g.gift_box == 0);
+  Input day; day.hour = 12; day.dated = true; day.now = {2026, 6, 15, 12, 0};
+  run(g, day, 4.f);  // opens box automatically!
+  CHECK(g.gift_box < 0 && shop::owns(g, 0) && g.shop.worn[shop::Head] == 0 && g.l.dates == 2);
+  // Birthday free gift (every 30 days)
+  g.life = 30 * 86400; g.shop.last_gift_day = 0;
+  CHECK(shop::birthday_gift(g, day) && g.gift_box >= 0);
+  CHECK(shop::open_gift(g));
+  // Close friend brings a gift once a week
+  g.l.friends[0] = 8; g.l.close[0] = FOND;
+  CHECK(!shop::friend_gift(g, day));  // already got a gift today
+  day.now = {2026, 6, 25, 12, 0};
+  CHECK(shop::friend_gift(g, day) && g.gift_box >= 0);
 }
 static void village_life() {  // GA1, GA2, GA3, GA9: same 3 classmates after restart, autonomous coffee visit, people keep hours, 0-shell home food free
   Game g = island(); g.id = 777; g.l.stage = Teen; g.life = 8 * 86400; g.shop.shells = 10;
@@ -1865,6 +1888,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline();
   puts("all tests passed");
 }

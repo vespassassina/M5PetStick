@@ -917,6 +917,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   const bool leaves = g.guest > 0 && g.guest <= dt;
   if (leaves) goodbye(g);
   for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t, &g.toy_t, &g.pet_t, &g.sweep, &g.shell_pop, &g.undo_t, &g.buzz_t}) *v = std::max(0.f, *v - dt);
+  if (g.gift_box >= 0 && (g.gift_t -= dt) <= 0) shop::open_gift(g);
   if (in.steps > 0) {
     g.step_acc = uint16_t(std::min(60000, int(g.step_acc) + in.steps));
     while (g.step_acc >= 1000) { g.step_acc -= 1000; shop::earn(g, in, shop::Steps); }

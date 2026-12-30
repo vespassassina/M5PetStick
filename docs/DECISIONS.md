@@ -1,5 +1,14 @@
 # Decisions
 
+- 2026-12-30: His things and gifts (Sprints 11 & 12): expanded `core/shop.h/.cpp`
+  from 12 to 24 items (5 home items: Globe, Cactus, Star lights, Aquarium,
+  Record player; 3 garden items: Swing, Lanterns, Bird house; 4 toys: kites,
+  gold ball, mega bubbles) with unlock rules and live rendering inside/outside
+  the house, keeping Save V11 unchanged (64-bit `owned` bitmask + `last_gift_day`
+  in existing spare bytes). Added wrapped gift boxes (`give_gift` / `open_gift`),
+  trait-based love/like/puzzled reactions, sweetheart date bonus, free birthday
+  gifts, and weekly close-friend gifts. Not tried on a stick yet.
+
 - 2026-12-30: Adaptive power, offline life, new rides, friend visits, seasonal
   festivals, and Hub icons: `power_policy()` dims to min backlight at 5 fps
   after 30 s idle on battery (10 min timeout >50%, proportional 15–50%, 30 s

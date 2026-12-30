@@ -194,6 +194,8 @@ struct Game {
   uint16_t arcade_day = 0;
   uint8_t arcade_shells = 0;
   char away_note[SAYS + 1] = {};  // highlight of what he did while the stick was off
+  int8_t gift_box = -1;           // Sprint 12: wrapped gift item id sitting in front of him
+  float gift_t = 0;               // seconds until he opens the gift box
   uint8_t sky_was = 255;  // the weather he last saw
   bool solo = false;  // fishing by himself: nothing gets away
   uint32_t id = 0;  // the pet's own number; 0 until he hatched
