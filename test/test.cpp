@@ -1,3 +1,4 @@
+#include <set>
 #include "../core/photo.h"
 #include "../core/brain.h"
 #include "../core/claude.h"
@@ -11,6 +12,7 @@
 #include "../core/qr.h"
 #include "../core/sense.h"
 #include "../core/voice.h"
+#include "../core/inner.h"
 #include "../core/web.h"
 #include "../core/outside.h"
 #include <cmath>
@@ -359,6 +361,25 @@ static void mementos() {
   g = island(); g.life = 30 * 86400; run(g, {}, 20); CHECK(g.kept & 1 << int(Keep::Star));
   g.inside = true; g.x = g.goal = SHELF; g.moving = false; auto full = pic(g); g.kept = 1; CHECK(pic(g) != full);
 }
+static void happy_tunes() {  // joy is not one tune: it takes turns, and what you do together has its own
+  auto next = [](Game &g, Sound s) { inner::say(g, s); CHECK(g.talk == voice_length(g.sound)); return g.sound; };
+  Game g = island();
+  for (auto [s, kinds] : {std::pair{Sound::Happy, 4}, {Sound::Dance, 3}, {Sound::Purr, 2}}) {
+    std::vector<Sound> got; for (int i = 0; i < kinds * 3; i++) got.push_back(next(g, s));
+    for (size_t i = 1; i < got.size(); i++) CHECK(got[i] != got[i - 1]);
+    CHECK(int(std::set<Sound>(got.begin(), got.end()).size()) == kinds);
+  }
+  CHECK(next(g, Sound::No) == Sound::No && next(g, Sound::No) == Sound::No);
+  auto petted = [](Game &p) { p.tools = 3; p.tool = Tool::Hand; p.sub = true; p.love = 80; p.wasA = false; p.sound = Sound::None; Input a; a.a = true; update(p, a, .05f); return p.sound; };
+  bool purred = false, sang = false;
+  g = island();
+  for (int i = 0; i < 40; i++) {
+    g.t += .37f; const Sound s = petted(g);
+    if (g.emote == Emote::Music) { CHECK(s == Sound::Sing); sang = true; } else if (s == Sound::Purr || s == Sound::Purr2) purred = true;
+  }
+  CHECK(purred && sang);
+}
+
 static void talking() {  // every meaning sounds different; asleep he is silent
   std::vector<std::vector<int>> all;
   for (int s = 1; s < int(Sound::Count); s++) {
@@ -744,7 +765,7 @@ static void colleague() {  // S6.4 to S6.8
   Input post = at(23); post.mail = "x"; post.unread = 1; Input both = post; both.claude = Claude::Waiting; CHECK(pic(g, both) == pic(g, with(Claude::Waiting, 23)));
   // Done: a hop, and gone
   g = island(); run(g, {}, 5); run(g, with(Claude::Working), 3); g.chat = 1000; g.talk = 0;
-  CHECK(count(g, with(Claude::Done), 1, Sound::Happy) == 1 && g.cheer > 0); run(g, with(Claude::Done), 3); CHECK(g.cheer == 0);
+  g.turn = 0; CHECK(count(g, with(Claude::Done), 1, Sound::Happy) == 1 && g.cheer > 0); run(g, with(Claude::Done), 3); CHECK(g.cheer == 0);
   // Each looks different, at home, outside and at sea
   for (int where = 0; where < 3; where++) {
     g = island(); g.x = where == 1 ? SOFA : 380; g.inside = where == 1; if (where == 2) { g.trip = 300; g.span = 600; g.place = 1; }
@@ -1361,6 +1382,52 @@ static int days_fed(Game &g, tree::Feed f, int days, int times = 3) {
 }
 static Game newborn(uint32_t id) { Game g = island(); g.id = id; g.life = 10; g.l.stage = Baby; tree::born(g); return g; }
 static int deepest(const Game &g) { int d = 1; for (int i = 0; i < g.tree.n; i++) if (g.tree.twig[i].day()) d = std::max(d, tree::depth(g.tree.twig[i].thing)); return d; }
+static void five_numbers() {  // drawn as the egg opens: each makes one part of him and his world his own
+  static constexpr Gene ALL_[] = {Gene::Voice, Gene::Tree, Gene::World, Gene::Life, Gene::Manners};
+  auto pet = [](uint32_t id) { Game g = island(); g.id = id; g.hunger = g.energy = g.fun = g.love = 0; return g; };
+  Game a = pet(0x1234567), b = pet(0x7654321), none = pet(0);
+  std::set<uint32_t> drawn;
+  for (Gene w : ALL_) {
+    CHECK(gene(none, w) == 0 && gene(a, w) == gene(pet(a.id), w) && gene(a, w) != gene(b, w));
+    CHECK(gene(a, w) >= 10000 && gene(a, w) <= 99999);
+    drawn.insert(gene(a, w));
+  }
+  CHECK(drawn.size() == 5);
+  // his voice
+  auto heard = [](Sound s, uint32_t own) { std::vector<int> v; for (float t = 0; t < voice_length(s); t += .01f) v.push_back(voice(s, 0, 0, t, own)); return v; };
+  for (Sound s : {Sound::Happy, Sound::Chat, Sound::Dance, Sound::Hello}) {
+    CHECK(heard(s, gene(a, Gene::Voice)) != heard(s, gene(b, Gene::Voice)));
+    CHECK(heard(s, gene(a, Gene::Voice)) == heard(s, gene(a, Gene::Voice)));
+  }
+  CHECK(heard(Sound::Snap, gene(a, Gene::Voice)) == heard(Sound::Snap, 0));  // a camera is a camera
+  std::set<Sound> first;
+  for (int i = 1; i <= 40; i++) { Game g = pet(i * 2654435761u); inner::say(g, Sound::Happy); first.insert(g.sound); }
+  CHECK(first.size() == 4);
+  // what grows on his tree
+  std::set<int> grown;
+  for (int i = 1; i <= 40; i++) {
+    Game g = pet(i * 2654435761u);
+    for (auto f : {tree::Feed::Sofa, tree::Feed::Fire, tree::Feed::School, tree::Feed::Paint, tree::Feed::Garden, tree::Feed::Kite}) tree::feed(g, f);
+    int sum = 0; for (int k = 0; k < g.tree.n; k++) if (g.tree.twig[k].thing >= 5) sum += g.tree.twig[k].s;
+    grown.insert(sum);
+  }
+  CHECK(grown.size() > 3);
+  // his island
+  CHECK(pic(a) != pic(b)); CHECK(pic(a) == pic(pet(a.id)));
+  // when things happen
+  auto after = [&](uint32_t id, float Game::*what) { Game g = pet(id); g.rng = 99; g.visitor = 1000; g.*what = .01f; g.guest = 0; update(g, {}, .05f); return g.*what; };
+  std::set<int> calls, talk;
+  for (int i = 1; i <= 12; i++) {
+    calls.insert(int(after(i * 2654435761u, &Game::visitor)));
+    Game g = pet(i * 2654435761u); g.rng = 99; g.visitor = 1000; g.chat = .01f;
+    for (int k = 0; k < 400 && g.chat < 1; k++) g.sound = Sound::None, update(g, {}, .05f);  // the stick takes each sound as it plays it
+    CHECK(g.chat > 1); talk.insert(int(g.chat * 10));
+  }
+  CHECK(calls.size() > 3); CHECK(talk.size() > 3);
+  // what he says
+  auto words = [&](uint32_t id) { Game g = pet(id); std::string v; for (int i = 0; i < 30; i++) { g.t += .37f; react(g, Event::Fed); v += g.says; v += '/'; } return v; };
+  std::set<std::string> ways; for (int i = 1; i <= 12; i++) ways.insert(words(i * 2654435761u)); CHECK(ways.size() > 1); CHECK(words(a.id) == words(a.id));
+}
 static void born_different() {  // PE1
   std::map<std::string, int> alike; int stuck = 0; const int N = 1000;
   for (int i = 1; i <= N; i++) {
@@ -1682,9 +1749,9 @@ int main() {
   eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
-  stages(); school(); ship(); company(); parties(); songs(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
+  stages(); school(); ship(); company(); parties(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
-  born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
+  five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
   shop_shells(); shop_buy_and_wear();
   puts("all tests passed");

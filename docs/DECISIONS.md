@@ -1,5 +1,12 @@
 # Decisions
 
+- 2026-12-30: Several tunes per feeling, and five numbers per pet. Joy, dancing
+  and purring take turns; singing, toys and proud moments have their own tune.
+  Voice, tree, world, life and manners each get a five-digit number derived from
+  `Game::id`, drawn when the egg opens, so nothing more is saved and a pet that
+  already lives gets them too. A pet without an id is as before. Visits and
+  small talk come 0.7 to 1.3 times as far apart. Not tried on a stick yet.
+
 - 2026-12-30: Shells and wardrobe (Sprint 10): `core/shop.h/.cpp` holds the
   shell economy (10 daily-capped sources + one-time milestones, 0..9999 clamp,
   strict forward-day midnight reset so setting the clock back never pays twice),

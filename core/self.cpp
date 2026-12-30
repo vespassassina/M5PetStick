@@ -9,6 +9,13 @@ static uint32_t mix(uint32_t id, uint32_t salt) {
   return h ^ h >> 12;
 }
 
+uint32_t dice(uint32_t seed, uint32_t salt) { return mix(seed, salt); }
+uint32_t gene(const Game &g, Gene which) { return g.id ? 10000 + mix(g.id, 300 + uint32_t(which)) % 90000 : 0; }
+float pace(const Game &g, Gene which, int what) {
+  const uint32_t own = gene(g, which);
+  return own ? .7f + mix(own, uint32_t(what)) % 61 / 100.f : 1.f;
+}
+
 int taste(const Game &g, Tool t, int item) {
   if (!g.id) return 0;
   const int n = ITEMS[int(t)];

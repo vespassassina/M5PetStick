@@ -46,7 +46,7 @@ Not confirmed on the device: tilt direction, sound.
 - S3.1b Four homes, by age: 0, 1, 3 and 7 days. The first time it sees the new one, it shows you.
 - S3.1c Eight mementos on the shelf: egg shell; 10 apples; 10 balls fetched; 20 pets; a storm; snow; 7 days; 30 days. Each found once, kept in the save.
 - S3.1d A scarf from day 1, a cap from day 7, a nightcap in bed. It dreams of what it knows.
-- S3.1e It speaks in sweeps: twelve meanings, one pitch per species, small talk never twice the same. Silent asleep, and with sound off in setup.
+- S3.1e It speaks in sweeps: twelve meanings, one pitch per species, small talk never twice the same, joy, dancing and purring in several tunes. His own pitch, tree, island and timing come from five numbers drawn when the egg opens. Silent asleep, and with sound off in setup.
 - S3.1f Version 1 and 2 saves load; the pet keeps its wants. Its age starts at the update.
 - S3.2a The bottom button shows what you two do: house, boat, dance. It steps, A does it, 3 s later it leaves. Held a second, the screen goes off.
 - S3.2b House: it goes in, or out. Dance: 5 s, cures boredom by 15. Tired it refuses both, asleep it only smiles, in a storm it stays in.

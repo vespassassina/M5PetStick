@@ -40,7 +40,9 @@ void react(Game &g, Event e) {
   g.news |= uint16_t(1u << int(e));
   const Lines &a = ALL[int(e)];
   uint8_t &k = g.line_of[int(e)];
-  k = uint8_t((k + 1 + int(g.t * 20) % (a.n - 1)) % a.n);  // the clock is his dice: the game's own stay as they fall
+  const uint32_t own = gene(g, Gene::Manners);
+  const int bent = own ? int(dice(own, 10 + int(e)) % 97) : 0;  // each has his own way through the lines
+  k = uint8_t((k + 1 + (int(g.t * 20) + bent) % (a.n - 1)) % a.n);  // the clock is his dice: the game's own stay as they fall
   if (a.l[k].e == Emote::Shades && !idle(g)) k = uint8_t((k + 1) % a.n);  // no hand free for them
   emote(g, a.l[k].e, a.l[k].text);
 }

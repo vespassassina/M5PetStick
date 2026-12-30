@@ -86,7 +86,7 @@ static void school(Game &g, const Input &in, float dt, bool b, bool c) {
     end_scene(g);
     if (friends(g) == 0 || rnd(g) < .5f) meet(g);
     g.heart = 1.5f;
-    return say(g, Sound::Happy);
+    return say(g, Sound::Proud);
   }
   g.scene_t += dt;
   const bool own = g.scene_t >= 8;  // you say nothing, so he does
@@ -124,7 +124,7 @@ static void fly(Game &g, const Input &in, float dt, bool b) {
     g.touched = true;
     end_scene(g);
     g.heart = 1.5f;
-    return say(g, Sound::Happy);
+    return say(g, Sound::Proud);
   }
   const float want = g.scene_t < 2 ? .25f : std::fabs(in.tilt) > .08f ? std::clamp(-in.tilt * 1.2f, -.6f, .6f) : 0;  // level: it flies itself
   g.climb += (want - g.climb) * std::min(1.f, 4 * dt);
@@ -219,7 +219,7 @@ void company(Game &g, const Input &in, float dt) {
   } else who = meet(g);
   visit(g, night, who);
   g.by_ship = space && g.who != g.l.sweet;
-  g.visitor = 3600 + rnd(g) * 7200;
+  g.visitor = (3600 + rnd(g) * 7200) * pace(g, Gene::Life, 1);
 }
 
 // Parties
@@ -363,7 +363,7 @@ void playing(Game &g, float dt) {
   add(g.fun, -20);
   g.heart = 1.2f;
   g.touched = true;
-  say(g, Sound::Happy);
+  say(g, g.hobby == Hobby::Guitar ? Sound::Sing : Sound::Proud);
 }
 bool pastime(Game &g, const Input &in) {
   static constexpr Go ALL[] = {Go::Paint, Go::Garden, Go::Kite, Go::Guitar, Go::Stars};

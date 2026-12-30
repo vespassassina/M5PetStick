@@ -144,6 +144,7 @@ static SemaphoreHandle_t mouth;
 static esp_timer_handle_t singing;
 static Sound said;
 static uint32_t phrase;
+static uint32_t own_voice;
 static int64_t said_at;
 static int note;
 static const Song *volatile strummed;  // the guitar: nothing else sounds meanwhile
@@ -161,7 +162,7 @@ static void sing(void *) {
     }
   } else if (said != Sound::None) {
     const float t = (esp_timer_get_time() - said_at) / 1e6f;
-    const int hz = voice(said, g.species, phrase, t);
+    const int hz = voice(said, g.species, phrase, t, own_voice);
     if (hz != note) hz ? tone_on(hz) : tone_off();
     note = hz;
     if (t >= voice_length(said)) {
@@ -185,6 +186,7 @@ static void play(Sound s) {
   if (s == Sound::None || !S.sound) return;
   xSemaphoreTake(mouth, portMAX_DELAY);
   phrase = esp_random();
+  own_voice = gene(g, Gene::Voice);
   said_at = esp_timer_get_time();
   said = s;
   xSemaphoreGive(mouth);
