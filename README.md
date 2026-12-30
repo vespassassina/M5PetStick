@@ -183,6 +183,8 @@ It speaks plain HTTP, and it uses the host's network to hear sticks (TCP 8095, U
 
 ## Install
 
+Step by step, for the stick and the Hub: the [setup guide](docs/SETUP.md). Coding agents: [AGENTS.md](AGENTS.md).
+
 You need an M5StickC Plus2, a USB-C cable and [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/). There is no ready-made binary.
 
 ```bash
