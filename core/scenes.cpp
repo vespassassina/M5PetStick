@@ -409,6 +409,68 @@ static void friend_house_draw(Canvas &c, const Game &g) {
   if (g.heart > 0 || int(g.t * 2) % 3 == 0) heart(c, 120, 68);
 }
 
+static void place_draw(Canvas &c, const Game &g, const Input &in) {  // Sprint 18: walk in Paris, Rome, Pisa
+  const Light o = light(in);
+  const place::State &w = g.walk;
+  const int city = w.id == place::Pisa ? CITIES : int(w.id);
+  c.rect(0, 0, W, H, o.n ? C(0x161c3a) : C(0x8fd3f4));
+  ground(c, city, o.n);
+  const int cam = std::clamp(int(w.x) - W / 2, 0, int(place::PLACE_W) - W);
+
+  if (!w.in_game) {
+    // Landmark at far right of the 3-screen walk
+    landmark(c, city, int(place::LANDMARK_X) - cam, 98, 86, o.n, g.t);
+    // 3 collectible finds along the walk
+    for (int i = 0; i < 3; i++) {
+      if (!place::found(g, w.id, i)) {
+        const int fx = int(place::FIND_X[i]) - cam;
+        if (fx > -16 && fx < W + 16) {
+          c.oval(fx, 108, 4, 4, YELLOW);
+          sparkle(c, fx, 98 - (int(g.t * 4) % 3));
+        }
+      }
+    }
+    const int px = int(w.x) - cam, py = 104;
+    creature(c, kin(g), px, py, false, g.moving, false, g.t, g.dir, g.cheer > 0 ? Face::Smile : Face::Normal, stage(g));
+    dress(c, kin(g), px, py, stage(g), false, g.form);
+    wear_all(c, g, px, py, false);
+  } else if (w.id == place::Paris) {
+    // Eiffel Tower stairs mini-game
+    for (int i = 0; i < 6; i++) c.rect(70 + i * 16, 110 - i * 14, 24, 5, C(0x8a6242));
+    const int px = 120 + int(std::clamp(in.tilt, -1.f, 1.f) * 30.f);
+    const int py = 106 - int(w.climb_y * 0.7f);
+    c.oval(int(w.bird_x), 66, 6, 3, WHITE);  // passing bird
+    creature(c, kin(g), px, py, false, true, false, g.t, 1, Face::Smile, stage(g));
+    wear_all(c, g, px, py, false);
+  } else if (w.id == place::Rome) {
+    // Colosseum 3 arches mini-game
+    for (int i = 0; i < 3; i++) {
+      const int ax = 48 + i * 72;
+      c.rect(ax - 22, 42, 44, 62, C(0xe3bf8c));
+      c.rect(ax - 12, 62, 24, 42, i == w.arch_lit ? YELLOW : C(0x7a5236));
+      if (i == w.arch_pick) c.rect(ax - 15, 106, 30, 4, RED);
+    }
+    const int px = 48 + int(w.arch_pick) * 72;
+    creature(c, kin(g), px, 104, false, false, false, g.t, 0, Face::Smile, stage(g));
+    wear_all(c, g, px, 104, false);
+  } else {
+    // Pisa balance mini-game: leaning tower tilts with w.tower_angle
+    const int shift = int(w.tower_angle * 0.8f);
+    for (int tier = 0; tier < 6; tier++) {
+      const int tx = 120 - 16 + (shift * tier) / 5;
+      c.rect(tx, 94 - tier * 12, 32, 11, tier % 2 ? WHITE : C(0xd6ccb8));
+    }
+    creature(c, kin(g), 120 + shift / 2, 104, false, false, false, g.t, 0, Face::Smile, stage(g));
+    wear_all(c, g, 120 + shift / 2, 104, false);
+  }
+
+  // Top-left HUD: 3 find stars
+  for (int i = 0; i < 3; i++) {
+    const uint16_t col = place::found(g, w.id, i) ? YELLOW : C(0x3b477d);
+    c.rect(10 + i * 12, 10, 8, 8, col);
+  }
+}
+
 void scene(Canvas &c, const Game &g, const Input &in) {
   if (g.scene == Scene::School) school(c, g);
   else if (g.scene == Scene::Fly) flight(c, g, in);
@@ -418,6 +480,7 @@ void scene(Canvas &c, const Game &g, const Input &in) {
   else if (g.scene == Scene::Arcade) arcade_draw(c, g, in);
   else if (g.scene == Scene::Ride) ride_draw(c, g, in);
   else if (g.scene == Scene::FriendHouse) friend_house_draw(c, g);
+  else if (g.scene == Scene::Place) place_draw(c, g, in);
   else space(c, g, in);
 }
 }  // namespace draw

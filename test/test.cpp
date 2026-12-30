@@ -159,8 +159,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 12; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 11;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 13; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 12;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -484,7 +484,7 @@ static void sea() {
   srand(5);
   for (int k = 0; k < 3000; k++) {
     pack(island(), 9, b); for (int i = 48; i < int(SAVE_SIZE); i++) b[i] = rand(); if (!unpack(b, sizeof b, r, w)) continue;
-    CHECK(r.trip >= 0 && r.trip <= 7200 && r.card <= FINDS + CITIES && r.place < CITY + CITIES && r.way[0] < CITY + CITIES && r.way[1] < CITY + CITIES && r.way[0] != NOWHERE && r.way[1] != NOWHERE && (r.way[0] > NOWHERE) == (r.way[1] > NOWHERE) && (r.place == NOWHERE || (r.place > NOWHERE) == flies(r)) && r.finds < 1 << FINDS);
+    CHECK(r.trip >= 0 && r.trip <= 7200 && r.card <= FINDS + CITIES + 1 && r.place < CITY + CITIES && r.way[0] < CITY + CITIES && r.way[1] < CITY + CITIES && r.way[0] != NOWHERE && r.way[1] != NOWHERE && (r.way[0] > NOWHERE) == (r.way[1] > NOWHERE) && (r.place == NOWHERE || (r.place > NOWHERE) == flies(r)) && r.finds < 1 << FINDS);
     CHECK(r.form <= 2 && r.trophies < 16); for (auto v : r.habit) CHECK(v <= 100); for (auto v : r.trait) CHECK(v >= -100);
     pic(r); elapse(r, 8000, 12); CHECK(r.trip == 0); pic(r);
   }
@@ -550,7 +550,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 11 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 12 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -1122,7 +1122,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(13), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 11 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 12 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 40 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1371,7 +1371,7 @@ static void quirks() {  // S7.5
 }
 static void saving_habits() {  // S7.7
   Game g = island(); g.id = 9; g.habit[1] = 40; g.fond[2] = 60; g.item[0] = 4; g.item[2] = 3; g.praised_day = true;
-  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 11);
+  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 12);
   Game h; int64_t when = 0; CHECK(unpack(b, sizeof b, h, when));
   CHECK(h.habit[1] == 40 && h.fond[2] == 60 && h.item[0] == 4 && h.item[2] == 3 && h.praised_day && h.id == 9);
   b[0] = 7; h = Game{}; CHECK(unpack(b, 144, h, when) && h.habit[1] == 40 && h.fond[2] == 0 && h.item[0] == 0);
@@ -1555,7 +1555,7 @@ static void old_saves() {  // PE5
   CHECK(!strcmp(tree::why(*tree::find(q, tree::id::fire)), "from before the tree") && tree::find(q, tree::id::fire)->day() == 21);
   const size_t LEN[] = {16, 40, 48, 64, 80, 136, 144, 160, 440, 776};
   for (int v = 1; v <= 10; v++) { pack(g, 3, b); b[0] = v; Game r; CHECK(unpack(b, LEN[v - 1], r, w)); CHECK(r.screen == Screen::Island && tree::find(r, 0)); }
-  Game again; pack(q, 4, b); CHECK(b[0] == 11 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
+  Game again; pack(q, 4, b); CHECK(b[0] == 12 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
 }
 static void long_trip_plan() {  // TR1: 7-day trip, each day different, no activity twice in a row, meals at mealtimes, asleep at night
   Game g = island(); g.id = 42; g.life = 15 * 86400; g.l.stage = Grown; tree::born(g);
@@ -1903,6 +1903,59 @@ static void maker_item() {  // SV9: custom hat, toy, or furniture from the Maker
   const char *bad_px = R"({"type":"made","k":1,"w":4,"h":4,"px":"1111111111111119"})";
   CHECK(!read_hub(bad_px, strlen(bad_px), m));
 }
+static void walk_in_places() {  // Sprint 18: GA5 (Pisa finds persist + gold postcard frame) & GA9 (V11 save loads cleanly)
+  Game g = island(); g.id = 42; g.shop.shells = 25; g.card = FINDS + 1;
+  Input day; day.hour = 12; day.dated = true; day.now = {2026, 6, 15, 12, 0};
+  // GA9: old V11 save (808 bytes, version 11) loads with same pet, shells, and postcard
+  uint8_t v12[SAVE_SIZE]; pack(g, 999, v12);
+  uint8_t v11[808]; memcpy(v11, v12, sizeof v11); v11[0] = 11;
+  Game old; int64_t when = 0;
+  CHECK(unpack(v11, sizeof v11, old, when) && old.species == g.species && old.shop.shells == 25 && old.card == FINDS + 1 && old.place_finds == 0);
+
+  // GA5: enter Pisa, compare unframed vs gold-framed postcard, walk across 3 screens finding all 3 items
+  g.card = place::postcard_id(place::Pisa);
+  auto plain_card = pic(g);
+  place::enter(g, place::Pisa);
+  CHECK(g.scene == Scene::Place && g.pisa_visited == 1);
+  Input tilt_r = day; tilt_r.tilt = 1.f;
+  for (int i = 0; i < 120; i++) update(g, tilt_r, 0.1f);  // walk across 3 screens to collect all 3 items
+  CHECK(place::found_count(g, place::Pisa) == 3 && place::gold(g, place::Pisa));
+  CHECK(g.card == place::postcard_id(place::Pisa));
+
+  // Save & reload V12 -> Pisa finds stay found and gold postcard frame renders differently
+  uint8_t buf[SAVE_SIZE]; pack(g, 1000, buf);
+  Game loaded; CHECK(unpack(buf, SAVE_SIZE, loaded, when));
+  CHECK(place::found_count(loaded, place::Pisa) == 3 && place::gold(loaded, place::Pisa) && loaded.pisa_visited == 1);
+  loaded.scene = Scene::None;
+  CHECK(pic(loaded) != plain_card);  // gold frame visibly drawn on Pisa postcard
+
+  // Short games in Paris, Rome, and Pisa all complete & award shells; C exits anytime
+  for (uint8_t pid : {place::Paris, place::Rome, place::Pisa}) {
+    place::enter(g, pid);
+    g.walk.x = place::LANDMARK_X;
+    Input press_a = day; press_a.a = true;
+    update(g, press_a, 0.05f);  // start mini-game
+    CHECK(g.walk.in_game);
+    if (pid == place::Paris) {
+      for (int k = 0; k < 12 && g.walk.in_game; k++) { update(g, day, 0.05f); update(g, press_a, 0.05f); }
+    } else if (pid == place::Rome) {
+      for (int r = 0; r < 3 && g.walk.in_game; r++) {
+        g.walk.arch_pick = g.walk.arch_lit;
+        update(g, day, 0.05f);
+        update(g, press_a, 0.05f);
+      }
+    } else {
+      for (int k = 0; k < 320 && g.walk.in_game; k++) {
+        Input bal = day; bal.tilt = g.walk.tower_angle > 0 ? 0.5f : -0.5f;
+        update(g, bal, 0.05f);
+      }
+    }
+    CHECK(g.walk.won && !g.walk.in_game);
+    Input exit_c = day; exit_c.c = true;
+    update(g, day, 0.05f); update(g, exit_c, 0.05f);
+    CHECK(g.scene == Scene::None);
+  }
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1913,6 +1966,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places();
   puts("all tests passed");
 }

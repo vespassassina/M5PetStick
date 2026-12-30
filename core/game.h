@@ -10,6 +10,7 @@
 #include "street.h"
 #include "arcade.h"
 #include "ride.h"
+#include "place.h"
 constexpr int W = 240, H = 135, WORLD = 720, MAX_APPLES = 4;
 constexpr int ROOM = 480;  // indoors, and where he stands there
 constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED = 430, HUT = 286;  // HUT: the door from outside
@@ -38,7 +39,7 @@ enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, We
 enum class Emote : uint8_t { None, Shades, Love, Star, Laugh, Wow, Angry, Tear, Sweat, Music, Question, Idea, Stuffed, Count };
 constexpr int SAYS = 16, EVENTS = 16;  // letters he can say at once; kinds of Event, see emote.h
 constexpr float COOL = 3.5f;           // seconds with the glasses on
-enum class Scene : uint8_t { None, School, Space, Fly, Shop, Wardrobe, Village, Arcade, Ride, FriendHouse };
+enum class Scene : uint8_t { None, School, Space, Fly, Shop, Wardrobe, Village, Arcade, Ride, FriendHouse, Place };
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Outside {                // the weather and the time where he is
   bool known = false, weather = false;  // sky and air are right; show them
@@ -199,6 +200,9 @@ struct Game {
   float gift_t = 0;               // seconds until he opens the gift box
   MadeThing made;                 // Sprint 15: active Maker item (persisted in NVS "made")
   bool made_dirty = false;
+  place::State walk;              // Sprint 18: walking in Paris, Rome, Pisa
+  uint16_t place_finds = 0;       // 3 bits per walkable place (saved in V12)
+  uint8_t pisa_visited = 0;       // Pisa visited flag (saved in V12)
   uint8_t sky_was = 255;  // the weather he last saw
   bool solo = false;  // fishing by himself: nothing gets away
   uint32_t id = 0;  // the pet's own number; 0 until he hatched

@@ -23,7 +23,8 @@ struct V8 { V7 base; uint8_t fond[HOBBIES], item[3], praised_day, spare[6]; };  
 struct V9 { V8 base; tree::Tree tree; uint8_t spare[2]; };  // V8 and his tree
 struct V10 { V9 base; journey::Trip journey; journey::Album trip_album; uint8_t spare[4]; };  // V9 and long trips
 struct V11 { V10 base; shop::State shop; };  // V10 and shells/wardrobe
-static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == 136 && sizeof(V7) == 144 && sizeof(V8) == 160 && sizeof(V9) == 440 && sizeof(V10) == 776 && sizeof(V11) == SAVE_SIZE && std::is_trivially_copyable<V11>::value, "save layout");
+struct V12 { V11 base; uint16_t place_finds; uint8_t pisa_visited; uint8_t spare12[5]; };  // V11 and walkable place finds (Sprint 18)
+static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == 136 && sizeof(V7) == 144 && sizeof(V8) == 160 && sizeof(V9) == 440 && sizeof(V10) == 776 && sizeof(V11) == 808 && sizeof(V12) == SAVE_SIZE && std::is_trivially_copyable<V12>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
 Kin known(Kin k) { return k < SPECIES * COATS ? k : NOBODY; }
 Life whole_life(Life l) {  // nothing in it can hurt
@@ -50,17 +51,17 @@ Life whole_life(Life l) {  // nothing in it can hurt
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V6 s = {{{{11, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+  V6 s = {{{{12, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
           g.fed, g.fetched, g.petted, g.kept, g.seen},
           g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, g.trophies},
           {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips}, g.l};
   memcpy(s.base.habit, g.habit, sizeof s.base.habit);
   s.life.nobody = g.screen == Screen::Eggs || g.screen == Screen::Hatch;
-  V11 eleven = {{{{{s, g.id, 0}, {}, {}, g.praised_day, {}}, g.tree, {}}, g.journey, g.trip_album, {}}, g.shop};
-  V8 &v = eleven.base.base.base;
+  V12 twelve = {{{{{{s, g.id, 0}, {}, {}, g.praised_day, {}}, g.tree, {}}, g.journey, g.trip_album, {}}, g.shop}, g.place_finds, g.pisa_visited, {}};
+  V8 &v = twelve.base.base.base.base;
   memcpy(v.fond, g.fond, sizeof v.fond);
   memcpy(v.item, g.item, sizeof v.item);
-  memcpy(out, &eleven, sizeof eleven);
+  memcpy(out, &twelve, sizeof twelve);
 }
 
 template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 to 6
@@ -89,9 +90,10 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8)) || (in[0] == 9 && len == sizeof(V9)) || (in[0] == 10 && len == sizeof(V10)) || (in[0] == 11 && len == sizeof(V11))) {
-    V11 eleven = {};
-    memcpy(&eleven, in, len);
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8)) || (in[0] == 9 && len == sizeof(V9)) || (in[0] == 10 && len == sizeof(V10)) || (in[0] == 11 && len == sizeof(V11)) || (in[0] == 12 && len == sizeof(V12))) {
+    V12 twelve = {};
+    memcpy(&twelve, in, len);
+    const V11 &eleven = twelve.base;
     const V10 &ten = eleven.base;
     const V9 &nine = ten.base;
     const V8 &v = nine.base;
@@ -106,6 +108,10 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     if (in[0] >= 11) {
       n.shop = eleven.shop;
       shop::mend(n.shop);
+    }
+    if (in[0] >= 12) {
+      n.place_finds = twelve.place_finds & 0x01FF;
+      n.pisa_visited = twelve.pisa_visited != 0;
     }
     n.id = v.base.id;
     for (int i = 0; i < HOBBIES; i++) n.fond[i] = std::min<int>(100, v.fond[i]);
@@ -131,7 +137,8 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
       for (int i = 0; i < 2; i++) n.way[i] = air ? CITY + (all.way[i] + CITIES * 8 - CITY) % CITIES : all.way[i] % NOWHERE;
       n.place = all.place < CITY + CITIES && (all.place > NOWHERE) == air ? all.place : NOWHERE;
       n.early = all.early && n.trip > 0;
-      n.card = all.card <= FINDS + (in[0] >= 6 ? CITIES : 0) ? all.card : 0;
+      n.card = all.card <= FINDS + (in[0] >= 6 ? CITIES + (in[0] >= 12 ? 1 : 0) : 0) ? all.card : 0;
+      if (journey::active(n)) n.trip = 0;
     }
     if (in[0] >= 5) {
       for (int i = 0; i < 3; i++) n.trait[i] = std::max<int>(-100, std::min<int>(100, whole.trait[i]));
