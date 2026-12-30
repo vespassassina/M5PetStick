@@ -4,6 +4,7 @@ pub mod channels;
 pub mod director;
 pub mod discover;
 pub mod guide;
+pub mod social;
 mod diary;
 mod html;
 mod link;
@@ -42,6 +43,7 @@ pub fn router(app: App) -> Router {
         .route("/h/{slug}", get(system::home))
         .route("/h/{slug}/export/{gen}", get(system::export))
         .route("/h/{slug}/tell", post(channels::page::tell))
+        .route("/h/{slug}/social", post(social::act))
         .route("/system/channels", get(channels::page::system).post(channels::page::set_system))
         .route("/system/brain", get(director::page).post(director::set_page))
         .route("/h/{slug}/{action}", post(system::act))

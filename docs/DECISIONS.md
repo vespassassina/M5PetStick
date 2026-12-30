@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-30: Out in the world (Sprint 23): `server/src/social.rs` adds per-pet
+  Instagram (`off` / `ask` / `auto`, max 3/day) and Reddit (`off` / `ask`
+  drafts with Copy button) under each home's **World** tab (`/h/<slug>?tab=social`).
+  Both default to off. Every outgoing draft passes through a deterministic
+  privacy filter (`social::sanitize`, tested on 100 planted posts) that strips
+  owner name, address, Wi-Fi, work words, emails, IPs, URLs, times, and Claude
+  references, and replaces home town with `"the island"`. Tokens live in
+  `social.json` (`0600`, excluded from backups and never rendered). Tried
+  against a fake Instagram API only.
+
 - 2026-12-30: A brain (Sprint 14): `server/src/director.rs` + `HubMsg::Act` in
   `core/hub.h/.cpp` let an optional AI model react inside a strict fixed list
   (`do`, `emote`, `say`, `sfx`). Off by default; API keys live in `ai.json`

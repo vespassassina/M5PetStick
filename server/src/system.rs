@@ -314,12 +314,13 @@ pub async fn full_backup(_: Admin, State(app): State<App>) -> Response {
 
 // ---- one home ----
 
-const HOME_TABS: [(&str, &str, &str); 7] = [
+const HOME_TABS: [(&str, &str, &str); 8] = [
     ("pets", "", "Pets"),
     ("history", "?tab=history", "History"),
     ("settings", "?tab=settings", "Settings"),
     ("stick", "?tab=stick", "Stick"),
     ("tell", "?tab=tell", "Telling you"),
+    ("social", "?tab=social", "World"),
     ("backup", "?tab=backup", "Backup"),
     ("log", "?tab=log", "Log"),
 ];
@@ -354,6 +355,7 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
             )
         }
         "tell" => crate::channels::page::tell_tab(app, h)?,
+        "social" => crate::social::tab_html(app, h)?,
         "settings" => {
             let waiting = if home.get("set")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
             let cur_name = home.pet()?.map(|p| p.name).unwrap_or_else(|| h.slug.clone());
