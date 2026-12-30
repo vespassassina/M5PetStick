@@ -623,6 +623,20 @@ void lighthouse(Canvas &c, int x, bool n, float t) {
   c.rect(x - 2, 101, 5, 9, n ? C(0x2a2230) : DARK);
 }
 
+// Who he is, small, by the garden: a branch for each one he has.
+static void his_tree(Canvas &c, int x, bool n, int s, int boughs, int sway) {
+  if (!boughs) return;
+  const uint16_t bark = n ? C(0x3d2a1c) : C(0x8a5a32), leaf = LEAF[n][s];
+  const int shown = std::min(boughs, 24), crown = 104 - std::min(shown, 24);  // the trunk rises as he grows
+  c.rect(x - 1, crown, 3, 116 - crown, bark);
+  for (int i = 0; i < shown; i++) {  // fanned from the fork: the golden angle spreads them, whatever their number
+    const float a = 0.25f + 2.64f * std::fmod(i * 0.618f + 0.1f, 1.f), len = 9 + shown / 3 + i * 5 % 7;
+    const int y0 = crown + i % 4 * 2, ex = x + int(std::lround(std::cos(a) * len)), ey = y0 - int(std::lround(std::sin(a) * len * 0.9f));
+    for (int k = 1; k <= int(len); k++) c.rect(x + (ex - x) * k / int(len), y0 + (ey - y0) * k / int(len), 1, 2, bark);
+    c.oval(ex + sway, ey, 3, 3, leaf);
+  }
+}
+
 int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
   const bool n = o.n, snow = in.sky == Sky::Snow;
   const int s = season(in.now.mo, in.south), isle = island_level(g);
@@ -675,6 +689,7 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
   if (g.l.ship) rocket(c, sx(int(SHIP)), 110, 0, g.boards > 0 ? kin(g) : NOBODY, g.t, stage(g), mated(g) ? g.l.sweet : NOBODY);
   for (int i = 0; i < FINDS; i++)
     if (g.finds >> i & 1) find(c, i, sx(FIND_AT[i]), 110);
+  his_tree(c, sx(int(GARDEN)), n, s, tree::boughs(g), sway(int(GARDEN)) / 2);
   if (g.l.hobby[int(Hobby::Garden)] && !(g.hobby_t > 0 && g.hobby == Hobby::Garden)) garden(c, sx(int(GARDEN)) + 24, 116, knack(g, Hobby::Garden), 1, n, g.t);
   if (stage(g) >= Teen && !(g.trip > 0 && flies(g))) plane(c, sx(int(PLANE)) + 6, 114, 0, NOBODY, g.t, false, Grown);
   if (g.trip <= 0) boat(c, sx(692), 112 + int(1.5f * std::sin(g.t * 1.5f)), 18, 1, skill(g.trips));

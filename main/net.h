@@ -32,6 +32,7 @@ Frame net_mail(Mail &m);          // Text or Visit, once for each; Other: nothin
 bool net_news(News &n);           // true once for each
 // The Hub. The loop owns the pet and the diary; the line only carries. Pictures it takes from the film itself.
 void net_hub_pet(const char *json, long cfg_at);  // cfg_at: seconds since the start, -1: not changed here
+void net_hub_tree(const char *json);              // sent when it changes, and again after a new line
 void net_hub_news(uint32_t n, const char *json);  // the oldest that waits, 0: none
 void net_hub_say(const char *json);               // once; lost if there is no line by the time there are three
 bool net_hub(HubMsg &m);                          // Got, Set, Load, WantSave

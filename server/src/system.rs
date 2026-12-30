@@ -455,7 +455,8 @@ pub async fn export(_: Admin, State(app): State<App>, Path((slug, gen)): Path<(S
             .filter(|n| n.gen == gen)
             .map(|n| serde_json::json!({ "at": n.at, "what": n.what, "line": n.line, "place": n.place }))
             .collect();
-        Ok(Some(serde_json::json!({ "name": p.name, "stage": p.stage, "first": p.first, "last": p.last, "state": p.state, "history": days })))
+        let trees: Vec<_> = home.trees(gen)?.into_iter().map(|t| serde_json::json!({ "day": t.day, "n": t.n, "data": t.data })).collect();
+        Ok(Some(serde_json::json!({ "trees": trees, "name": p.name, "stage": p.stage, "first": p.first, "last": p.last, "state": p.state, "history": days })))
     })();
     match out {
         Ok(Some(v)) => download(&format!("{}-{gen}.json", h.slug), "application/json", v.to_string().into_bytes()),

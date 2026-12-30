@@ -24,6 +24,7 @@ int news_json(const Diary &d, uint32_t now, char *out, size_t cap);  // the olde
 
 struct Stick { int battery; const char *fw; const Settings *s; long cfg_age; };  // cfg_age: below 0, not changed here
 int pet_json(const Game &g, const Stick &k, char *out, size_t cap);  // 0: there is no one yet
+int tree_json(const Game &g, char *out, size_t cap);                 // his shown twigs; 0: no one, or no room
 
 struct HubMsg {
   enum Kind : uint8_t { Other, Hello, WantSave, WantShot, Got, Have, Set, Load, Come } kind = Other;

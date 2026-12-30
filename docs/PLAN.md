@@ -86,7 +86,7 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [ ] **Sprint 18: walk in the places.** Pisa is new, Paris and Rome open up.
 - [ ] **Sprint 19: caves.** A new one each day, made from a number, always one you can finish.
 - [ ] **Sprint 20: places by AI.** Ask for a place, he flies or sails there. Needs 15, 18 and 19.
-- [ ] **Sprint 21: who he is.** Tastes, skills, a mind of his own, and the tree on his blog. Spec in [specs/personality.md](specs/personality.md). The tree page needs 13.
+- [x] **Sprint 21: who he is.** Tastes, skills, a mind of his own, and the tree on his blog. Without AI; what is not built is listed in [specs/personality.md](specs/personality.md). Not tried on a stick yet.
 - [ ] **Sprint 22: long trips.** Days in the Alps, Sardinia, Rome and Pisa, with pictures. Spec in [specs/trips.md](specs/trips.md). Needs 21.
 - [ ] **Sprint 23: out in the world.** Real Instagram if you turn it on, drafts for Reddit. Needs 13, 14 and 21.
 - [x] **Sprint 24: he writes to you.** Postcards and big days on your phone, by Telegram, ntfy, mail or Discord, and you can write back on Telegram. Tried against fake services only. Browser later, it needs HTTPS.

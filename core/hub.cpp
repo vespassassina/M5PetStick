@@ -127,6 +127,19 @@ int news_json(const Diary &d, uint32_t now, char *out, size_t cap) {
   return o.done();
 }
 
+// Four bytes a twig: which, how strong, since when and from what. Words are the server's own.
+int tree_json(const Game &g, char *out, size_t cap) {
+  if (g.screen == Screen::Eggs || g.screen == Screen::Hatch || g.l.nobody) return 0;
+  Out o{out, cap};
+  o.add("{\"type\":\"tree\",\"id\":%lu,\"day\":%d,\"data\":\"", (unsigned long)g.id, int(std::min<int64_t>(0x3fff, g.life / 86400 + 1)));
+  for (int i = 0; i < g.tree.n; i++) {
+    const tree::Twig &t = g.tree.twig[i];
+    if (t.day()) o.add("%02x%02x%04x", unsigned(t.thing), unsigned(uint8_t(t.s)), unsigned(t.when));
+  }
+  o.add("%s", "\"}");
+  return o.done();
+}
+
 int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
   if (g.screen == Screen::Eggs || g.screen == Screen::Hatch || g.l.nobody) return 0;
   const Settings &s = *k.s;

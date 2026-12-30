@@ -1,5 +1,6 @@
 //! What a stick says and hears. The same two doors AgentChan has, so a stick needs no second way.
 
+use crate::tree;
 use crate::agent;
 use crate::app::{lock, App, Push};
 use crate::store::{now, Res, Shot, SHOT_BYTES};
@@ -116,6 +117,12 @@ fn heard(app: &App, id: i64, turn: &mut Turn, m: &Value) -> Res<Vec<Value>> {
             home.add_news(now() - ago, 0, what.trim_start_matches("pet_"), "", "", 0, "")?;
             agent::tell(app, id, &what, ago);
             crate::channels::event(app, id, &what, ago);
+        }
+        "tree" => {
+            let data = m["data"].as_str().filter(|s| s.len() <= tree::MOST && s.len() % 8 == 0 && s.bytes().all(|b| b.is_ascii_hexdigit()));
+            if let (Some(data), Some(gen)) = (data, home.gen_of(number(&m["id"]).max(0))?) {
+                home.keep_tree(gen, &today, number(&m["day"]).clamp(1, 0x3fff), data)?;
+            }
         }
         "shot" => {
             let (seq, sum) = (number(&m["seq"]) as u32, number(&m["sum"]) as u32);

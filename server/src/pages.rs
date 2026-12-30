@@ -10,11 +10,11 @@ use axum::response::{Html, IntoResponse, Response};
 use chrono::{Datelike, NaiveDate};
 use std::collections::{BTreeMap, HashMap};
 
-fn missing() -> Response {
+pub(crate) fn missing() -> Response {
     (StatusCode::NOT_FOUND, page("Nobody here", "", "")).into_response()
 }
 
-fn shown(app: &App, slug: &str) -> Option<HomeRow> {
+pub(crate) fn shown(app: &App, slug: &str) -> Option<HomeRow> {
     app.by_slug(slug).filter(|h| !h.aside)
 }
 
@@ -88,7 +88,7 @@ pub async fn hub(State(app): State<App>) -> Html<String> {
 const ALBUMS: [&str; 3] = ["adventures", "friends", "discoveries"];
 
 /// The top of his two pages: who he is, what he is doing, and the way between them.
-fn profile(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pictures: &[Picture], on_pictures: bool) -> String {
+pub(crate) fn profile(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pictures: &[Picture], on: &str) -> String {
     let slug = &h.slug;
     let face = match pictures.first() {
         Some(p) => format!(r#"<img class="face" src="/p/{slug}/pic/{}.png" alt="">"#, p.id),
@@ -96,17 +96,18 @@ fn profile(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pictures: &[Pi
     };
     let (stage, doing) = pet.map_or(("", ""), |p| (p.stage.as_str(), p.state["doing"].as_str().unwrap_or("")));
     let badge = if stage.is_empty() { String::new() } else { format!(r#"<span class="badge badge-accent">{}</span>"#, esc(stage)) };
-    let tab = |here: bool, path: &str, picture: &str, word: &str| {
-        let here = if here { " aria-current=\"page\"" } else { "" };
+    let tab = |path: &str, picture: &str, word: &str| {
+        let here = if path == on { " aria-current=\"page\"" } else { "" };
         format!(r#"<a class="btn btn-ghost" href="/p/{slug}{path}"{here}>{}{word}</a>"#, icon(picture))
     };
     format!(
-        r#"<section class="who">{face}<div><div class="row">{}<h2>{}</h2>{badge}</div><small>{}</small></div></section><nav class="tabs center">{}{}</nav>"#,
+        r#"<section class="who">{face}<div><div class="row">{}<h2>{}</h2>{badge}</div><small>{}</small></div></section><nav class="tabs center">{}{}{}</nav>"#,
         dot(app, h),
         esc(name),
         esc(doing),
-        tab(!on_pictures, "", "book", "Diary"),
-        tab(on_pictures, "/pics", "grid", "Pictures"),
+        tab("", "book", "Diary"),
+        tab("/pics", "grid", "Pictures"),
+        tab("/tree", "tree", "Tree"),
     )
 }
 
@@ -147,7 +148,7 @@ fn days(app: &App, slug: &str, news: &[News], pictures: &[Picture]) -> String {
 }
 
 /// His pets, their pictures that may be seen, and the name on top.
-fn gathered(home: &Home, slug: &str) -> crate::store::Res<(Vec<Pet>, Vec<Picture>, String)> {
+pub(crate) fn gathered(home: &Home, slug: &str) -> crate::store::Res<(Vec<Pet>, Vec<Picture>, String)> {
     let pets = home.pets()?;
     let mut pictures = home.pictures(None)?;
     pictures.retain(|p| !p.hidden);
@@ -155,13 +156,13 @@ fn gathered(home: &Home, slug: &str) -> crate::store::Res<(Vec<Pet>, Vec<Picture
     Ok((pets, pictures, name))
 }
 
-fn pet_page(h: &HomeRow, name: &str, body: &str) -> Html<String> {
+pub(crate) fn pet_page(h: &HomeRow, name: &str, body: &str) -> Html<String> {
     let slug = &h.slug;
     let nav = icon_link(&format!("/p/{slug}/show"), "play", "Slideshow") + &icon_link(&format!("/h/{slug}"), "cog", "System");
     page(name, &nav, body)
 }
 
-fn answer(h: &HomeRow, out: crate::store::Res<Html<String>>) -> Response {
+pub(crate) fn answer(h: &HomeRow, out: crate::store::Res<Html<String>>) -> Response {
     match out {
         Ok(p) => p.into_response(),
         Err(e) => page(&h.slug, "", &format!(r#"<div class="alert alert-danger" data-broken>{}</div>"#, esc(&e.to_string()))).into_response(),
@@ -178,7 +179,7 @@ pub async fn blog(State(app): State<App>, Path(slug): Path<String>) -> Response 
         // Enough for some weeks of a busy pet.
         let mut news = home.history("", 600)?;
         news.retain(|n| n.gen == now_gen);
-        let mut body = profile(&app, &h, pets.first(), &name, &mine, false);
+        let mut body = profile(&app, &h, pets.first(), &name, &mine, "");
         body.push_str(r#"<div class="feed">"#);
         body.push_str(&days(&app, &slug, &news, &mine));
         for past in pets.iter().skip(1) {
@@ -214,7 +215,7 @@ pub async fn pictures(State(app): State<App>, Path(slug): Path<String>, Query(q)
         let (pets, pictures, name) = gathered(&home, &slug)?;
         let now_gen = pets.first().map_or(0, |p| p.gen);
         let own: Vec<Picture> = pictures.iter().filter(|p| p.gen == now_gen).cloned().collect();
-        let mut body = profile(&app, &h, pets.first(), &name, &own, true);
+        let mut body = profile(&app, &h, pets.first(), &name, &own, "/pics");
         let chip = |a: Option<&str>, word: &str| {
             let href = a.map_or(format!("/p/{slug}/pics"), |a| format!("/p/{slug}/pics?album={a}"));
             let here = if a == album { " aria-current=\"page\"" } else { "" };

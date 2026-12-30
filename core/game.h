@@ -4,6 +4,7 @@
 #include "clock.h"
 #include "life.h"
 #include "song.h"
+#include "tree.h"
 constexpr int W = 240, H = 135, WORLD = 720, MAX_APPLES = 4;
 constexpr int ROOM = 480;  // indoors, and where he stands there
 constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED = 430, HUT = 286;  // HUT: the door from outside
@@ -159,6 +160,9 @@ struct Game {
   float boards = 0;           // seconds he sits in the ship, waiting for you
   bool wasA = false, wasB = false, wasC = false;
   uint32_t rng = 12345;
+  tree::Tree tree;    // who he is
+  uint8_t sky_was = 255;  // the weather he last saw
+  bool solo = false;  // fishing by himself: nothing gets away
   uint32_t id = 0;  // the pet's own number; 0 until he hatched
   bool unnumbered = false;  // loaded from a save older than the numbers
   Apple apples[MAX_APPLES] = {};
