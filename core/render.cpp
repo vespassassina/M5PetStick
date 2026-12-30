@@ -1289,6 +1289,24 @@ void island(Canvas &c, const Game &g, const Input &in) {
       case 3: heart(c, bx, by - 2); break;
     }
   }
+  if (g.inside) {  // Sprint 11: owned home things (Globe, Cactus, Star lights, Aquarium, Record player)
+    if (shop::owns(g, 12)) { const int gx = sx(256); c.oval(gx, 96, 5, 5, C(0x3a9bd9)); c.oval(gx - 1, 95, 2, 2, C(0x5ec250)); c.rect(gx - 3, 102, 7, 2, WOOD); }
+    if (shop::owns(g, 13)) { const int cx = sx(152); c.rect(cx - 2, 92, 5, 10, C(0x3f8f34)); c.rect(cx - 5, 95, 3, 2, C(0x3f8f34)); c.rect(cx - 4, 102, 9, 4, C(0xb5452f)); }
+    if (shop::owns(g, 14)) for (int i = 0; i < 8; i++) c.rect(sx(60 + i * 48), 22 + (i % 2) * 4, 2, 2, (int(g.t * 3) + i) % 2 ? YELLOW : WHITE);
+    if (shop::owns(g, 15)) { const int ax = sx(320); c.rect(ax - 14, 86, 28, 16, C(0x2a9fd6)); c.rect(ax - 15, 85, 30, 1, WOOD); c.rect(ax - 15, 102, 30, 2, WOOD); if (g.trophies) fish(c, ax + int(6 * std::sin(g.t * 2)), 94, 0, std::cos(g.t * 2) > 0 ? 1 : -1); }
+    if (shop::owns(g, 16)) { const int rx = sx(174); c.rect(rx - 8, 94, 16, 8, WOOD); c.oval(rx, 93, 6, 2, INK); if (int(g.t * 3) % 2) note(c, rx + 8, 84, YELLOW); }
+  } else {  // Sprint 11: owned garden things (Swing, Lanterns, Bird house)
+    if (shop::owns(g, 17)) { const int sx0 = sx(440); c.rect(sx0 - 12, 72, 2, 38, WOOD); c.rect(sx0 + 12, 72, 2, 38, WOOD); c.rect(sx0 - 12, 72, 26, 2, WOOD); c.rect(sx0 - 5, 74, 1, 24, WHITE); c.rect(sx0 + 5, 74, 1, 24, WHITE); c.rect(sx0 - 7, 98, 15, 3, RED); }
+    if (shop::owns(g, 18)) for (int i = 0; i < 3; i++) c.oval(sx(220 + i * 70), 66, 4, 5, (o.n ? YELLOW : C(0xff9a35)));
+    if (shop::owns(g, 19)) { const int bx = sx(476); c.rect(bx, 86, 2, 24, WOOD); c.rect(bx - 5, 76, 12, 10, C(0xe0894a)); c.oval(bx + 1, 81, 2, 2, INK); }
+  }
+  if (g.gift_box >= 0) {  // Sprint 12: wrapped gift box in front of him!
+    const int gx = px + (g.dir > 0 ? 22 : -22), wobble = int(2 * std::sin(g.t * 14));
+    c.rect(gx - 7 + wobble, 100, 15, 11, RED);
+    c.rect(gx - 1 + wobble, 100, 3, 11, YELLOW);
+    c.rect(gx - 7 + wobble, 104, 15, 3, YELLOW);
+    c.oval(gx - 3 + wobble, 98, 3, 2, YELLOW); c.oval(gx + 3 + wobble, 98, 3, 2, YELLOW);
+  }
   if (!g.inside) {
     const Festival fest = festival(g, in);
     const int fx = sx(330);

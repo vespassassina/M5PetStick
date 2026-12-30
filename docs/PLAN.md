@@ -73,8 +73,8 @@ The life, spec in [specs/life.md](specs/life.md):
 The shop, spec in [specs/shop.md](specs/shop.md). Proposed, not started, needs a yes:
 
 - [x] **Sprint 10: shells.** Earn them, buy a hat, see him wear it. Save version 11. Not tried on a stick yet.
-- [ ] **Sprint 11: his things.** Home, garden, toys, and what opens them.
-- [ ] **Sprint 12: gifts.** Boxes, what he loves, birthdays, friends who give.
+- [x] **Sprint 11: his things.** Home, garden, toys, and what opens them. Not tried on a stick yet.
+- [x] **Sprint 12: gifts.** Boxes, what he loves, birthdays, friends who give. Not tried on a stick yet.
 
 The server, spec in [specs/server.md](specs/server.md), and the village, the world and the games, spec in [specs/games.md](specs/games.md). Proposed, not started, need a yes. The numbers are names, the order is yours:
 

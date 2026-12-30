@@ -1,6 +1,6 @@
 # The shop
 
-Sprint 10 built 2026-12-30 (shells, stall, wardrobe, 12 wearable items, save version 11; not yet tried on a stick). Sprints 11 and 12 are not built yet. What I assumed is marked **(A)**.
+Sprints 10, 11, and 12 built 2026-12-30 (shells, stall, wardrobe, 24 items across wearables/home/garden/toys, gift boxes, birthdays, friend gifts, save version 11; not yet tried on a stick). What I assumed is marked **(A)**.
 
 ## What for
 You have a reason to come back, and he looks like yours. Shells come in from what you two already do. You spend them on things he wears, uses and shows you.
