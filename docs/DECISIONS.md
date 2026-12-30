@@ -1,5 +1,11 @@
 # Decisions
 
+- 2026-12-30: The project is now M5PetStick, public, GPL v2, source only. The
+  saved pet, the Wi-Fi and the pictures keep their old names in flash, so an
+  update loses nothing. README pictures are drawn by `sim/`, not photographed.
+  Known snag: ESP-IDF is Apache-2.0, which the FSF holds incompatible with GPL
+  v2 alone. No binaries are given out; "v2 or later" would settle it.
+
 - 2026-12-30: Pictures live in their own flash partition, 48 slots of 64 KB, raw
   RGB565 as it was on the screen: no codec, no loss, and it opens at once. The
   header is written last, so a power cut leaves an empty slot, never half a

@@ -3,7 +3,7 @@
 #include "web.h"
 // Wi-Fi: fetches time and weather, keeps the line to the brain, and serves the setup page on the stick's own network.
 // Everything here returns at once; the work happens in a task of its own.
-#define SETUP_SSID "Stickagotchi"
+#define SETUP_SSID "M5PetStick"
 #define SETUP_URL "http://172.29.71.1"  // not 192.168.x: a home router may use that
 enum class Step : uint8_t { None, Busy, Ok, Wifi, Pass, Place, Sky, Brain, Code };  // from Wifi on: what went wrong
 struct News {

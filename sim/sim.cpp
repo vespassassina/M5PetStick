@@ -60,7 +60,7 @@ int main() {
   w = night; w.sky = Sky::Snow; shot(g, w, "23-snow-night");
   w.sky = Sky::Storm; g.t = 9.1f; shot(g, w, "24-storm-night");
   uint8_t code[QR * QR];
-  qr("WIFI:T:WPA;S:Stickagotchi;P:40718265;;", code);
+  qr("WIFI:T:WPA;S:M5PetStick;P:40718265;;", code);
   g = at(1, 360); g.screen = Screen::Setup;
   w = day; w.qr = code; w.code = 40718265; shot(g, w, "25-setup");
   w.link = Link::Busy; shot(g, w, "26-setup-busy");

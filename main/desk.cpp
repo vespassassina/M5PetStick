@@ -26,7 +26,7 @@ Paired desk_pair(Brain &b, const char *code) {
   c.method = HTTP_METHOD_POST;
   c.timeout_ms = 8000;
   c.disable_auto_redirect = true;
-  c.user_agent = "Stickagotchi";
+  c.user_agent = "M5PetStick";
   esp_http_client_handle_t h = esp_http_client_init(&c);
   if (!h) return Paired::Gone;
   esp_http_client_set_header(h, "Content-Type", "application/json");
@@ -101,7 +101,7 @@ Ended desk_talk(const Brain &b, const Line &l) {
     snprintf(auth, sizeof auth, "Authorization: Bearer %s\r\n", b.token);
     esp_transport_ws_config_t c = {};
     c.ws_path = "/ws/desk";
-    c.user_agent = "Stickagotchi";
+    c.user_agent = "M5PetStick";
     c.headers = auth;
     const bool set = esp_transport_ws_set_config(ws, &c) == ESP_OK;
     memset(auth, 0, sizeof auth);

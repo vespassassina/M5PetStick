@@ -54,14 +54,14 @@ Not confirmed on the device: tilt direction, sound.
 - S3.4 One choice per trip: two places, top button or bottom button. No answer by the last quarter: it chooses.
 - S3.5 It returns with a postcard and one of 12 finds, three from each of four places. None twice before all are found. No trip can fail or hurt it.
 - S3.6 The find stands on the island for good, and a trip survives a power cut (save version 4; 1 to 3 load).
-- S3.7 Steps shorten the trip, if the step probe passes: within 15 % of 200 counted steps, hand and pocket.
+- S3.7 Steps shorten the trip, counted while the screen is on. To check by hand: within 15 % of 200 counted steps.
 
 ## Sprint 4: it grows
 - S4.1 Baby, young after 1 day, grown after 7. Two grown forms per species. Trips plus a third of the fish: 7 or more makes an explorer (hat, satchel), else a homebody (woolly hat, jumper). Set once, with a party. No bad form.
 - S4.2 Three traits: bold/shy, lively/lazy, curious/greedy. Seeded at hatching, up to half more or less likely. Pet him during an act or within 5 s: it becomes more likely, a fifth each time he does it, capped at double. Petting twice in one go teaches once. Acts: sofa, fire, shelf, stove, going out, dancing.
 - S4.3 Three skills, cooking, fishing, sailing: a step at 5 and at 15 uses. You see it: better dishes, quicker bites, a better sail. Meals fill more, trips get shorter, by a tenth, then a quarter.
 - S4.4 Five island levels, at 0, 2, 5, 8 and 12 finds: butterflies, lanterns, a swing, a lighthouse. Seasons and moon are the real ones, turned over south of the equator. Wind follows the weather and the date.
-- S4.5 Fishing, the fourth thing on the bottom button. He walks to the pond and casts three times. The bobber dips for 2 s: front button lands it. Four kinds, better ones as the island grows; the first of each hangs at home. Bottom or top button stops. Missed is just missed. Storm, night or a tired pet: no.
+- S4.5 Fishing, the fourth thing on the bottom button. He walks to the pond and casts three times. The bobber dips and he fights the fish for 20 s: three pulls on the front button land it, none and it gets away. Four kinds, better ones as the island grows; the first of each hangs at home. Bottom or top button stops. Missed is just missed. Storm, night or a tired pet: no.
 - S4.6 All of it survives a restart. A save from Sprint 3 loads and gets its traits then.
 - S4.7 When all is well he puts on a small show every 25 to 50 s: waves at you, knocks on the glass, breathes on it, peeks, butterfly, sneeze. Never the same twice running. Any button ends it. Sliding hard into the edge makes him dizzy.
 - S4.8 Pictures. Hold B 0.6 to 3 s and let go: a picture of the moment, without menus. He takes his own after 6 minutes together, then every 2 hours, and of a first fish and a city. 48 are kept. Full, his oldest goes; yours are never replaced by his.

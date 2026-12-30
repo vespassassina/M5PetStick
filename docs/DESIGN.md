@@ -71,12 +71,13 @@ The pet is whole with no network. Friends add, never gate.
 | A | Use it |
 | C | Next thing to do together, only what he can do now, five in view. A does it |
 | A when there is an envelope | Opens the mail. Any button turns the page, the last one closes it |
-| A when the bobber dips | Lands the fish. B or C stops |
+| A when the bobber dips | Three pulls land the fish. B or C stops |
 | Tilt in the plane | Up and down, for stars. B lands. He cannot crash |
 | B or C at sea, asked | The place at the top, or at the bottom |
 | A in town, by day | A photo, for the postcard |
 | C 1 s | Screen off |
 | A 3 s | Setup, by phone |
+| B about 1 s | A picture |
 | B 3 s | Set the clock |
 | A+B 3 s | Calls the ship. A again and he leaves for space, B and he stays |
 | Pick up | It looks at you |

@@ -231,7 +231,7 @@ static void portal() {  // every name leads to the stick
   for (int k = 0; k < 20000; k++) { for (auto &v : p) v = rand(); dns_answer(p, rand() % 129, sizeof p, ip); }
 }
 static void codes() {
-  uint8_t m[QR * QR]; CHECK(!qr(std::string(54, 'x').c_str(), m)); CHECK(qr("WIFI:T:WPA;S:Stickagotchi;P:12345678;;", m));
+  uint8_t m[QR * QR]; CHECK(!qr(std::string(54, 'x').c_str(), m)); CHECK(qr("WIFI:T:WPA;S:M5PetStick;P:12345678;;", m));
   CHECK(m[0] && m[6 * QR] && !m[7 * QR] && m[22 * QR + 22] && !m[21 * QR + 22]);
 }
 static void setup() {  // hold A 3 s

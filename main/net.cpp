@@ -339,7 +339,7 @@ static bool get(const char *url, char *out, size_t cap, bool cut_ok = false) {
   c.crt_bundle_attach = esp_crt_bundle_attach;
   c.timeout_ms = 8000;
   c.disable_auto_redirect = true;
-  c.user_agent = "Stickagotchi";
+  c.user_agent = "M5PetStick";
   esp_http_client_handle_t h = esp_http_client_init(&c);
   if (!h) return false;
   int n = -1;
