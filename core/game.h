@@ -29,6 +29,7 @@ struct Input {
   float tilt = 0;             // -1..1, positive = right side down
   int hour = 12;              // local
   Clock now;                  // local
+  bool dated = true;          // false: the clock was never set
   int battery = 100;          // percent
   int rise = 7 * 60, set = 19 * 60;  // sun, local minutes
   Sky sky = Sky::Clear;
@@ -96,6 +97,7 @@ struct Game {
   uint8_t young = 0;          // how many children he has shown you
   bool wedding = false;       // that is what the party is for
   Kin who = NOBODY;           // that visitor, NOBODY: the robot
+  uint16_t today = 0;         // the date, for when nobody asks
   bool by_ship = false;       // he came from space
   float visitor = 20 * 60;    // seconds until the next friend comes
   bool feast = false;         // the party is a big one

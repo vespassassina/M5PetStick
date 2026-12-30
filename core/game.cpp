@@ -133,7 +133,7 @@ static void sail(Game &g, bool air) {
   g.early = false;
   g.l.photo = 0;
   g.doing = g.tools = g.taught = 0;
-  g.guest = 0;
+  goodbye(g);
   g.fade = DOOR_TIME / 2;
   g.touched = true;
   note(g, Moment::Sailed);
@@ -184,7 +184,8 @@ void elapse(Game &g, float seconds, int hour) {
   if (!(seconds > 0)) return;
   if (g.screen == Screen::Eggs || g.screen == Screen::Hatch) return;  // nobody there yet
   end_scene(g);
-  g.dance = g.taught = g.guest = g.hobby_t = g.party = 0;
+  goodbye(g);  // it was a visit all the same
+  g.dance = g.taught = g.hobby_t = g.party = 0;
   g.feast = false;
   g.errand = Go::None;
   pack_up(g);
@@ -615,14 +616,11 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.asleep) g.goodnight = true;
   if (slept && !g.asleep && !busy) say(g, Sound::Hello);
   if (g.doing <= 0 && g.dance <= 0) g.praised = false;
-  if (g.asleep) g.guest = 0;
+  if (g.asleep) goodbye(g);
   const bool leaves = g.guest > 0 && g.guest <= dt;
+  if (leaves) goodbye(g);
   for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.taught, &g.learnt, &g.guest, &g.cheer}) *v = std::max(0.f, *v - dt);
-  if (leaves) {
-    for (int i = 0; i < FRIENDS; i++) if (g.who != NOBODY && g.l.friends[i] == g.who) g.l.close[i] += g.l.close[i] < 250;
-    date_over(g, in);
-  }
-  if (leaves) { g.heart = 1.5f; g.touched = true; if (!night) say(g, Sound::Happy); }
+  if (leaves) { g.heart = 1.5f; if (!night) say(g, Sound::Happy); }
   letters(g, in, g.asleep || night || g.nap);
   colleague(g, in, g.asleep || night || g.nap);
   g.moving = g.front = false;
@@ -759,6 +757,7 @@ static void mail_update(Game &g, const Input &in, bool press) {
 }
 
 void update(Game &g, const Input &in, float dt) {
+  g.today = today(g, in);
   g.t += dt;
   const bool a = in.a && !g.wasA, b = in.b && !g.wasB, c = in.c && !g.wasC;
   g.wasA = in.a;

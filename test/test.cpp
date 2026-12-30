@@ -722,7 +722,7 @@ static void ship() {
   Input ab; ab.a = ab.b = true; g = aged(31); g.l.ship = 1; run(g, ab, 4); CHECK(g.l.ship);  // an elder's stays
 }
 static Input day(int hour) { Input i = at(hour); i.now.d = 5; i.now.mo = 6; i.now.y = 2026; return i; }
-static Game schooled(float days, Input i) { Game g = aged(days); g.l.lesson = today(i); return g; }
+static Game schooled(float days, Input i) { Game g = aged(days); g.l.lesson = today(g, i); return g; }
 static void until_guest(Game &g, Input i, float most) { for (float t = 0; t < most && g.guest <= 0; t += .05f) { update(g, i, .05f); g.hunger = g.energy = g.fun = g.love = 30; } }
 static void company() {  // S8.1 to S8.3
   const Input i = day(14); Game g = schooled(4, i); CHECK(friends(g) == 0);
@@ -732,13 +732,13 @@ static void company() {  // S8.1 to S8.3
   run(g, i, 62); CHECK(g.guest == 0 && g.l.close[0] == was + 1 && g.touched && apple_count(g) == 0);
   g.l.close[0] = 3; visit(g, false, f); g.guest = 31; g.hunger = 10; run(g, i, 2); CHECK(apple_count(g) == 2);  // an old friend brings something
   float lo = 1e9, hi = 0; g = schooled(4, i); visit(g, false, 9); for (int k = 0; k < 1100; k++) { update(g, i, .05f); lo = std::fmin(lo, g.guest_x); hi = std::fmax(hi, g.guest_x); } CHECK(hi - lo > 60 && lo >= 30 && hi <= WORLD - 30);  // they run about
-  for (int k = 0; k < 40; k++) { g = schooled(4, i); g.rng = 3 + k * 7919; g.visitor = 1; until_guest(g, i, 20); CHECK(!g.by_ship); }  // nobody of his is in space yet
+  for (int k = 0; k < 40; k++) { g = schooled(4, i); g.rng = 3 + k * 7919; g.visitor = 1; until_guest(g, i, 20); CHECK(!g.by_ship && g.who != NOBODY); }  // nobody of his is in space yet
   // Never more than four, all of another kind
   for (int k = 0; k < 60; k++) { g = schooled(4, i); g.rng = 1 + k * 7919; CHECK(meet(g) / COATS != g.species); }
   g = schooled(4, i); for (int k = 0; k < 9; k++) meet(g); CHECK(friends(g) == 4 && meet(g) == NOBODY);
   for (int a = 0; a < 4; a++) { CHECK(g.l.friends[a] / COATS != g.species); for (int b = 0; b < a; b++) CHECK(g.l.friends[a] / COATS != g.l.friends[b] / COATS); }
   // Not at night, not in a storm, not when he is busy; and the robot still comes
-  g = schooled(4, i); g.visitor = 1; run(g, at(23), 30); CHECK(g.guest == 0); Input st = i; st.sky = Sky::Storm; run(g, st, 30); CHECK(g.guest == 0);
+  g = schooled(4, i); g.visitor = 1; run(g, at(23), 30); CHECK(g.guest == 0); Input st = i; st.sky = Sky::Storm; for (int k = 0; k < 9; k++) { g = schooled(4, i); g.rng = 1 + k * 7919; g.visitor = 1; until_guest(g, st, 20); CHECK(g.guest <= 0); }
   g = schooled(4, i); g.invited = true; run(g, i, 1); CHECK(g.guest > 0 && g.who == NOBODY); g.visitor = 1; run(g, i, 5); CHECK(g.who == NOBODY);
   // From space, now and then
   int ship = 0; for (int k = 0; k < 80; k++) { g = schooled(4, i); g.rng = 5 + k * 991; g.l.pasts = 1; g.l.past[0] = 22; g.visitor = 1; g.hunger = g.fun = 30; until_guest(g, i, 20); CHECK(g.guest > 0); if (g.by_ship) { ship++; CHECK(g.who == 22 && !g.inside); } }
@@ -880,6 +880,36 @@ static void family_rules() {
   CHECK(std::fabs(g.mate_x - g.x) < 60 && std::fabs(g.kid_x[0] - g.x) < 100);
   g = married(20); g.l.kids = 0; g.l.wed = 60000; run(g, i, 1); CHECK(g.l.wed <= 21);  // a broken day in a save
 }
+static void cut_short() {  // the screen goes dark in the middle
+  Input i = day(14);
+  for (float lit : {5.f, 30.f, 59.f}) {
+    Game g = loving(20); go(g, Go::Date, i); for (int k = 0; k < 400 && g.guest <= 0; k++) update(g, i, .05f);
+    CHECK(on_date(g)); run(g, i, lit); elapse(g, 3600, 15); CHECK(g.guest == 0 && g.l.dates == 1);  // it was a date all the same
+    g.today++; elapse(g, 86400, 16); CHECK(g.l.dates == 1);  // and only one
+  }
+  Game g = loving(20); g.l.sweet = NOBODY; g.l.close[0] = 1; visit(g, false, g.l.friends[0]); run(g, i, 4); CHECK(g.guest > 0);
+  elapse(g, 600, 15); CHECK(g.l.close[0] == 2);
+  visit(g, false, g.l.friends[0]); run(g, i, 4); begin_scene(g, Scene::Fly); CHECK(g.l.close[0] == 3);  // he went flying
+  for (Go what : {Go::Fish, Go::Kite}) {  // a stranger who could not come in is not a friend yet
+    g = aged(20); for (int k = 0; k < FRIENDS; k++) g.l.friends[k] = NOBODY;
+    if (what == Go::Fish) { g.casts = 3; g.x = g.goal = JETTY; } else play(g, Hobby::Kite);
+    g.visitor = 0; for (int k = 0; k < 40; k++) company(g, i, .05f); CHECK(friends(g) == 0 && g.guest <= 0);
+  }
+  i.dated = false;  // the clock was never set: his own days count
+  g = loving(20);
+  for (int d = 0; d < 3; d++) {
+    CHECK(can(g, i, Go::Date)); visit(g, false, g.l.sweet); update(g, i, .05f); elapse(g, 600, 15); CHECK(g.l.dates == d + 1); update(g, i, .05f); CHECK(d == 2 || !can(g, i, Go::Date)); g.life += 86400;
+  }
+}
+static void graduates() {  // S7.4: at the party when he is grown, with ten stars
+  Input i = day(14);
+  for (int form : {0, 2}) for (int stars : {9, 10}) {  // form 2: he became someone before there was a school
+    Game g = aged(11.9f); g.form = uint8_t(form); g.l.stars = uint8_t(stars); g.l.stage = Teen; g.l.caps = 0; g.life = 12.1 * 86400; g.x = g.goal = 300;
+    run(g, i, 1); CHECK(g.party > 0 && g.l.caps == (stars >= 10) && g.form); if (form) CHECK(g.form == form);
+    Game q = g; q.l.stars = 0; CHECK((pic(g, i) != pic(q, i)) == (stars >= 10));  // the cap on his head
+    q = g; q.l.stage = Teen; q.life = 8 * 86400.; Game r = q; r.l.stars = 0; CHECK(pic(q, i) == pic(r, i));  // not before
+  }
+}
 static void family_seen() {
   for (int hour : {12, 22}) {  // the one he loves, and the small ones
     Input i = day(hour); i.sky = Sky::Rain; auto differ = [&](Game a, Game b) { return pic(a, i) != pic(b, i); }; Game q, r; const Game m = [] { Game g = married(20); g.x = g.goal = 300; g.t = 3.3f; gather(g); return g; }();
@@ -968,6 +998,6 @@ int main() {
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
-  stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); love(); family(); family_rules(); family_seen(); looks(); scenery(); save6();
+  stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
   puts("all tests passed");
 }

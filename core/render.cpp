@@ -1010,7 +1010,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
   creature(c, kin(g), px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? 1 : g.dir, face, stage(g));
   dress(c, kin(g), px, py - (g.moving ? int(g.t * 8) % 2 : 0), stage(g), bed, g.form);
   if (bed) blanket(c, g, mid, dark);
-  if (feasts && stage(g) == Teen) mortar(c, px, py - 11);  // he finished school
+  if (feasts && stage(g) == Grown && g.l.stars >= 10 && !g.wedding) mortar(c, px, py - 11);  // he finished school
   if (g.hobby_t > 0) hobby(c, g, in, px, py, o.n);
   if (busy) doing(c, g, px, py);
   if (g.work) laptop(c, g.t, px, py);

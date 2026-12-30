@@ -10,15 +10,19 @@ int stage(const Game &g) {
   return (days >= 1) + (days >= 3) + (days >= 7) + (days >= 12) + (days >= 30);
 }
 Kin kin(const Game &g) { return Kin(g.species * COATS + g.l.coat); }
-uint16_t today(const Input &in) { return uint16_t(std::max(0, in.now.y - 2000) * 372 + in.now.mo * 31 + in.now.d); }
+static int day_of(const Game &g) { return int(g.life / 86400) + 1; }
+uint16_t today(const Game &g, const Input &in) {
+  if (!in.dated) return uint16_t(day_of(g));
+  return uint16_t(std::max(0, in.now.y - 2000) * 372 + in.now.mo * 31 + in.now.d);
+}
 
 bool can(const Game &g, const Input &in, Go what) {
   const int s = stage(g);
   switch (what) {
     case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: return true;
-    case Go::School: return (s == Pupil || s == Teen) && g.l.lesson != today(in);
+    case Go::School: return (s == Pupil || s == Teen) && g.l.lesson != today(g, in);
     case Go::Party: return true;
-    case Go::Date: return g.l.sweet != NOBODY && !g.l.wed && g.l.dates < DATES && g.l.date_day != today(in) && g.guest <= 0;
+    case Go::Date: return g.l.sweet != NOBODY && !g.l.wed && g.l.dates < DATES && g.l.date_day != today(g, in) && g.guest <= 0;
     case Go::Garden: case Go::Kite: return s >= Toddler;
     case Go::Paint: case Go::Guitar: return s >= Pupil;
     case Go::Stars: return s >= Teen && dark(in);
@@ -59,7 +63,7 @@ static void school(Game &g, const Input &in, float dt, bool b, bool c) {
     if ((g.told = std::max(0.f, g.told - dt)) > 0) return;
     if (++g.sum < SUMS) return ask(g);
     g.l.stars = uint8_t(std::min(250, g.l.stars + g.right));
-    g.l.lesson = today(in);
+    g.l.lesson = today(g, in);
     add(g.fun, -15);
     g.touched = true;
     end_scene(g);
@@ -145,8 +149,11 @@ Kin meet(Game &g) {
   }
   return NOBODY;
 }
+static bool busy(const Game &g) {
+  return g.nap || g.asleep || g.door > 0 || g.casts > 0 || g.dance > 0 || g.sulk > 0 || g.guest > 0 || g.party > 0 || g.hobby_t > 0;
+}
 void visit(Game &g, bool night, Kin who) {
-  if (night || g.nap || g.asleep || g.door > 0 || g.casts > 0 || g.dance > 0 || g.sulk > 0 || g.guest > 0 || g.party > 0 || g.hobby_t > 0) return;
+  if (night || busy(g)) return;
   if (who == NOBODY) g.invited = false;
   g.who = who;
   g.by_ship = false;
@@ -178,7 +185,7 @@ void company(Game &g, const Input &in, float dt) {
   if (night || in.sky == Sky::Storm) return;
   if ((g.visitor -= dt) > 0) return;
   g.visitor = 0;
-  if (g.errand != Go::None || want(g) != Want::None || g.ball.on || g.nap || g.party > 0) return;
+  if (g.errand != Go::None || want(g) != Want::None || g.ball.on || busy(g)) return;  // before he meets anyone
   const bool space = g.l.pasts && !g.inside && rnd(g) < .25f;
   const int n = friends(g);
   Kin who;
@@ -191,7 +198,6 @@ void company(Game &g, const Input &in, float dt) {
     who = g.l.friends[i];
   } else who = meet(g);
   visit(g, night, who);
-  if (g.guest <= 0) return;  // not now
   g.by_ship = space && g.who != g.l.sweet;
   g.visitor = 3600 + rnd(g) * 7200;
 }
@@ -216,7 +222,6 @@ void feast_over(Game &g) {
 }
 
 // Love
-static int day_of(const Game &g) { return int(g.life / 86400) + 1; }
 bool mated(const Game &g) { return g.l.wed && g.l.sweet != NOBODY; }
 bool on_date(const Game &g) { return g.guest > 0 && g.who != NOBODY && g.who == g.l.sweet && !g.by_ship; }
 int kid_age(const Game &g, int i) { return day_of(g) - g.l.kid_day[i] - 1; }
@@ -225,11 +230,15 @@ int young(const Game &g) {
   for (int i = 0; i < g.l.kids; i++) n += kid_age(g, i) >= 0;
   return n;
 }
-void date_over(Game &g, const Input &in) {  // he left, and will be thought of
+void goodbye(Game &g) {  // he left, and will be thought of
+  if (g.guest <= 0) return;
+  g.guest = 0;
+  g.touched = true;
+  for (int i = 0; i < FRIENDS; i++) if (g.who != NOBODY && g.l.friends[i] == g.who) g.l.close[i] += g.l.close[i] < 250;
   if (g.l.sweet == NOBODY) {
     if (stage(g) >= Grown && !g.by_ship && closeness(g, g.who) >= FOND) g.l.sweet = g.who;
-  } else if (g.who == g.l.sweet && !g.by_ship && !g.l.wed && g.l.date_day != today(in)) {
-    g.l.date_day = today(in);
+  } else if (g.who == g.l.sweet && !g.by_ship && !g.l.wed && g.l.date_day != g.today) {
+    g.l.date_day = g.today;
     g.l.dates++;
   }
 }
@@ -351,7 +360,8 @@ void begin_scene(Game &g, Scene s) {
   g.errand = Go::None;
   g.height = g.climb = 0;
   g.got = 0;
-  g.tools = g.boards = g.guest = g.hobby_t = 0;
+  goodbye(g);
+  g.tools = g.boards = g.hobby_t = 0;
   g.scene = s;
   g.scene_t = g.told = 0;
   g.sum = g.right = 0;
@@ -385,10 +395,8 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
 
 void celebrate(Game &g) {
   const int now = stage(g);
-  if (!g.form && now >= Grown) {  // who did he become?
-    g.form = g.trips + g.caught / 3 >= 7 ? 1 : 2;
-    if (g.l.stars >= 10) g.l.caps = uint8_t(std::min(8, g.l.caps + 1));
-  }
+  if (!g.form && now >= Grown) g.form = g.trips + g.caught / 3 >= 7 ? 1 : 2;  // who did he become?
+  if (g.l.stage < Grown && now >= Grown && g.l.stars >= 10) g.l.caps = uint8_t(std::min(8, g.l.caps + 1));
   if (now == Elder) g.l.ship = 1;
   g.l.stage = uint8_t(now);
   if (g.inside) g.seen = uint8_t(home_level(g));  // one party for both

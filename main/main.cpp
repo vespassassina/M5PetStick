@@ -80,6 +80,7 @@ static void load() {
 
 static void read_clock() {
   const int64_t t = rtc_read();
+  in.dated = t != 0;
   if (!t) return;
   in.now = from_seconds(seconds(local_time(t)) + S.shift);
   in.hour = in.now.h;
@@ -377,6 +378,7 @@ extern "C" void app_main() {
     keep_line(woke, false);
     keep_claude(false);
     if (in.pair >= 0) active = now;  // time to read the code
+    if (g.scene != Scene::None) active = now;    // a flight, a lesson: they all end
     news = false;
 
     bool off = now - active > idle_max;

@@ -46,7 +46,7 @@ int stage(const Game &g);
 Kin kin(const Game &g);
 bool can(const Game &g, const Input &in, Go what);   // is it in the bottom button's row
 int row(const Game &g, const Input &in, Go *out);    // that row, returns how many
-uint16_t today(const Input &in);                     // a number for each date, never 0
+uint16_t today(const Game &g, const Input &in);      // a number for each date, never 0; his own days if the clock was never set
 int answer(const Game &g);                           // of the sum on the board
 void lay(Game &g);                                   // the eggs to choose from
 void leave(Game &g);                                 // for space: the house, the stars and the eggs stay
@@ -74,7 +74,7 @@ int kid_age(const Game &g, int i);                   // days since it hatched, b
 void gather(Game &g);                                // his family stands round him at once
 void follow(Game &g, float dt);                      // and walks after him
 void family(Game &g, bool quiet); // a wedding, eggs, children
-void date_over(Game &g, const Input &in);
+void goodbye(Game &g);                               // the visitor goes; however short, it counts
 void run_errand(Game &g, float dt);
 float star_time(int i);                              // when the plane is where the star is,
 float star_height(int i);                            // and how high that is
