@@ -72,7 +72,7 @@ The life, spec in [specs/life.md](specs/life.md):
 
 The shop, spec in [specs/shop.md](specs/shop.md). Proposed, not started, needs a yes:
 
-- [ ] **Sprint 10: shells.** Earn them, buy a hat, see him wear it. Save version 7.
+- [x] **Sprint 10: shells.** Earn them, buy a hat, see him wear it. Save version 11. Not tried on a stick yet.
 - [ ] **Sprint 11: his things.** Home, garden, toys, and what opens them.
 - [ ] **Sprint 12: gifts.** Boxes, what he loves, birthdays, friends who give.
 

@@ -421,6 +421,7 @@ void holiday(Canvas &c, const Game &g, const Input &in) {
       mate(c, g, px - 34, py, asleep, false, 1, face);
     creature(c, kin(g), px, py, asleep, m.kind == journey::Activity && !asleep, g.talk > 0, g.t, 0, face, stage(g));
     dress(c, kin(g), px, py, stage(g), false, g.form);
+    wear_all(c, g, px, py, false);
 
     // Activity / meal props
     if (m.kind == journey::Lunch || m.kind == journey::Dinner || m.kind == journey::Breakfast) {

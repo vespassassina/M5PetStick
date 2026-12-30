@@ -34,6 +34,9 @@ Look look(Kin k);
 void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,
               Face face = Face::Normal, int st = Grown);
 void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form = 0, bool cool = false);  // he wears more as he grows
+void shell_icon(Canvas &c, int x, int y);
+void wear_item(Canvas &c, int id, int x, int y, int st);
+void wear_all(Canvas &c, const Game &g, int x, int y, bool bed);
 void mortar(Canvas &c, int x, int y);  // the square cap, y is where it sits
 void egg(Canvas &c, Kin k, int x, int y, int r);
 

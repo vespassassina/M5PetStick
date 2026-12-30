@@ -157,8 +157,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 11; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 10;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 12; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 11;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -395,7 +395,7 @@ static void go(Game &g, Go what, Input i) { g.going = true; g.pick = what; g.too
 static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
 static void bottom() {  // the third button: what you two do
   Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
-  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Door);
+  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Door);
   auto a = pic(g); g.pick = Go::Boat; CHECK(a != pic(g)); g.going = false; CHECK(a != pic(g));
   g = island(); tap(g); const Tool was = g.tool; press(g, false); CHECK(!g.going && g.tool == was); press(g, false); CHECK(g.tool != was);
   // the house, both ways
@@ -529,7 +529,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 10 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 11 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -1101,7 +1101,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(13), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 10 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 11 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 40 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1350,7 +1350,7 @@ static void quirks() {  // S7.5
 }
 static void saving_habits() {  // S7.7
   Game g = island(); g.id = 9; g.habit[1] = 40; g.fond[2] = 60; g.item[0] = 4; g.item[2] = 3; g.praised_day = true;
-  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 10);
+  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 11);
   Game h; int64_t when = 0; CHECK(unpack(b, sizeof b, h, when));
   CHECK(h.habit[1] == 40 && h.fond[2] == 60 && h.item[0] == 4 && h.item[2] == 3 && h.praised_day && h.id == 9);
   b[0] = 7; h = Game{}; CHECK(unpack(b, 144, h, when) && h.habit[1] == 40 && h.fond[2] == 0 && h.item[0] == 0);
@@ -1486,9 +1486,9 @@ static void old_saves() {  // PE5
   CHECK(tree::strength(q, 0) == 40 && tree::strength(q, 1) == -70 && tree::strength(q, tree::id::fire) == 60 && tree::strength(q, tree::id::kites) == 30 && tree::strength(q, tree::id::guitar) == 45);
   CHECK(tree::find(q, tree::id::fishing) && tree::find(q, tree::id::friends) && tree::find(q, tree::id::places));
   CHECK(!strcmp(tree::why(*tree::find(q, tree::id::fire)), "from before the tree") && tree::find(q, tree::id::fire)->day() == 21);
-  const size_t LEN[] = {16, 40, 48, 64, 80, 136, 144, 160, 440};
-  for (int v = 1; v <= 9; v++) { pack(g, 3, b); b[0] = v; Game r; CHECK(unpack(b, LEN[v - 1], r, w)); CHECK(r.screen == Screen::Island && tree::find(r, 0)); }
-  Game again; pack(q, 4, b); CHECK(b[0] == 10 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
+  const size_t LEN[] = {16, 40, 48, 64, 80, 136, 144, 160, 440, 776};
+  for (int v = 1; v <= 10; v++) { pack(g, 3, b); b[0] = v; Game r; CHECK(unpack(b, LEN[v - 1], r, w)); CHECK(r.screen == Screen::Island && tree::find(r, 0)); }
+  Game again; pack(q, 4, b); CHECK(b[0] == 11 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
 }
 static void long_trip_plan() {  // TR1: 7-day trip, each day different, no activity twice in a row, meals at mealtimes, asleep at night
   Game g = island(); g.id = 42; g.life = 15 * 86400; g.l.stage = Grown; tree::born(g);
@@ -1618,6 +1618,64 @@ static void long_trip_clock_and_photos() {  // TR6: clock chaos, TR7: user photo
   CHECK(q.journey.active == 1 && q.journey.place == 1 && q.journey.days == 4 && q.journey.choices == g.journey.choices);
   CHECK(journey::pic_count(q) == journey::pic_count(g));
 }
+static void shop_shells() {  // SH1, SH2, SH3: caps, full pet pays 0, midnight reset, clock back never pays twice, 0..9999 clamp
+  Game g = island(); g.id = 42; Input in; in.dated = true; in.now = {12, 0, 15, 6, 2026};
+  // SH1: 1000 feeds on a full pet -> 0 shells
+  g.hunger = 0; g.love = 0;
+  const int before = g.shop.shells;
+  for (int i = 0; i < 100; i++) { use(g, Tool::Apple); run(g, in, .1f); }
+  CHECK(g.shop.shells == before);  // 0 shells from feeding a full pet
+  // Daily cap on Care = 10
+  g = island(); g.shop = {}; in.now = {12, 0, 15, 6, 2026};
+  int total = 0;
+  for (int i = 0; i < 30; i++) total += shop::earn(g, in, shop::Care);
+  CHECK(total == 10 && g.shop.shells == 10);
+  // SH2: setting clock backwards does NOT reset caps
+  in.now = {12, 0, 14, 6, 2026};
+  CHECK(shop::earn(g, in, shop::Care) == 0);
+  // Next day resets caps
+  in.now = {12, 0, 16, 6, 2026};
+  CHECK(shop::earn(g, in, shop::Care) == 1);
+  // SH3: cap at 9999
+  g.shop.shells = 9995;
+  CHECK(shop::earn_once(g, shop::Wed, 50) == 4 && g.shop.shells == shop::MAX_SHELLS);
+  CHECK(shop::earn_once(g, shop::Wed, 50) == 0);  // once only
+}
+static void shop_buy_and_wear() {  // SH3, SH4, SH5, SH6, SH7
+  Game g = island(); g.id = 42; Input in; in.dated = true; in.now = {12, 0, 15, 6, 2026};
+  g.shop.shells = 50;
+  // Buy Beanie (20 shells) -> wears at once, balance 30
+  CHECK(shop::buy(g, 0) && shop::owns(g, 0) && g.shop.shells == 30 && g.shop.worn[shop::Head] == 0);
+  // 10s undo refunds once
+  CHECK(shop::buy(g, 0) && !shop::owns(g, 0) && g.shop.shells == 50 && g.shop.worn[shop::Head] == shop::NONE);
+  // Re-buy Beanie
+  CHECK(shop::buy(g, 0) && g.shop.shells == 30);
+  // SH5: Top hat locked until all 4 fish trophies
+  g.shop.shells = 200;
+  CHECK(!shop::unlocked(g, 6) && !shop::buy(g, 6));
+  g.trophies = 15;
+  CHECK(shop::unlocked(g, 6) && shop::buy(g, 6) && g.shop.shells == 120);
+  // Wardrobe toggle
+  CHECK(shop::wear_toggle(g, 6) && g.shop.worn[shop::Head] == shop::NONE);
+  CHECK(shop::wear_toggle(g, 6) && g.shop.worn[shop::Head] == 6);
+  // SH6: survives Save V11 round-trip and leaving for space
+  uint8_t buf[SAVE_SIZE]; pack(g, 55, buf);
+  Game q; int64_t w;
+  CHECK(unpack(buf, sizeof buf, q, w) && q.shop.shells == 120 && shop::owns(q, 6) && q.shop.worn[shop::Head] == 6);
+  leave(q);
+  CHECK(q.shop.shells == 120 && shop::owns(q, 6) && q.shop.worn[shop::Head] == 6);
+  // SH7: V10 save grants retroactive shells (capped at 200)
+  Game old = island(); old.fed = 500; old.trips = 20;
+  pack(old, 10, buf); buf[0] = 10;
+  Game mig; CHECK(unpack(buf, 776, mig, w) && mig.shop.shells == 200);
+  // SH4: every item renders visibly on the pet
+  Game base = island(); base.shop = {};
+  const auto bare = pic(base);
+  for (int i = 0; i < shop::ITEMS; i++) {
+    Game wpet = base; wpet.shop.owned = uint64_t(1) << i; wpet.shop.worn[shop::item(i).slot] = uint8_t(i);
+    CHECK(pic(wpet) != bare);
+  }
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1628,5 +1686,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
+  shop_shells(); shop_buy_and_wear();
   puts("all tests passed");
 }
