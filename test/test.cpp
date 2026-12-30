@@ -1956,6 +1956,28 @@ static void walk_in_places() {  // Sprint 18: GA5 (Pisa finds persist + gold pos
     CHECK(g.scene == Scene::None);
   }
 }
+static void caves_10000() {  // Sprint 19: GA6 (10,000 caves from 10,000 numbers, each solvable) + GA7 (exit anytime)
+  for (uint32_t seed = 0; seed < 10000; seed++) {
+    cave::Map m = cave::generate(seed);
+    CHECK(m.rooms >= 5 && m.rooms <= cave::MAX_ROOMS);
+    CHECK(cave::solvable(m));
+  }
+  // Determinism: same seed produces identical cave
+  cave::Map a = cave::generate(20261231u), b = cave::generate(20261231u);
+  CHECK(a.rooms == b.rooms && a.key_room == b.key_room && a.chest_room == b.chest_room && a.wall_col == b.wall_col);
+  // Play & exit anytime (GA7): hunger/energy/clock intact, rendering works
+  Game g = island(); g.hunger = 40; g.energy = 65;
+  Input day; day.hour = 12; day.dated = true; day.now = {2026, 12, 31, 12, 0};
+  cave::enter(g, cave::daily_seed(g, day));
+  CHECK(g.scene == Scene::Cave);
+  auto frame = pic(g);
+  Input swing = day; swing.b = true;
+  update(g, swing, 0.05f); update(g, day, 0.05f);
+  CHECK(g.cave.swing_t > 0);
+  Input exit_c = day; exit_c.c = true;
+  update(g, day, 0.05f); update(g, exit_c, 0.05f);
+  CHECK(g.scene == Scene::None && std::fabs(g.hunger - 40.f) < 0.1f && std::fabs(g.energy - 65.f) < 0.1f);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1966,6 +1988,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000();
   puts("all tests passed");
 }

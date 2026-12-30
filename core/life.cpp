@@ -487,6 +487,7 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   else if (g.scene == Scene::Ride) ride::update(g, in, dt, a, b, c);
   else if (g.scene == Scene::FriendHouse) friend_house(g, dt, a, c);
   else if (g.scene == Scene::Place) place::update(g, in, dt, a, b, c);
+  else if (g.scene == Scene::Cave) cave::update(g, in, dt, a, b, c);
   else space(g, dt, b, c);
   return true;
 }

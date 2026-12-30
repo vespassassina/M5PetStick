@@ -1,5 +1,13 @@
 # Decisions
 
+- 2026-12-31: Caves (Sprint 19): added `core/cave.h/.cpp` for daily top-down
+  procedural caves (5–9 rooms, 15×8 tile grids, keys, locked doors, pushable
+  blocks, jumping critters that send him to the last door without losing, and a
+  treasure chest). Every generated cave passes `cave::solvable()` BFS over both
+  room tiles and `(room, has_key)` state (verified across 10,000 seeds in
+  `caves_10000()`, GA6). Wired `Scene::Cave` in `core/life.cpp` and
+  `core/scenes.cpp`. Not tried on a stick yet.
+
 - 2026-12-31: Walk in the places (Sprint 18): added `core/place.h/.cpp` for
   3-screen-wide walkable Paris, Rome, and new Pisa (Leaning Tower landmark and
   souvenir in `core/world.cpp`), each with 3 collectible finds and a short
