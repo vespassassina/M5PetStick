@@ -186,7 +186,10 @@ void elapse(Game &g, float seconds, int hour) {
   if (g.screen == Screen::Eggs || g.screen == Screen::Hatch) return;  // nobody there yet
   end_scene(g);
   goodbye(g);  // it was a visit all the same
-  g.dance = g.taught = g.hobby_t = g.party = 0;
+  g.dance = g.taught = g.hobby_t = g.party = g.shoot = g.print_t = 0;
+  g.aside = Aside::None;
+  g.hold_b = -1;
+  g.roll -= seconds;
   g.feast = false;
   g.errand = Go::None;
   pack_up(g);
@@ -313,6 +316,7 @@ static void land_fish(Game &g) {
   count(g.caught);
   add(g.hunger, -10);
   add(g.fun, -15);
+  if (first) g.shoot = .8f;  // he wants a picture of that
   say(g, first ? Sound::Gift : Sound::Happy);
   g.touched = true;
   g.casts--;
@@ -321,6 +325,10 @@ static void land_fish(Game &g) {
 
 static void go(Game &g, const Input &in) {
   g.tools = 0;
+  if (g.pick == Go::Album) {  // also while he sleeps
+    if (in.photos > 0) { g.screen = Screen::Album; g.page = 0; }
+    return;
+  }
   if (g.asleep) { g.smile = 2; return; }
   if (!can(g, in, g.pick)) return;
   const bool tired = pet_night(in.hour) || g.nap || want(g) == Want::Rest;
@@ -590,6 +598,7 @@ static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, b
     g.snap = .6f;
     g.l.photo = 1;
     g.touched = true;
+    g.shoot = .3f;
     say(g, Sound::Gift);
   } else if (a || b) {  // he waves
     if (night) g.smile = 2;
@@ -602,17 +611,48 @@ static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, b
   colleague(g, in, night);
 }
 
+float aside_length(Aside a) {
+  static constexpr float LEN[] = {0, 3, 4, 5, 4, 6, 2.4f, 1.8f, 3, 3};
+  return LEN[int(a)];
+}
+static void begin(Game &g, Aside a) {
+  g.aside = a;
+  g.aside_t = aside_length(a);
+  g.goal = g.x;
+  if (a != Aside::Dizzy) g.last_aside = a;
+}
+// All is well and nothing to do: a small show. True while it lasts.
+static bool shows(Game &g, float dt, bool night) {
+  if (g.aside != Aside::None) return true;
+  g.roll -= dt;
+  if (night || want(g) != Want::None || g.tools > 0 || g.errand != Go::None || g.casts > 0 || g.lost > 0 || g.haul_t > 0 || g.guest > 0 ||
+      g.doing > 0 || g.hobby_t > 0 || g.ball.on || g.talk > 0 || g.smile > 0 || g.found > 0 || g.dance > 0 || g.work || (g.notice -= dt) > 0) return false;
+  g.notice = 25 + rnd(g) * 25;
+  if (g.roll <= 0) {  // a memory
+    g.roll = 7200;
+    begin(g, Aside::Camera);
+    g.shoot = 1.5f;
+    return true;
+  }
+  Aside a = Aside(1 + int(rnd(g) * 6));
+  if (a == g.last_aside || (a == Aside::Butterfly && g.inside)) a = a == Aside::Wave ? Aside::Knock : Aside::Wave;
+  begin(g, a);
+  if (a == Aside::Wave || a == Aside::Knock) say(g, Sound::Hello);
+  return true;
+}
+
 // The ground leans and he slides. True while it has him.
 static bool slides(Game &g, const Input &in, float dt) {
   if (g.casts > 0 || g.lost > 0 || (g.hobby_t > 0 && g.hobby == Hobby::Kite)) { g.slide = 0; return false; }  // both use the tilt or stay put
   const float want = in.tilt * 110, most = (in.tilt == 0 ? 200 : 160) * dt;
   g.slide += std::clamp(want - g.slide, -most, most);
   if (g.slide == 0 && in.tilt == 0) return false;
-  g.doing = 0;
-  g.hobby_t = 0;
+  g.doing = g.hobby_t = 0;
+  if (g.aside != Aside::Dizzy && g.aside != Aside::Camera) g.aside = Aside::None;
   g.x += g.slide * dt;
   if (g.x <= lo(g.inside) || g.x >= hi(g.inside)) {
     g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
+    if (std::fabs(g.slide) > 50) { begin(g, Aside::Dizzy); say(g, Sound::No); }  // bump
     g.slide = 0;
   }
   g.goal = g.x;
@@ -630,6 +670,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     for (float *v : {&g.heart, &g.smile, &g.tools, &g.talk, &g.fade, &g.greet, &g.cheer, &g.snap}) *v = std::max(0.f, *v - dt);
     return sea_update(g, in, dt, night, a, b, c);
   }
+  if (g.aside != Aside::None && ((g.aside_t -= dt) <= 0 || ((a || b || c) && g.aside != Aside::Camera))) g.aside = Aside::None;
   if (scene_update(g, in, dt, a, b, c)) return;
   if (g.card && (a || b || c)) { g.card = 0; g.touched = true; a = b = c = false; }
   bool busy = g.ball.on;
@@ -677,7 +718,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     drop(g, g.x + 35, 45);
   }
   things_move(g, in, dt);
-  if (g.asleep) { g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
+  if (g.asleep) { g.aside = Aside::None; g.slide = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
   if (g.door > 0) {
     const float was = g.door;
     g.door = std::max(0.f, was - dt);
@@ -701,7 +742,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   }
   if (g.hug > 0) { g.hug = std::max(0.f, g.hug - dt); g.front = true; return; }
   g.grass = std::max(0.f, g.grass - dt / 60);
-  if (g.greet > 0 || (g.cheer > 0 && !g.moving && g.casts == 0)) { g.front = true; return; }
+  if (g.hold_b > AIM || g.greet > 0 || (g.cheer > 0 && !g.moving && g.casts == 0)) { g.front = true; return; }
   if (g.inside && !night && g.seen < home_level(g)) {  // look what is new
     g.seen = home_level(g);
     g.party = 4;
@@ -732,7 +773,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     else if (g.feast && std::fmod(g.party, 5.f) < dt) say(g, Sound::Dance);
     return;
   }
-  if (g.eat == 0 && g.refuse == 0) act(g, in, dt);
+  if (g.eat == 0 && g.refuse == 0 && !shows(g, dt, night)) act(g, in, dt);
   g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
 }
 
@@ -769,6 +810,7 @@ static void setup_update(Game &g, const Input &in, float dt, bool press) {  // f
 // Hold B: set the clock. Hold A: Wi-Fi and the rest.
 static bool held(Game &g, const Input &in, float dt) {
   if (!(in.a || in.b) || (g.hold += dt) < 3) return false;
+  g.hold_b = -1;
   g.screen = in.b ? Screen::Clock : Screen::Setup;
   g.clock = in.now;
   g.field = 0;
@@ -781,6 +823,21 @@ static void mail_update(Game &g, const Input &in, bool press) {
   else if (press && ++g.page >= pages(in.mail)) { g.screen = Screen::Island; g.mail_read = true; }
 }
 
+// B acts when you let go: held a little longer it takes a picture. True: it was a short press.
+static bool aimed(Game &g, const Input &in, bool b, float dt) {
+  if (g.screen != Screen::Island || in.a || in.pair >= 0) { g.hold_b = -1; return false; }
+  if (b) g.hold_b = 0;
+  if (g.hold_b < 0) return false;
+  if (in.b) { g.hold_b += dt; return false; }
+  const bool brief = g.hold_b < AIM;
+  if (!brief) { g.shot = Snap::You; say(g, Sound::Snap); }
+  g.hold_b = -1;
+  return brief;
+}
+static void album_update(Game &g, const Input &in, bool a, bool b, bool c) {
+  if (c || in.photos <= 0) { g.screen = Screen::Island; return; }
+  g.page = (g.page + (a ? 1 : 0) + (b ? in.photos - 1 : 0)) % in.photos;
+}
 void update(Game &g, const Input &in, float dt) {
   g.today = today(g, in);
   g.t += dt;
@@ -788,8 +845,11 @@ void update(Game &g, const Input &in, float dt) {
   g.wasA = in.a;
   g.wasB = in.b;
   g.wasC = in.c;
+  const bool let = aimed(g, in, b, dt);
+  g.print_t = std::max(0.f, g.print_t - dt);
   if (in.pair >= 0) { g.hold = 0; return; }  // the code covers the screen
   if (g.screen == Screen::Clock) return clock_update(g, in, dt, a, b, c);
+  if (g.screen == Screen::Album) return album_update(g, in, a, b, c);
   if (g.screen == Screen::Setup) return setup_update(g, in, dt, a || b || c);
   if (a || b) g.hold = 0;
   if (g.screen == Screen::Mail) {
@@ -821,7 +881,8 @@ void update(Game &g, const Input &in, float dt) {
       if ((g.hatch += dt) >= 3) { seed_traits(g); note(g, Moment::Hatched); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; g.l.nobody = 0; for (Kin &k : g.l.heir) k = NOBODY; }
       break;
     default:
-      island_update(g, in, dt, a, b, c);
+      if (g.shoot > 0 && (g.shoot -= dt) <= 0) { g.shot = Snap::Him; say(g, Sound::Snap); }
+      island_update(g, in, dt, a, let, c);
       if (g.trip <= 0 && g.scene == Scene::None) follow(g, dt);
       if (g.screen == Screen::Mail) break;
       if (held(g, in, dt) || in.a || in.b) return;

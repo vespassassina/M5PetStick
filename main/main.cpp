@@ -17,7 +17,9 @@
 #include "net.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "photo.h"
 #include "qr.h"
+#include "roll.h"
 #include "save.h"
 #include "sense.h"
 #include "voice.h"
@@ -36,6 +38,36 @@ static int64_t hand;                      // when somebody last touched it
 static bool on_usb, news;                 // news: something came that he has not shown
 static bool shown;                        // the sign that Claude waits, lit at least once
 static int64_t sky_at = -24 * 3600 * SEC, try_at = -24 * 3600 * SEC, fresh_at = -24 * 3600 * SEC;
+
+// ---- polaroids
+
+static void take(uint16_t *fb) {  // a white flash, then the moment as it is
+  static uint16_t small[THUMB_W * THUMB_H];
+  const Snap who = g.shot;
+  g.shot = Snap::None;
+  std::fill(fb, fb + W * H, 0xffff);
+  screen_show(fb);
+  const Game p = pose(g);
+  render(p, in, fb);
+  Shot s = {};
+  if (rtc_read()) { s.year = in.now.y; s.month = in.now.mo; s.day = in.now.d; s.hour = in.now.h; s.minute = in.now.mi; }
+  s.who = uint8_t(who);
+  s.kin = g.species;
+  if (!roll_put(fb, s)) { if (who == Snap::You) g.sound = Sound::No; return; }
+  thumb(fb, small);
+  in.thumb = small;
+  g.print_t = PRINT;
+}
+static void turn_page() {  // the album shows what g.page says
+  static Shot s;
+  static int page = -1, had = -1;
+  if (g.screen != Screen::Album) { page = -1; in.photo = nullptr; return; }
+  if (page == g.page && had == in.photos) return;
+  page = g.page;
+  had = in.photos;
+  in.photo = roll_open(page, s);
+  in.shot = &s;
+}
 
 // ---- storage
 
@@ -275,6 +307,7 @@ extern "C" void app_main() {
   static Box stored;
   len = sizeof stored;
   if (get_blob("mail", &stored, len) && len == sizeof stored && valid(stored)) box = stored;
+  roll_init();
   read_clock();
   ESP_LOGI(TAG, "clock %04d-%02d-%02d %02d:%02d", in.now.y, in.now.mo, in.now.d, in.now.h, in.now.mi);
   g.rng = esp_random() | 1;
@@ -404,10 +437,12 @@ extern "C" void app_main() {
 
     if (g.screen == Screen::Setup) setup_input();
     const Screen before = g.screen;
+    roll_step();
+    in.photos = roll_count();
     update(g, in, dt);
     tell();
     if (before == Screen::Setup && in.link == Link::Busy) off = false;  // it is joining your network
-    if (off && (g.screen == Screen::Clock || g.screen == Screen::Setup || g.screen == Screen::Mail)) g.screen = Screen::Island;
+    if (off && (g.screen == Screen::Clock || g.screen == Screen::Setup || g.screen == Screen::Mail || g.screen == Screen::Album)) g.screen = Screen::Island;
     if (g.screen == Screen::Setup && before != Screen::Setup) {
       in.code = 10000000 + esp_random() % 90000000;
       in.qr = nullptr;
@@ -421,6 +456,8 @@ extern "C" void app_main() {
       read_clock();
       save();
     }
+    if (g.shot != Snap::None && !off) take(fb);
+    turn_page();
     if (g.sound != Sound::None) {
       if (audible((now - touch) / 1e6f)) play(g.sound);
       g.sound = Sound::None;
@@ -432,6 +469,7 @@ extern "C" void app_main() {
     }
     if (off) {
       save();
+      while (roll_step()) {}
       g.touched = false;
       hush();
       screen_power(false);

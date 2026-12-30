@@ -12,13 +12,18 @@ constexpr float POND = 514;   // where he sits to fish
 constexpr int CITY = 5;       // the first one: a place he flies to
 constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places: reef, volcano, jungle, ice
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
-enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail };
+enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail, Album };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Count };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
+// Small shows when all is well. The first four are for you: he knows you are there.
+enum class Aside : uint8_t { None, Wave, Knock, Breath, Peek, Butterfly, Sneeze, Dizzy, Camera, Selfie };
+enum class Snap : uint8_t { None, You, Him };  // who took the picture
+struct Shot;  // photo.h
+float aside_length(Aside a);
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Guitar, Count };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Guitar, Snap, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
 enum class Scene : uint8_t { None, School, Space, Fly };
@@ -42,6 +47,10 @@ struct Input {
   Claude claude = Claude::Off;  // what the one on your computer is up to
   int pair = -1;                // the code to type there, 6 digits, below 0: none
   int steps = 0;                // walked since the last picture
+  int photos = 0;                    // in the album
+  const uint16_t *photo = nullptr;   // the one open, W x H,
+  const Shot *shot = nullptr;        // and when it was
+  const uint16_t *thumb = nullptr;   // the one coming out
 };
 struct Apple { float x, y; bool on; bool in = false; };  // in: it lies indoors
 struct Ball { float x, y, vx, vy, home; bool on, held; };
@@ -140,6 +149,12 @@ struct Game {
   float slide = 0;  // px/s, downhill
   int pulls = 0;    // of three, to land the fish
   float pull_t = 0, lost = 0;
+  Aside aside = Aside::None, last_aside = Aside::None;
+  Snap shot = Snap::None;             // take it now
+  float shoot = 0, roll = 360;        // until he does; until he wants to
+  float hold_b = -1, print_t = 0;     // B held this long, below 0: not for a picture
+  bool cheese = false;                // drawn for a picture
+  float aside_t = 0, notice = 20;  // left of it, until the next
 };
 void update(Game &g, const Input &in, float dt);
 void elapse(Game &g, float seconds, int hour);   // time passed unwatched; hour = now. Wants stop after 48 h, his age does not
@@ -150,6 +165,7 @@ bool yawning(const Game &g, const Input &in);
 bool pet_night(int hour);                        // its bedtime
 int apple_count(const Game &g);
 int home_level(const Game &g);                   // 0..3, better as he grows
+constexpr float AIM = .6f;  // B held this long: a picture
 constexpr float BITE = 20, HAUL = 2.5f, LOST = 2.5f;  // seconds: the fight, the joy, the shame
 bool fishing(const Game &g);                     // sits at the pond, line out
 int skill(uint16_t uses);                        // 0..2

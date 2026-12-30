@@ -31,6 +31,13 @@ legend { float: left; padding: 0; }
 .seg label:has(:checked) { background: var(--surface-active); color: var(--text); font-weight: 600; }
 .seg label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .btn { font-size: var(--fs-base); }
+#photos { display: flex; gap: var(--space-3); overflow-x: auto; margin: 0 calc(-1 * var(--space-4)) var(--space-8); padding: var(--space-1) var(--space-4) var(--space-3); }
+#photos button { flex: none; width: 152px; padding: 0; border: 0; background: none; cursor: pointer; }
+#photos button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#photos img, #big { display: block; width: 100%; box-shadow: var(--shadow-md); -webkit-touch-callout: default; }
+dialog { width: min(92vw, 480px); padding: 0; border: 0; background: none; overflow: visible; }
+dialog::backdrop { background: var(--bg); opacity: .92; }
+.tools { display: flex; justify-content: center; gap: var(--space-4); margin-top: var(--space-4); }
 [hidden] { display: none !important; }
 .error { font-size: var(--fs-sm); color: var(--danger-text); }
 .spin { animation: spin 1s linear infinite; }
@@ -45,7 +52,8 @@ legend { float: left; padding: 0; }
   <button class="btn btn-ghost icon" id="info" type="button" aria-label="About" aria-expanded="false" aria-controls="about">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg></button>
 </header>
-<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. AgentChan, if you add it, hears when he hatches, grows, sails, comes back, finds something or misses you. Claude, if on, shows him what the Claude desktop app does: working, waiting for you, done. Bluetooth, on USB power only. The stick keeps the counts and no words, and approves nothing. To connect, turn on Developer Mode in the app, open Hardware Buddy and type the code the stick shows. Your Wi-Fi password stays on the stick.</p>
+<p class="hint" id="about" hidden>Weather and places by Open-Meteo.com, CC BY 4.0. The stick sends them your town and nothing else. AgentChan, if you add it, hears when he hatches, grows, sails, comes back, finds something or misses you. Claude, if on, shows him what the Claude desktop app does: working, waiting for you, done. Bluetooth, on USB power only. The stick keeps the counts and no words, and approves nothing. To connect, turn on Developer Mode in the app, open Hardware Buddy and type the code the stick shows. Your Wi-Fi password stays on the stick. Photos stay on it too: to keep one, open it and hold a finger on it, or press save.</p>
+<section id="photos" aria-label="Photos" hidden></section>
 <form id="form" novalidate>
   <div class="group">
     <div class="field">
@@ -103,6 +111,13 @@ legend { float: left; padding: 0; }
     <p class="alert alert-danger" id="fail" role="alert" hidden></p>
   </div>
 </form>
+<dialog id="view" aria-label="Photo">
+  <img id="big" alt="">
+  <div class="tools">
+    <a class="btn btn-ghost icon" id="keep" aria-label="Save photo"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg></a>
+    <button class="btn btn-ghost icon" id="shut" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+</dialog>
 </main>
 <script>
 const $ = id => document.getElementById(id), show = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
@@ -149,6 +164,42 @@ async function load() {
     await wait(1500);
   }
 }
+function polaroid(raw, p) {  // three times the size, on its paper
+  const W = 240, H = 135, Z = 3, small = document.createElement('canvas'), c = document.createElement('canvas');
+  small.width = W; small.height = H;
+  const s = small.getContext('2d'), d = s.createImageData(W, H), v = new DataView(raw);
+  for (let i = 0; i < W * H; i++) {
+    const x = v.getUint16(i * 2, true), r = x >> 11, g = x >> 5 & 63, b = x & 31;
+    d.data.set([r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2, 255], i * 4);
+  }
+  s.putImageData(d, 0, 0);
+  c.width = W * Z + 48; c.height = H * Z + 120;
+  const k = c.getContext('2d');
+  k.fillStyle = '#fbf7ec'; k.fillRect(0, 0, c.width, c.height);  /* ts-lint-ignore: the paper of the picture itself, not the page */
+  k.imageSmoothingEnabled = false;
+  k.drawImage(small, 24, 24, W * Z, H * Z);
+  k.fillStyle = '#2b2b3a'; k.font = '30px ui-monospace, monospace'; k.textBaseline = 'middle';  /* ts-lint-ignore: ink on that paper */
+  k.fillText(p.t + (p.him ? '  ♥' : ''), 28, H * Z + 74);
+  return c.toDataURL('image/png');
+}
+async function photos() {
+  let list = [];
+  try { list = await get('/photos'); } catch { return; }
+  for (const p of list) try {
+    const r = await fetch('/photo?n=' + p.n, { cache: 'no-store' });
+    if (!r.ok) continue;
+    const b = document.createElement('button'), i = new Image();
+    i.src = polaroid(await r.arrayBuffer(), p);
+    i.alt = (p.him ? 'His photo ' : 'Your photo ') + p.t;
+    b.type = 'button';
+    b.append(i);
+    b.onclick = () => { $('big').src = $('keep').href = i.src; $('big').alt = i.alt; $('keep').download = `pet ${p.t || p.n}.png`.replace(/[ :]/g, '-'); $('view').showModal(); };
+    $('photos').append(b);
+    $('photos').hidden = false;
+  } catch { return; }
+}
+$('shut').onclick = () => $('view').close();
+$('view').onclick = e => { if (e.target === $('view')) $('view').close(); };
 function busy(on) { $('busy').hidden = !on; $('save').disabled = on; $('verb').textContent = on ? 'Connecting' : 'Save'; }
 async function follow() {
   for (let quiet = 0, i = 0; i < 90; i++) {
@@ -193,7 +244,7 @@ $('other').oninput = network;
 $('brain').oninput = brain;
 $('eye').onclick = () => { const on = $('pass').type === 'password'; $('pass').type = on ? 'text' : 'password'; $('eye').setAttribute('aria-pressed', on); };
 $('info').onclick = () => { $('about').hidden = !$('about').hidden; $('info').setAttribute('aria-expanded', !$('about').hidden); };
-load();
+load().then(photos);
 </script>
 </body>
 </html>

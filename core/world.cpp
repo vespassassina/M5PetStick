@@ -185,11 +185,11 @@ void ground(Canvas &c, int city, bool n) {
   c.rect(0, 117, W, 1, n ? C(0x323750) : C(0xd4c8ae));
 }
 
-namespace {
 void camera(Canvas &c, int x, int y) {
   c.rect(x - 8, y - 4, 17, 11, INK); c.rect(x - 4, y - 7, 8, 3, INK); c.rect(x - 7, y - 2, 15, 2, C(0x8b93a6));
   c.oval(x, y + 1, 4, 4, C(0xc9cfdc)); c.oval(x, y + 1, 2, 2, C(0x3f7fd0)); c.rect(x + 5, y - 3, 2, 2, YELLOW);
 }
+namespace {
 void town(Canvas &c, const Game &g, const Input &in, Light o) {
   const int city = g.place - CITY;
   constexpr int px = 58, py = 104;

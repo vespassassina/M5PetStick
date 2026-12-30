@@ -100,5 +100,13 @@ Show fight(const Game &g);   // how he stands while a fish pulls
 float leaps(float t);
 void tackle(Canvas &c, const Game &g, int px, int py, int home, bool n);
 void bite_sign(Canvas &c, const Game &g, int px);
+void camera(Canvas &c, int x, int y);  // world.cpp
+void viewfinder(Canvas &c, float t);
+void print(Canvas &c, const Game &g, const Input &in);
+void album(Canvas &c, const Game &g, const Input &in);
+Show aside(const Game &g);
+int aside_zoom(const Game &g);
+void aside_props(Canvas &c, const Game &g, int px, int py);
+void puff(Canvas &c, float k, int x, int y, int dir, uint16_t col);
 void stars_round(Canvas &c, int x, int y, float t);
 }  // namespace draw

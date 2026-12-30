@@ -1,5 +1,20 @@
 # Decisions
 
+- 2026-12-30: Pictures live in their own flash partition, 48 slots of 64 KB, raw
+  RGB565 as it was on the screen: no codec, no loss, and it opens at once. The
+  header is written last, so a power cut leaves an empty slot, never half a
+  picture. When full, his oldest go first. He never writes over yours. You save
+  them from the setup page: the stick sends nothing anywhere by itself.
+
+- 2026-12-30: B now acts when you let go. Held 0.6 to 3 s it takes a picture,
+  held 3 s it still sets the clock. No new button, no menu to open while the
+  moment passes.
+
+- 2026-12-30: He knows you are there. When all is well he waves, knocks on the
+  glass, breathes on it, peeks, chases a butterfly or sneezes, about every half
+  minute, never the same twice in a row. A want comes first, and any button
+  ends it.
+
 - 2026-12-30: A visit counts however it ends: screen off, bedtime, a flight, a
   trip. The screen sleeps after a minute and a visit lasts a minute, so almost
   none of them counted. The screen stays on during a lesson or a flight. With a

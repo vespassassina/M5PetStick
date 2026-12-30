@@ -24,6 +24,7 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "desk.h"
+#include "roll.h"
 
 extern const char page_html[] asm("_binary_page_html_start");
 extern const char tokens_css[] asm("_binary_tokens_css_start");
@@ -112,6 +113,38 @@ static esp_err_t on_settings(httpd_req_t *r) {
   snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"claude\":%d,\"bright\":%d,\"sleep\":%d,\"brain\":\"%s\",\"paired\":%s}", ssid,
            s.pass[0] ? "true" : "false", place, s.sound, s.claude, s.bright, s.sleep, host, b.token[0] && !refused ? "true" : "false");
   return json(r, out);
+}
+static esp_err_t on_photos(httpd_req_t *r) {
+  if (!guest(r)) return refuse(r, "403 Forbidden");
+  static Shot all[SHOTS];  // one server task
+  static char out[SHOTS * 64 + 8];
+  const int n = roll_list(all);
+  size_t at = snprintf(out, sizeof out, "[");
+  for (int k = 0; k < n; k++) {
+    const int i = shot_nth(all, n, k);
+    if (i < 0) break;
+    const Shot &s = all[i];
+    at += snprintf(out + at, sizeof out - at, "%s{\"n\":%d,\"him\":%d,\"t\":\"", k ? "," : "", i, s.who == uint8_t(Snap::Him));
+    if (s.year) at += snprintf(out + at, sizeof out - at, "%04u-%02u-%02u %02u:%02u", s.year % 10000u, s.month % 100u, s.day % 100u, s.hour % 100u, s.minute % 100u);
+    at += snprintf(out + at, sizeof out - at, "\"}");
+  }
+  snprintf(out + at, sizeof out - at, "]");
+  return json(r, out);
+}
+static esp_err_t on_photo(httpd_req_t *r) {  // /photo?n=slot: the pixels, RGB565, low byte first
+  if (!guest(r)) return refuse(r, "403 Forbidden");
+  char q[16], v[4];
+  if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK || httpd_query_key_value(q, "n", v, sizeof v) != ESP_OK) return refuse(r, "400 Bad Request");
+  const int n = atoi(v);
+  static char part[2048];  // one server task
+  if (!roll_read(n, 0, part, 2)) return refuse(r, "404 Not Found");
+  httpd_resp_set_type(r, "application/octet-stream");
+  httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+  for (int at = 0; at < SHOT_BYTES; at += sizeof part) {
+    const int len = std::min<int>(sizeof part, SHOT_BYTES - at);
+    if (!roll_read(n, at, part, len) || httpd_resp_send_chunk(r, part, len) != ESP_OK) return ESP_FAIL;
+  }
+  return httpd_resp_send_chunk(r, nullptr, 0);
 }
 static esp_err_t on_scan(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
@@ -233,10 +266,12 @@ static void open_setup(int code) {
   httpd_config_t h = HTTPD_DEFAULT_CONFIG();
   h.stack_size = 6144;
   h.lru_purge_enable = true;
+  h.max_uri_handlers = 12;
   if (httpd_start(&server, &h) != ESP_OK) { server = nullptr; step = Step::Wifi; return; }
   const httpd_uri_t pages[] = {
       {"/", HTTP_GET, on_file, (void *)page_html}, {"/tokens.css", HTTP_GET, on_file, (void *)tokens_css},
       {"/base.css", HTTP_GET, on_file, (void *)base_css}, {"/settings", HTTP_GET, on_settings, nullptr},
+      {"/photos", HTTP_GET, on_photos, nullptr}, {"/photo", HTTP_GET, on_photo, nullptr},
       {"/scan", HTTP_GET, on_scan, nullptr}, {"/status", HTTP_GET, on_status, nullptr}, {"/save", HTTP_POST, on_save, nullptr}};
   for (auto &p : pages) httpd_register_uri_handler(server, &p);
   httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, on_other);

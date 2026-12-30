@@ -992,6 +992,11 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.ox = px;
     c.oy = 112;
   }
+  if (g.aside != Aside::None && !g.asleep && g.hug == 0) {
+    c.zoom = aside_zoom(g);
+    c.ox = px;
+    c.oy = 112;
+  }
   const uint16_t shade = !g.inside ? blade : dark ? C(0x3a2716) : C(0x7a4c25);
   if (g.guest > 0 && g.guest_in == g.inside) {
     const int away = std::lround(110 * std::max({0.f, g.guest - 59, 1 - g.guest}));  // slides in, slides out
@@ -1005,12 +1010,23 @@ void island(Canvas &c, const Game &g, const Input &in) {
   const int mid = px;
   if (bed && mated(g)) px -= 11;
   household(c, g, cam, mid, py, shade);
-  const Show show = fishes ? fight(g) : Show{};
+  const bool aware = !fishes && g.aside != Aside::None && !g.asleep, slips = std::fabs(g.slide) > 4 && !g.asleep;
+  Show show = fishes ? fight(g) : aware ? aside(g) : Show{};
+  if (slips) { show = {}; show.dir = g.dir; show.face = Face::Wow; show.moving = true; }
+  // busy with his own things, he looks up at you now and then
+  const bool glance = !fishes && !slips && (g.tools > 0 || ((busy || g.hobby_t > 0) && std::fmod(g.t, 9.f) > 7.8f));
+  const bool cheese = (g.cheese || g.hold_b > AIM) && !fishes && !aware && !g.asleep;
+  if (glance || cheese) show.face = Face::Smile;
   px += show.dx;
   if (py == 104) c.oval(px, py + 11, 12, 2, shade);
   py += show.dy;
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
-  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? show.dir : g.dir, fishes && face == Face::Normal ? show.face : face, stage(g));
+  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, fishes || aware || slips ? show.dir : g.front || glance || cheese ? 0 : g.dir, face == Face::Normal ? show.face : face, stage(g));
+  if (slips) puff(c, std::fmod(g.t * 2, 1.f), px - g.dir * 9, 114, -g.dir, C(0xd9c9a0));
+  if (g.eat > 0) for (int i = 0; i < 6; i++) {  // crumbs
+    const float k = std::fmod(g.t * 1.8f + i * .17f, 1.f);
+    c.rect(px + g.dir * 3 + (i % 2 ? 1 : -1) * int(k * (4 + i * 2)), py + 4 - int(6 * k * (1 - k) * 2) + int(8 * k), 2, 2, i % 3 ? C(0xf0d8a0) : RED);
+  }
   dress(c, kin(g), px, py - (g.moving ? int(g.t * 8) % 2 : 0), stage(g), bed, g.form);
   if (bed) blanket(c, g, mid, dark);
   if (feasts && stage(g) == Grown && g.l.stars >= 10 && !g.wedding) mortar(c, px, py - 11);  // he finished school
@@ -1018,6 +1034,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (busy) doing(c, g, px, py);
   if (g.work) laptop(c, g.t, px, py);
   if (fishes) tackle(c, g, px, py, mid, o.n);
+  if (aware) aside_props(c, g, px, py);
   if (g.hug > 0 && !g.asleep && c.zoom > 1) heart(c, px + 20, py - 18);
   c.zoom = 1;
   if (!g.inside && !g.asleep && (in.sky == Sky::Rain || in.sky == Sky::Storm) && g.hug == 0) {  // a leaf keeps it dry
@@ -1082,7 +1099,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oval(px + 6, 66, 7, 5, C(0x59627a));
   }
   const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
-                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.lost > 0 || g.hobby_t > 0;
+                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.lost > 0 || g.aside != Aside::None || g.hobby_t > 0;
   const Want w = want(g);
   const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end
   const bool right = mated(g) ? g.mate_x < g.x && (g.guest <= 0 || g.guest_x < g.x) : g.guest > 0 && g.guest_x < g.x;  // where there is room
@@ -1108,9 +1125,12 @@ using namespace draw;
 void render(const Game &g, const Input &in, uint16_t *fb) {
   Canvas c{fb};
   if (in.pair >= 0) return pair_face(c, in.pair);
+  const auto over = [&] { if (g.hold_b > AIM) viewfinder(c, g.hold_b); if (g.print_t > 0) print(c, g, in); };
+  if (g.screen == Screen::Album) return album(c, g, in);
   if (g.screen == Screen::Island && g.scene != Scene::None) {
     scene(c, g, in);
     if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
+    over();
     return flat(c, in);
   }
   if (g.screen == Screen::Island) {
@@ -1121,6 +1141,7 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
     if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
     if (g.card && !away) postcard(c, g);
     else if (g.tools > 0) g.going ? go_row(c, g, in) : tool_row(c, g);
+    over();
     return flat(c, in);
   }
   c.rect(0, 0, W, H, C(0x141a3a));

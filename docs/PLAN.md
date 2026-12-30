@@ -25,14 +25,16 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
   - [x] Boat, timed trip, choice (S3.3, S3.4)
   - [x] Postcard, finds, placing them (S3.5, S3.6)
   - [ ] Diego: a first trip, 10 minutes
-  - [ ] Probe: 200 steps in hand and in pocket, with battery cost. Passes: steps speed the boat (S3.7). Fails twice: dropped
+  - [x] Steps speed the boat (S3.7), counted while the screen is on
+  - [ ] Diego: walk 200 steps, compare
 
 - [ ] **Sprint 4: it grows**
   - [x] Ages and grown forms (S4.1)
   - [x] Traits, learning, skills (S4.2, S4.3)
   - [x] Island levels, wind, seasons, moon (S4.4)
   - [x] Fishing (S4.5)
-  - [ ] Diego: catch a fish, by eye and ear; is 2 s enough?
+  - [x] Twenty seconds with a fish, small shows, polaroids and the album (S4.7 to S4.9)
+  - [ ] Diego: catch a fish, take a picture, save it to the phone
 
 - [ ] **Sprint 5: AgentChan and StackChan**
   - [x] Probe: stick pairs as a desk and shows one message
@@ -64,7 +66,7 @@ The life, spec in [specs/life.md](specs/life.md):
   - [x] Dates, a wedding, children (S9.4 to S9.6)
 
 ## Later
-Blow and clap, visits between two sticks. Rename Pip, and maybe the game, before anything public.
+Blow and clap, visits between two sticks. A web page per pet.
 
 ## Risks
 | Risk | Answer |

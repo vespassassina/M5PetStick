@@ -63,6 +63,9 @@ Not confirmed on the device: tilt direction, sound.
 - S4.4 Five island levels, at 0, 2, 5, 8 and 12 finds: butterflies, lanterns, a swing, a lighthouse. Seasons and moon are the real ones, turned over south of the equator. Wind follows the weather and the date.
 - S4.5 Fishing, the fourth thing on the bottom button. He walks to the pond and casts three times. The bobber dips for 2 s: front button lands it. Four kinds, better ones as the island grows; the first of each hangs at home. Bottom or top button stops. Missed is just missed. Storm, night or a tired pet: no.
 - S4.6 All of it survives a restart. A save from Sprint 3 loads and gets its traits then.
+- S4.7 When all is well he puts on a small show every 25 to 50 s: waves at you, knocks on the glass, breathes on it, peeks, butterfly, sneeze. Never the same twice running. Any button ends it. Sliding hard into the edge makes him dizzy.
+- S4.8 Pictures. Hold B 0.6 to 3 s and let go: a picture of the moment, without menus. He takes his own after 6 minutes together, then every 2 hours, and of a first fish and a city. 48 are kept. Full, his oldest goes; yours are never replaced by his.
+- S4.9 The album is on the bottom button: A older, B newer, C closes. The setup page shows the same pictures and saves one as a PNG with its date.
 
 ## Sprint 5: AgentChan and StackChan
 - S5.1 The setup page (S2.15) also takes the brain's address and the desk code. Nothing is compiled in. The code is used once; a new address forgets the token, an empty one forgets the brain.

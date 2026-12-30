@@ -1,3 +1,4 @@
+#include "../core/photo.h"
 #include "../core/brain.h"
 #include "../core/claude.h"
 #include "../core/clock.h"
@@ -1006,10 +1007,41 @@ static void save6() {
     CHECK(r.l.coat < COATS && r.l.pasts <= PAST && r.l.kids <= KIDS && r.l.stage <= Elder && (r.l.sweet == NOBODY || r.l.sweet < 32)); pic(r); run(r, {}, .2f); pic(r); }
 }
 
+static void noticing() {  // when all is well he plays to you
+  Game g = island(); g.greet = g.smile = 0; int seen[16] = {}, twice = 0; Aside was = Aside::None;
+  for (int k = 0; k < 20 * 1200; k++) { const Aside b = g.aside; g.hunger = g.energy = g.fun = g.love = 5; g.guest = 0; update(g, {}, .05f); if (g.aside != b && g.aside != Aside::None) { seen[int(g.aside)]++; twice += g.aside == was; was = g.aside; } }
+  int kinds = 0, all = 0; for (int k = 1; k <= int(Aside::Sneeze); k++) { kinds += seen[k] > 0; all += seen[k]; } CHECK(kinds >= 4 && all > 8 && twice == 0 && seen[int(Aside::Camera)] >= 1);
+  g = island(); g.aside = Aside::Wave; g.aside_t = 3; press(g, true); CHECK(g.aside == Aside::None);  // you come first
+  g = island(); g.hunger = 90; g.notice = 0; run(g, {}, 2); CHECK(g.aside == Aside::None);
+  g = island(); g.x = g.goal = WORLD - 200; Input down; down.tilt = 1; bool dizzy = false; for (int k = 0; k < 200; k++) { update(g, down, .05f); dizzy |= g.aside == Aside::Dizzy; } CHECK(dizzy);
+}
+static void hold_b(Game &g, float s, Input i = {}) { i.b = true; run(g, i, s); i.b = false; update(g, i, .05f); }
+static void polaroid() {
+  Game g = island(); hold_b(g, .2f); CHECK(g.shot == Snap::None && g.tools > 0);  // short: as ever
+  g = island(); hold_b(g, 1); CHECK(g.shot == Snap::You && g.tools == 0 && g.hold_b < 0 && g.screen == Screen::Island);
+  g = island(); hold_b(g, 3.5f); CHECK(g.shot == Snap::None && g.screen == Screen::Clock);
+  press(g, true); g.screen = Screen::Island; run(g, {}, .2f); CHECK(g.shot == Snap::None);
+  g = island(); Input both; both.b = true; run(g, both, 1); both.a = true; run(g, both, .2f); run(g, {}, .2f); CHECK(g.shot == Snap::None);  // the ship, not a picture
+  g = at_pond(); until_bite(g); hold_b(g, 1); CHECK(g.shot == Snap::You && fishing(g));
+  g = island(); g.aside = Aside::Camera; g.aside_t = 3; g.shoot = 1.5f; run(g, {}, 2); CHECK(g.shot == Snap::Him); const Game p = pose(g); CHECK(p.tools == 0 && p.aside == Aside::Selfie);
+  // The album
+  Input i; g = island(); CHECK(!in_row(g, Go::Album, i)); i.photos = 3; CHECK(in_row(g, Go::Album, i)); go(g, Go::Album, i); CHECK(g.screen == Screen::Album && g.page == 0);
+  pic(g, i); press(g, true, i); CHECK(g.page == 1); press(g, false, i); press(g, false, i); CHECK(g.page == 2); press(g, true, i); CHECK(g.page == 0); tap(g, i); CHECK(g.screen == Screen::Island);
+  g.asleep = true; go(g, Go::Album, i); CHECK(g.screen == Screen::Album); i.photos = 0; update(g, i, .05f); CHECK(g.screen == Screen::Island);
+  // The slots
+  Shot s[4] = {}; CHECK(shot_count(s, 4) == 0 && shot_slot(s, 4, Snap::Him) == 0 && shot_nth(s, 4, 0) == -1);
+  for (int k = 0; k < 4; k++) { s[k].seq = shot_next(s, 4); s[k].who = uint8_t(k == 2 ? Snap::Him : Snap::You); seal(s[k]); }
+  CHECK(shot_count(s, 4) == 4 && shot_nth(s, 4, 0) == 3 && shot_nth(s, 4, 3) == 0 && shot_nth(s, 4, 4) == -1);
+  CHECK(shot_slot(s, 4, Snap::You) == 2 && shot_slot(s, 4, Snap::Him) == 2);  // his go first
+  s[2].who = uint8_t(Snap::You); seal(s[2]); CHECK(shot_slot(s, 4, Snap::You) == 0 && shot_slot(s, 4, Snap::Him) == -1);  // yours are safe from him
+  s[1].day ^= 1; CHECK(!good(s[1]) && shot_count(s, 4) == 3 && shot_slot(s, 4, Snap::Him) == 1);  // a torn one is an empty slot
+  memset(s, 255, sizeof s); CHECK(shot_count(s, 4) == 0);
+}
+
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); mail(); visit();
-  eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
+  eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();

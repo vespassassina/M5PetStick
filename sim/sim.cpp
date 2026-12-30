@@ -1,4 +1,5 @@
 // Writes preview frames as PPM.
+#include "../core/photo.h"
 #include "../core/game.h"
 #include "../core/qr.h"
 #include <cstdio>
@@ -109,6 +110,21 @@ int main() {
   for (float t : {.4f, 3.f, 4.5f, 9.f, 13.f, 17.f}) { g = pond(); g.bite = BITE - t; g.pulls = t > 8 ? t > 14 ? 2 : 1 : 0; g.t = 3 + t; shot(g, day, next("fishbite").c_str()); }
   g = pond(); g.bite = 12; g.pulls = 1; g.pull_t = .35f; shot(g, day, next("fishpull").c_str());
   for (float t : {.2f, 1.2f}) { g = pond(); g.lost = LOST - t; g.t = 3 + t; shot(g, day, next("fishlost").c_str()); }
+  for (int k = 1; k <= 7; k++) for (float t : {1.f, 1.35f, 2.8f, 4.3f}) {  // he knows you are there
+    g = at(k % 3, 300); g.aside = Aside(k); const float all = aside_length(g.aside); if (t > all) continue;
+    g.aside_t = all - t; g.t = 3 + t; shot(g, day, next("aside").c_str());
+  }
+  g = at(0, 300); g.slide = 80; shot(g, day, next("slide").c_str());
+  {  // polaroids
+    static uint16_t full[W * H], small[THUMB_W * THUMB_H];
+    g = at(1, 380); g.hold_b = 1; shot(g, day, next("photo").c_str());
+    g = at(1, 380); g.aside = Aside::Camera; g.aside_t = 1.5f; shot(g, day, next("photo").c_str());
+    const Game p = pose(g); render(p, day, full); thumb(full, small); shot(p, day, next("photo").c_str());
+    Input i = day; i.thumb = small; i.photos = 12; i.photo = full; g = at(1, 380);
+    for (float t : {.3f, 1.2f, 2.8f}) { g.print_t = PRINT - t; shot(g, i, next("photo").c_str()); }
+    Shot s{}; s.year = 2026; s.month = 12; s.day = 30; s.who = uint8_t(Snap::Him); i.shot = &s; g.print_t = 0; g.screen = Screen::Album; g.page = 2; shot(g, i, next("album").c_str());
+    g.screen = Screen::Island; g.going = true; g.tools = 3; g.pick = Go::Album; shot(g, i, next("photo").c_str());
+  }
   g = pond(); g.haul = 3; g.haul_t = HAUL - .3f; shot(g, day, next("fishout").c_str());
   for (int k = 0; k < 4; k++) { g = pond(); g.haul = k + 1; g.haul_t = 2; g.species = k % 3; shot(g, day, next("haul").c_str()); }
   for (int mo : {1, 4, 7, 10}) { w = day; w.now.mo = mo; g = at(2, 200); g.finds = 0; shot(g, w, next("season").c_str()); g.x = 430; w.hour = mo == 4 ? 23 : 12; g.finds = 0xFF; shot(g, w, next("season").c_str()); }

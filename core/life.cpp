@@ -29,6 +29,7 @@ bool can(const Game &g, const Input &in, Go what) {
     case Go::Fly: return s >= Grown;
     case Go::Trip: return s >= Teen;
     case Go::Space: return g.l.ship;
+    case Go::Album: return in.photos > 0;
     default: return false;
   }
 }

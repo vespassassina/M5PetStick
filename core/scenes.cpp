@@ -17,6 +17,10 @@ void go_icon(Canvas &c, Go what, int x, int y) {
       c.rect(x - 5, y + 2, 2, 4, RED); c.rect(x + 4, y + 2, 2, 4, RED);
       c.rect(x - 1, y - 3, 3, 3, C(0x55c4e8)); c.rect(x - 1, y + 6, 3, 2, C(0xff9a35));
       break;
+    case Go::Album:  // two polaroids
+      c.rect(x - 8, y - 7, 13, 14, C(0xc9c2b4)); c.rect(x - 4, y - 5, 13, 14, WHITE);
+      c.rect(x - 2, y - 3, 9, 8, C(0x8bd3f7)); c.rect(x - 2, y + 2, 9, 3, C(0x68b946)); c.rect(x + 3, y - 2, 3, 3, YELLOW);
+      break;
     default: fun_icon(c, what, x, y); break;
   }
 }
