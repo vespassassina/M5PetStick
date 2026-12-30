@@ -152,6 +152,7 @@ struct Game {
   Aside aside = Aside::None, last_aside = Aside::None;
   Snap shot = Snap::None;             // take it now
   float shoot = 0, roll = 360;        // until he does; until he wants to
+  float near = 0, zoom = 0;          // seconds the picture stays close to him; 0 the island .. 1 twice as big
   float hold_b = -1, print_t = 0;     // B held this long, below 0: not for a picture
   bool cheese = false;                // drawn for a picture
   float aside_t = 0, notice = 20;  // left of it, until the next
@@ -166,6 +167,7 @@ bool pet_night(int hour);                        // its bedtime
 int apple_count(const Game &g);
 int home_level(const Game &g);                   // 0..3, better as he grows
 constexpr float AIM = .6f;  // B held this long: a picture
+constexpr float NEAR = 8, ZOOM_TIME = .4f;  // seconds close to him after a touch; from far to near
 constexpr float BITE = 20, HAUL = 2.5f, LOST = 2.5f;  // seconds: the fight, the joy, the shame
 bool fishing(const Game &g);                     // sits at the pond, line out
 int skill(uint16_t uses);                        // 0..2

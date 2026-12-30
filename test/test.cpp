@@ -1038,10 +1038,24 @@ static void polaroid() {
   memset(s, 255, sizeof s); CHECK(shot_count(s, 4) == 0);
 }
 
+static void camera() {  // close when you touch him, the island when you do not
+  Game g = island(); run(g, {}, 10); g.notice = 99; CHECK(g.zoom == 0); const auto far = pic(g);
+  press(g, true); run(g, {}, .5f); CHECK(g.zoom == 1 && pic(g) != far); g.notice = 99; run(g, {}, NEAR + 1); CHECK(g.zoom == 0);
+  g = island(); run(g, {}, 10); g.notice = 99; tap(g); run(g, {}, .5f); CHECK(g.going && g.zoom == 0);  // where to go: he needs the view
+  g = island(); use(g, Tool::Ball); run(g, {}, .6f); CHECK(g.ball.on && g.zoom == 0);
+  g = at_pond(); press(g, true); run(g, {}, .5f); CHECK(fishing(g) && g.zoom == 0);
+  g = island(); g.inside = true; g.x = g.goal = STOVE; g.doing = 6; run(g, {}, 1); CHECK(g.zoom == 1);  // his hands are busy
+  g = island(); press(g, true); run(g, {}, .5f); Input i; i.tilt = 1; run(g, i, .6f); CHECK(g.zoom == 0);
+  g = island(); press(g, true); run(g, {}, .5f); g.trip = 100; run(g, {}, .1f); CHECK(g.zoom == 0);
+  g = island(); g.near = 8; g.notice = 0; run(g, {}, .1f); CHECK(g.aside == Aside::None);  // his own close-ups wait for ours
+  // The point it grows from stays, and all of the picture comes from the picture
+  for (float x : {30.f, 360.f, 700.f}) for (float z : {.1f, .5f, 1.f}) { g = island(); g.x = g.goal = x; g.zoom = z; pic(g); for (bool in : {true, false}) { g.inside = in; pic(g); } }
+}
+
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); mail(); visit();
-  eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid();
+  eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();

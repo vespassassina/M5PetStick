@@ -207,4 +207,16 @@ int main() {
     two(300, 0); g.l.wed = 0; g.l.dates = 1; g.going = true; g.tools = 3; g.pick = Go::Date; shot(g, i, next("love").c_str());
     two(300, 1); g.guest = 30; g.who = 24; g.guest_x = 346; shot(g, i, next("love").c_str());
   }
+  n = 900;
+  for (const Input &i : {day, night}) {  // close to him
+    auto close = [&](float x, bool in) { g = who(9, 14, x); g.t = 3.3f; g.inside = in; g.asleep = false; g.zoom = 1; g.tools = 0; };
+    close(300, false); g.zoom = 0; shot(g, i, next("near").c_str()); close(300, false); g.zoom = .5f; shot(g, i, next("near").c_str()); close(300, false); shot(g, i, next("near").c_str());
+    close(300, false); g.tools = 3; g.tool = Tool::Hand; g.heart = 1; shot(g, i, next("near").c_str());
+    close(300, false); g.hunger = 80; shot(g, i, next("near").c_str()); close(700, false); g.love = 80; shot(g, i, next("near").c_str()); close(30, false); g.eat = 1; shot(g, i, next("near").c_str());
+    for (float x : {STOVE, SOFA, FIRE, SHELF}) { close(x, true); g.doing = 5; shot(g, i, next("near").c_str()); }
+    for (Hobby h : {Hobby::Paint, Hobby::Garden, Hobby::Guitar}) { close(h == Hobby::Garden ? GARDEN : 300, false); g.hobby = h; g.hobby_t = 8; shot(g, i, next("near").c_str()); }
+    Input r = i; r.sky = Sky::Rain; r.mail = day.mail; close(300, false); shot(g, r, next("near").c_str());
+    close(BED, true); g.asleep = true; g.t = 10; shot(g, i, next("near").c_str());
+    close(300, false); Input w = i; w.claude = Claude::Waiting; shot(g, w, next("near").c_str());
+  }
 }

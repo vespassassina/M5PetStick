@@ -286,11 +286,11 @@ void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk, 
   if (in.sky == Sky::Storm && std::fmod(g.t, 9.f) < .15f) c.rect(0, 0, W, 74, n ? C(0x4a5480) : C(0xc3cedc));
 }
 
-void falling(Canvas &c, const Game &g, const Input &in, int px) {  // rain, snow, fog, in front of all
+void falling(Canvas &c, const Game &g, const Input &in, int px, float z) {  // rain, snow, fog, in front of all
   if (in.sky == Sky::Rain || in.sky == Sky::Storm)
     for (int i = 0; i < 70; i++) {
       const int x = (i * 53) % W, y = (i * 37 + int(g.t * 170)) % H;
-      if (g.asleep || std::abs(x - px - 4) > 25 || y < 74) c.rect(x, y, 1, 5, C(0xd6e6f5));
+      if (g.asleep || std::abs(x - px - 4 * z) > 25 * z || y < 112 - 38 * z) c.rect(x, y, 1, 5, C(0xd6e6f5));
     }
   if (in.sky == Sky::Snow)
     for (int i = 0; i < 60; i++)
@@ -966,6 +966,20 @@ void postcard(Canvas &c, const Game &g) {  // what he brought back
   c.x0 = c.y0 = 0; c.x1 = W; c.y1 = H;
 }
 
+// The picture, z times as big, round a point that stays where it is. In place: from the edges to the point.
+void magnify(uint16_t *fb, float z, int cx, int cy) {
+  static uint8_t from[W];
+  for (int x = 0; x < W; x++) from[x] = cx + int((x - cx) / z);
+  const auto row = [&](int y) {
+    uint16_t *to = fb + y * W;
+    const uint16_t *src = fb + (cy + int((y - cy) / z)) * W;
+    for (int x = 0; x < cx; x++) to[x] = src[from[x]];
+    for (int x = W - 1; x >= cx; x--) to[x] = src[from[x]];
+  };
+  for (int y = 0; y < cy; y++) row(y);
+  for (int y = H - 1; y >= cy; y--) row(y);
+}
+
 void island(Canvas &c, const Game &g, const Input &in) {
   const Light o = light(in);
   const int lv = home_level(g), cam = g.inside ? indoors(c, g, in, o) : outdoors(c, g, in, o);
@@ -1046,47 +1060,12 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (g.ball.on) ball(c, g.ball.held ? px + g.dir * 14 : sx(g.ball.x), g.ball.held ? py + 4 : int(g.ball.y));
   if (tall)
     for (int i = 0; i < 160; i++) c.rect(sx(60 + (i * 97) % 600), 118 - tall + (i * 5) % 6, 1, tall, blade);
-  if (g.asleep) {
-    const float t = std::fmod(g.t, 16.f);
-    if (t < 9) {
-      for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
-    } else {  // he dreams
-      bubble(c, px + 13, 34, 32, 26);
-      const int bx = px + 29, by = 48 + int(2 * std::sin(g.t * 3));
-      switch (int(g.t / 16) % 4) {
-        case 0: apple(c, bx - 7, by); apple(c, bx + 7, by + 2); break;
-        case 1: ball(c, bx + int(7 * std::sin(g.t * 2)), 53 - std::abs(int(9 * std::sin(g.t * 4)))); break;
-        case 2:  // off to sea
-          c.rect(bx - 13, 53, 27, 4, C(0x2a9fd6));
-          c.rect(bx - 7, by + 2, 15, 4, WOOD);
-          c.rect(bx, by - 9, 1, 11, DARK);
-          for (int i = 0; i < 9; i++) c.rect(bx + 1, by - 8 + i, i, 1, RED);
-          break;
-        case 3: heart(c, bx, by - 2); break;
-      }
-    }
-  }
-  if (!g.inside) falling(c, g, in, px);
-
-  if (g.party > 0)  // something new at home
-    for (int i = 0; i < 40; i++) {
-      static constexpr uint16_t BIT[4] = {YELLOW, C(0xff6fa8), C(0x55c4e8), C(0x69d84a)};
-      c.rect((i * 53 + int(5 * std::sin(g.t * 3 + i))) % W, (i * 37 + int(g.t * 55)) % H, 3, 2, BIT[i % 4]);
-    }
-  if (g.found > 0 && !g.asleep) {
-    bubble(c, px + 13, 44, 26, 24);
-    keepsake(c, g.gift, px + 26, 62);
-  }
+  const float dream = g.asleep ? std::fmod(g.t, 16.f) : 0;
+  if (g.asleep && dream < 9)
+    for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
   if (g.heart > 0) heart(c, px, py - 30 - int((1.5f - g.heart) * 8));
   if (g.learnt > 0)
     for (int i = 0; i < 5; i++) if (int(g.t * 5 + i * 2) % 4) sparkle(c, px - 24 + i * 12, py - 28 - i % 2 * 12);
-  if (g.haul_t > 0 && g.haul_t < HAUL - .6f) {
-    bubble(c, px + 13, 38, 36, 26);
-    fish(c, px + 33, 51, g.haul - 1, 1);
-    if (g.haul == 4) for (int i : {0, 1}) if (int(g.t * 4) % 2 == i) sparkle(c, px + 19 + i * 24, 43 + i * 15);
-  } else if (fishes && g.bite > 0) {
-    bite_sign(c, g, mid);
-  }
   if (g.dance > 0)
     for (int i = 0; i < 4; i++) {
       static constexpr uint16_t TINT[4] = {WHITE, YELLOW, C(0xff9fc8), C(0xbdf0ff)};
@@ -1098,15 +1077,54 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oval(px, 70, 11, 5, C(0x59627a));
     c.oval(px + 6, 66, 7, 5, C(0x59627a));
   }
+  const bool right = mated(g) ? g.mate_x < g.x && (g.guest <= 0 || g.guest_x < g.x) : g.guest > 0 && g.guest_x < g.x;  // where there is room
+  if (g.hug == 0) beside_him(c, g, in, bed && mated(g) ? px - 34 : px + (right ? 30 : -30), 116);
+  if (in.mail && g.asleep && in.claude != Claude::Waiting) envelope(c, px - 30, 74);
+  const float z = 1 + g.zoom * g.zoom * (3 - 2 * g.zoom);
+  int at = px;
+  if (z > 1) {  // from here on nothing grows: the bubbles, the rain
+    at = std::clamp(mid, 0, W - 1);
+    magnify(c.fb, z, at, 112);
+    px = std::min<int>(W - 50, at + std::lround((px - at) * z + 12 * (z - 1)));  // a bubble starts beside his head
+  }
+  if (dream >= 9) {  // he dreams
+    bubble(c, px + 13, 34, 32, 26);
+    const int bx = px + 29, by = 48 + int(2 * std::sin(g.t * 3));
+    switch (int(g.t / 16) % 4) {
+      case 0: apple(c, bx - 7, by); apple(c, bx + 7, by + 2); break;
+      case 1: ball(c, bx + int(7 * std::sin(g.t * 2)), 53 - std::abs(int(9 * std::sin(g.t * 4)))); break;
+      case 2:  // off to sea
+        c.rect(bx - 13, 53, 27, 4, C(0x2a9fd6));
+        c.rect(bx - 7, by + 2, 15, 4, WOOD);
+        c.rect(bx, by - 9, 1, 11, DARK);
+        for (int i = 0; i < 9; i++) c.rect(bx + 1, by - 8 + i, i, 1, RED);
+        break;
+      case 3: heart(c, bx, by - 2); break;
+    }
+  }
+  if (!g.inside) falling(c, g, in, at, z);
+
+  if (g.party > 0)  // something new at home
+    for (int i = 0; i < 40; i++) {
+      static constexpr uint16_t BIT[4] = {YELLOW, C(0xff6fa8), C(0x55c4e8), C(0x69d84a)};
+      c.rect((i * 53 + int(5 * std::sin(g.t * 3 + i))) % W, (i * 37 + int(g.t * 55)) % H, 3, 2, BIT[i % 4]);
+    }
+  if (g.found > 0 && !g.asleep) {
+    bubble(c, px + 13, 44, 26, 24);
+    keepsake(c, g.gift, px + 26, 62);
+  }
+  if (g.haul_t > 0 && g.haul_t < HAUL - .6f) {
+    bubble(c, px + 13, 38, 36, 26);
+    fish(c, px + 33, 51, g.haul - 1, 1);
+    if (g.haul == 4) for (int i : {0, 1}) if (int(g.t * 4) % 2 == i) sparkle(c, px + 19 + i * 24, 43 + i * 15);
+  } else if (fishes && g.bite > 0) {
+    bite_sign(c, g, mid);
+  }
   const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
                      g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.lost > 0 || g.aside != Aside::None || g.hobby_t > 0;
   const Want w = want(g);
   const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end
-  const bool right = mated(g) ? g.mate_x < g.x && (g.guest <= 0 || g.guest_x < g.x) : g.guest > 0 && g.guest_x < g.x;  // where there is room
-  if (g.hug == 0) beside_him(c, g, in, bed && mated(g) ? px - 34 : px + (right ? 30 : -30), 116);
-  if (in.mail && g.asleep) {
-    if (in.claude != Claude::Waiting) envelope(c, px - 30, 74);
-  } else if (!quiet && in.mail) {
+  if (!quiet && in.mail) {
     bubble(c, tx, 46, 26, 22);
     envelope(c, tx + 12, 57);
   } else if (!quiet && w != Want::None) {
@@ -1117,7 +1135,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     if (w == Want::Play) ball(c, bx, by);
     if (w == Want::Love) heart(c, bx, by - 2);
   }
-  if (g.door > 0) wipe(c, std::fabs(g.door / (DOOR_TIME / 2) - 1), px, 100);
+  if (g.door > 0) wipe(c, std::fabs(g.door / (DOOR_TIME / 2) - 1), at, 100);
 }
 }  // namespace draw
 using namespace draw;

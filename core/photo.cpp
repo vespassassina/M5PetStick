@@ -45,7 +45,7 @@ Game pose(const Game &g) {
   p.hold_b = -1;
   p.card = false;
   p.cheese = true;
-  if (p.aside == Aside::Camera) { p.aside = Aside::Selfie; p.aside_t = 1.5f; }
+  if (p.aside == Aside::Camera) { p.aside = Aside::Selfie; p.aside_t = 1.5f; p.zoom = 0; }
   return p;
 }
 void thumb(const uint16_t *fb, uint16_t *out) {

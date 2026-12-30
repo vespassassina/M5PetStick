@@ -62,7 +62,7 @@ void scene(Canvas &c, const Game &g, const Input &in);
 
 void envelope(Canvas &c, int x, int y);
 void zed(Canvas &c, int x, int y);
-void falling(Canvas &c, const Game &g, const Input &in, int px);
+void falling(Canvas &c, const Game &g, const Input &in, int px, float z = 1);
 void beside_him(Canvas &c, const Game &g, const Input &in, int x, int y);
 
 // world.cpp

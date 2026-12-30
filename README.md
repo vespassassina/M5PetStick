@@ -26,6 +26,7 @@ Also:
 - Hobbies: garden, kite, paint, guitar, stars.
 - A voice of beeps and sweeps. He speaks when you do something, and keeps quiet when you do not.
 - Your steps push the boat, while the screen is on.
+- The picture comes close when you touch him, and shows the island when you do not.
 - Tilt the stick and he slides. Shake it and apples fall.
 - He can keep the [Claude](#keep-claude-company) desktop app company.
 - Optional: mail from an AgentChan server, and visits from a StackChan.

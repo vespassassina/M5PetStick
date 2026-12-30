@@ -625,7 +625,7 @@ static void begin(Game &g, Aside a) {
 static bool shows(Game &g, float dt, bool night) {
   if (g.aside != Aside::None) return true;
   g.roll -= dt;
-  if (night || want(g) != Want::None || g.tools > 0 || g.errand != Go::None || g.casts > 0 || g.lost > 0 || g.haul_t > 0 || g.guest > 0 ||
+  if (night || want(g) != Want::None || g.near > 0 || g.tools > 0 || g.errand != Go::None || g.casts > 0 || g.lost > 0 || g.haul_t > 0 || g.guest > 0 ||
       g.doing > 0 || g.hobby_t > 0 || g.ball.on || g.talk > 0 || g.smile > 0 || g.found > 0 || g.dance > 0 || g.work || (g.notice -= dt) > 0) return false;
   g.notice = 25 + rnd(g) * 25;
   if (g.roll <= 0) {  // a memory
@@ -777,6 +777,17 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
 }
 
+// Close to him when you touch him or his hands are busy; the whole view when he roams or is left alone.
+static void camera(Game &g, bool touch, float dt) {
+  if (g.trip > 0 || g.scene != Scene::None) { g.near = g.zoom = 0; return; }
+  g.near = touch ? NEAR : std::max(0.f, g.near - dt);
+  const bool small = g.hobby == Hobby::Paint || g.hobby == Hobby::Garden || g.hobby == Hobby::Guitar;
+  const bool wide = g.errand != Go::None || g.door > 0 || g.ball.on || fishing(g) || g.lost > 0 || g.haul_t > 0 || g.party > 0 || g.boards > 0 ||
+                    g.hug > 0 || g.aside != Aside::None || g.slide != 0 || (g.tools > 0 && g.going) || (g.hobby_t > 0 && !small);
+  const bool close = g.near > 0 || g.doing > 0 || g.eat > 0 || g.hobby_t > 0;
+  g.zoom = std::clamp(g.zoom + (close && !wide ? dt : -dt) / ZOOM_TIME, 0.f, 1.f);
+}
+
 static void clock_step(Game &g) {
   Clock &c = g.clock;
   switch (g.field) {
@@ -884,6 +895,7 @@ void update(Game &g, const Input &in, float dt) {
       if (g.shoot > 0 && (g.shoot -= dt) <= 0) { g.shot = Snap::Him; say(g, Sound::Snap); }
       island_update(g, in, dt, a, let, c);
       if (g.trip <= 0 && g.scene == Scene::None) follow(g, dt);
+      camera(g, a || let || in.shake, dt);
       if (g.screen == Screen::Mail) break;
       if (held(g, in, dt) || in.a || in.b) return;
   }

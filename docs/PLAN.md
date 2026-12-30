@@ -34,6 +34,7 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
   - [x] Island levels, wind, seasons, moon (S4.4)
   - [x] Fishing (S4.5)
   - [x] Twenty seconds with a fish, small shows, polaroids and the album (S4.7 to S4.9)
+  - [x] The picture comes close when you touch him (S4.10)
   - [ ] Diego: catch a fish, take a picture, save it to the phone
 
 - [ ] **Sprint 5: AgentChan and StackChan**

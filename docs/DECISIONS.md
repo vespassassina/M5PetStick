@@ -1,5 +1,13 @@
 # Decisions
 
+- 2026-12-30: The picture comes close to him, twice as big, when you touch him
+  and while his hands are busy: eating, cooking, painting. After 8 s it goes
+  back. It stays wide when he needs the view: fishing, the ball, the kite, a
+  slide, a party, and the menu of where to go. "Wide" is the view we had; wider
+  would mean drawing the world a second time, smaller. The close picture is the
+  same one with bigger pixels, so nothing had to be drawn twice. Bubbles, rain
+  and menus keep their size.
+
 - 2026-12-30: The project is now M5PetStick, public, GPL v2, source only. The
   saved pet, the Wi-Fi and the pictures keep their old names in flash, so an
   update loses nothing. README pictures are drawn by `sim/`, not photographed.
