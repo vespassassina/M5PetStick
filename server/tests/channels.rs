@@ -471,3 +471,29 @@ async fn keys_are_never_shown_again() {
     s.app.delete_home(id, "pip").unwrap();
     assert!(channels::load(&s.app).unwrap().channels.is_empty());
 }
+
+#[tokio::test]
+async fn notifications_and_messages_include_deep_link_to_website() {
+    let s = start().await;
+    let (id, mut ws) = home(&s, "pip").await;
+    let fake = Fake::start().await;
+    s.app.set("public_url", Some("https://pets.example.com/")).unwrap();
+    let ch = add(&s.app, id, "telegram", &fake);
+
+    // Text notification -> links to /p/pip
+    channels::tell_at(&s.app, id, "big", "Pip grew!", 0, at(1, 12, 0)).unwrap();
+    channels::run_once(&s.app, at(1, 12, 1)).await;
+    assert!(fake.sent().iter().any(|g| g.body.contains("https://pets.example.com/p/pip")));
+
+    // Picture notification -> deep links to /p/pip/show#p<id>
+    picture(&mut ws, 1, 7, 0x001F).await;
+    let shot = s.app.home(id).unwrap().pictures(None).unwrap()[0].id;
+    channels::tell_at(&s.app, id, "postcard", "A postcard from Pip.", shot, at(1, 13, 0)).unwrap();
+    channels::run_once(&s.app, at(1, 13, 1)).await;
+    assert!(fake.sent().iter().any(|g| g.body.contains(&format!("https://pets.example.com/p/pip/show#p{shot}"))));
+
+    // Telegram reply -> includes deep link to /p/pip
+    fake.write(1, 42 + id, "how are you");
+    channels::talk::once(&s.app, ch, at(1, 14, 0)).await.unwrap();
+    assert!(fake.sent().last().unwrap().body.contains("https://pets.example.com/p/pip"));
+}

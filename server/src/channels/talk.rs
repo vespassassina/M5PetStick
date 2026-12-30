@@ -77,11 +77,17 @@ async fn answer_one(app: &App, channel: u32, chat: i64, who: &str, text: &str, a
         Some((c.clone(), known.filter(|ok| *ok)))
     })?
     .map_or((Channel::default(), None), |x| x);
-    let (words, picture) = match known {
+    let (mut words, picture) = match known {
         None => return Ok(()),
         Some(false) => (format!("Give this code to my keeper: {code}. Until then I do not answer."), None),
         Some(true) => reply(app, c.home, text, at)?,
     };
+    if known == Some(true) {
+        if let Some(link) = super::deep_link(app, c.home, None) {
+            words.push('\n');
+            words.push_str(&link);
+        }
+    }
     let cfg = load(app)?;
     if let Err(e) = send::send(&cfg, &c, chat, &name(app, c.home), &words, picture).await {
         app.home(c.home)?.log(&format!("Telegram: an answer did not go: {e}"));

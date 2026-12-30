@@ -1,5 +1,11 @@
 # Decisions
 
+- 2026-12-30: Pets can be renamed from the Hub (pet Settings tab); the custom
+  name is stored per generation in `kv` so stick reconnects never overwrite it.
+  Notifications and Telegram replies append a deep link to the pet's page (or
+  directly to `/p/<slug>/show#p<id>` when a picture is attached) whenever a
+  `public_url` is set in System Basics or `PUBLIC_URL`.
+
 - 2026-12-30: Web Hub and pet pages are phone-first and match the stick's visual
   world (Diego). `server/src/app.css` layers Day Island (light) and Starry Night
   (dark) palette tokens from `core/render.cpp` over `design/tokens.css`, with a

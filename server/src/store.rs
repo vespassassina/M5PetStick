@@ -126,11 +126,25 @@ impl Home {
                 |r| r.get(0),
             )?,
         };
+        let custom = self.get(&format!("name:{gen}"))?;
+        let shown = custom.as_deref().unwrap_or(name);
         self.db.execute(
             "INSERT INTO pets VALUES(?1,?6,?2,?3,?4,?4,?5) ON CONFLICT(gen) DO UPDATE SET name=?2, stage=?3, last=?4, state=?5",
-            params![gen, name, stage, now(), state.to_string(), uid],
+            params![gen, shown, stage, now(), state.to_string(), uid],
         )?;
         Ok(())
+    }
+
+    /// Rename the current pet; remembered across future stick syncs.
+    pub fn rename(&self, name: &str) -> Res<String> {
+        let clean: String = name.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(24).collect();
+        if clean.is_empty() {
+            return Err("name cannot be empty".into());
+        }
+        let gen = self.gen()?;
+        self.set(&format!("name:{gen}"), Some(&clean))?;
+        self.db.execute("UPDATE pets SET name=? WHERE gen=?", params![clean, gen])?;
+        Ok(clean)
     }
 
     fn pet_row(r: &rusqlite::Row) -> rusqlite::Result<Pet> {

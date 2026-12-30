@@ -109,3 +109,25 @@ async fn beside_his_pages_is_a_guide_to_the_menus_he_has() {
     let sheet = reqwest::get(s.url("/guide.png")).await.unwrap();
     assert_eq!(sheet.headers()["content-type"], "image/png");
 }
+
+#[tokio::test]
+async fn renaming_a_pet_sticks_across_reconnects() {
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    hello(&mut ws, "pip").await;
+
+    let c = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+    let r = c.post(s.url("/login")).form(&[("password", "correct horse")]).send().await.unwrap();
+    let session = r.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
+
+    let r = c.post(s.url("/h/pip/rename")).header("cookie", &session).form(&[("name", "Mochi Star")]).send().await.unwrap();
+    assert_eq!(r.status(), 303);
+
+    // Stick reconnects and sends its default species name "pip" again: custom name must win!
+    say(&mut ws, pet("pip")).await;
+    news(&mut ws, 1, "woke", "").await;
+
+    let page = reqwest::get(s.url("/p/pip")).await.unwrap().text().await.unwrap();
+    assert!(page.contains("Mochi Star"), "renamed pet name should appear on his page");
+}

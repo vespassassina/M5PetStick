@@ -214,6 +214,20 @@ pub(crate) fn name(app: &App, home: i64) -> String {
     pet.map(|p| p.name).filter(|n| !n.is_empty()).unwrap_or_else(|| "Your pet".into())
 }
 
+/// Deep link to the pet's page (or specific picture) when a Hub web address is configured.
+pub(crate) fn deep_link(app: &App, home: i64, picture_id: Option<i64>) -> Option<String> {
+    let raw = app.get("public_url").or_else(|| std::env::var("PUBLIC_URL").ok())?;
+    let base = raw.trim().trim_end_matches('/');
+    if !(base.starts_with("http://") || base.starts_with("https://")) {
+        return None;
+    }
+    let slug = app.row(home).ok()?.slug;
+    match picture_id.filter(|&id| id > 0) {
+        Some(id) => Some(format!("{base}/p/{slug}/show#p{id}")),
+        None => Some(format!("{base}/p/{slug}")),
+    }
+}
+
 pub fn tell_at(app: &App, home: i64, kind: &str, words: &str, picture: i64, at: i64) -> Res<()> {
     if app.row(home)?.aside {
         return Ok(());
@@ -411,10 +425,15 @@ async fn round(app: &App, at: i64) -> Res<()> {
             continue;
         }
         let words: Vec<&str> = rows.iter().map(|w| w.words.as_str()).collect();
-        let picture = rows.iter().rev().map(|w| w.picture).find(|p| *p > 0);
-        let picture = picture.and_then(|p| app.home(home).and_then(|h| h.picture_file(p, true)).ok());
+        let pic_id = rows.iter().rev().map(|w| w.picture).find(|p| *p > 0);
+        let picture = pic_id.and_then(|p| app.home(home).and_then(|h| h.picture_file(p, true)).ok());
+        let mut body = words.join("\n");
+        if let Some(link) = deep_link(app, home, pic_id) {
+            body.push('\n');
+            body.push_str(&link);
+        }
         app.db().execute(&format!("UPDATE outbox SET state='sending', batch=?, day=? WHERE id IN ({ids})"), params![rows[0].id, day])?;
-        going.push((home, c, dest, tries, ids, words.join("\n"), picture));
+        going.push((home, c, dest, tries, ids, body, picture));
     }
     let cfg = &cfg;
     futures_util::future::join_all(going.into_iter().map(|(home, c, dest, tries, ids, words, picture)| async move {

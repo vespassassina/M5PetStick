@@ -179,8 +179,17 @@ fn basics_page(app: &App, said: &str) -> Html<String> {
         "/system/basics",
         &format!("{}{}", choice("Find new ones", "find", discover::finds(app) as i64, &[(1, "on"), (0, "off")]), button("Save", "secondary")),
     );
+    let url = app.get("public_url").unwrap_or_default();
+    let web = form(
+        "/system/basics",
+        &format!(
+            "{}{}",
+            field("Web address", "public_url", "url", &format!(r#"value="{}" placeholder="http://petstick.local:8095""#, esc(&url))),
+            button("Save", "secondary"),
+        ),
+    );
     let body = format!(
-        r#"{said}<h2 title="A stick on this network with no server of its own moves in by itself">Sticks</h2>{find}<h2 title="AgentChan or Claude: what it says reaches the homes you tick">Agent</h2>{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form><h2>Password</h2><form method="post" action="/system/basics" class="form">{}{}</form>"#,
+        r#"{said}<h2 title="A stick on this network with no server of its own moves in by itself">Sticks</h2>{find}<h2 title="Added as a link to your pet's notifications and messages">Website</h2>{web}<h2 title="AgentChan or Claude: what it says reaches the homes you tick">Agent</h2>{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form><h2>Password</h2><form method="post" action="/system/basics" class="form">{}{}</form>"#,
         field("Address", "agent", "text", r#"required autocomplete="off""#),
         field("Pairing code", "code", "text", r#"required autocomplete="off""#),
         button("Pair", "primary"),
@@ -204,6 +213,17 @@ pub async fn set_basics(_: Admin, State(app): State<App>, Form(f): Fields) -> Re
         let said = match app.set("find", (get("find") == "0").then_some("off")) {
             Ok(()) => String::new(),
             Err(e) => alert("danger", &e.to_string()),
+        };
+        return basics_page(&app, &said).into_response();
+    }
+    if f.contains_key("public_url") {
+        let raw = get("public_url").trim().trim_end_matches('/');
+        let said = if raw.is_empty() {
+            app.set("public_url", None).err().map_or(String::new(), |e| alert("danger", &e.to_string()))
+        } else if raw.starts_with("http://") || raw.starts_with("https://") {
+            app.set("public_url", Some(raw)).err().map_or(String::new(), |e| alert("danger", &e.to_string()))
+        } else {
+            alert("danger", "Address must start with http:// or https://")
         };
         return basics_page(&app, &said).into_response();
     }
@@ -336,9 +356,13 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
         "tell" => crate::channels::page::tell_tab(app, h)?,
         "settings" => {
             let waiting = if home.get("set")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
+            let cur_name = home.pet()?.map(|p| p.name).unwrap_or_else(|| h.slug.clone());
             format!(
-                r#"{waiting}<form method="post" action="{base}/settings" class="form">{}{}{}{}{}{}{}</form>
+                r#"{waiting}<form method="post" action="{base}/rename" class="form card">{}{}</form>
+<form method="post" action="{base}/settings" class="form">{}{}{}{}{}{}{}</form>
 <form method="post" action="{base}/flags" class="form card">{}{}{}</form>"#,
+                field("Pet name", "name", "text", &format!(r#"required maxlength="24" value="{}""#, esc(&cur_name))),
+                button("Rename", "primary"),
                 choice("Brightness", "bright", number("bright", 2), &[(1, "Low"), (2, "Middle"), (3, "High")]),
                 choice("Sound", "sound", number("sound", 1), &[(1, "On"), (0, "Off")]),
                 choice("Sleeps after", "sleep", number("sleep", 60), &[(30, "30 s"), (60, "1 min"), (120, "2 min")]),
@@ -471,6 +495,11 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
     let back = |tab: &str| if tab == "pets" { format!("/h/{slug}") } else { format!("/h/{slug}?tab={tab}") };
     let done: Res<String> = (|| {
         Ok(match action.as_str() {
+            "rename" => {
+                let clean = app.home(h.id)?.rename(get("name"))?;
+                app.log(&format!("{slug}: renamed to {clean}"));
+                back("settings")
+            }
             "settings" => {
                 let mut change = serde_json::Map::new();
                 for (k, ok) in [("bright", &[1, 2, 3][..]), ("sound", &[0, 1]), ("sleep", &[30, 60, 120]), ("claude", &[0, 1]), ("weather", &[0, 1]), ("clock", &[0, 1])] {
