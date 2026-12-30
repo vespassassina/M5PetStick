@@ -133,6 +133,8 @@ void grow(Game &g, int id, int s) {  // one time more, at most A_DAY a day
   if (i < 0) i = put(t, id, 0, From::Lived, 0);
   if (times(t, i) >= A_DAY) return;
   count(t, i, times(t, i) + 1);
+  const uint32_t own = gene(g, Gene::Tree);  // a gift for some things: they take quicker
+  if (own && id >= TEMPERS && dice(own, uint32_t(id)) % 4 == 0) s += s > 0 ? 1 : -1;
   Twig &w = t.twig[i];
   w.s = int8_t(std::clamp(w.s + s, -100, 100));
   sprout(g, w);

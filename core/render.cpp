@@ -331,7 +331,8 @@ void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk, 
   c.rect(0, 0, W, 74, air);
   if (dusk && !grey) c.rect(0, low - 26, W, 26, C(0xffc98a));
   if (n && !grey) {
-    for (int i = 0; i < 30; i++) c.rect((i * 67) % 236, (i * 23) % 61, 1, 1, C(0xcfd6ff));
+    const uint32_t stars = gene(g, Gene::World);
+    for (int i = 0; i < 30; i++) c.rect((i * 67 + (stars ? dice(stars, 20 + i) % 41 : 0)) % 236, (i * 23 + (stars ? dice(stars, 60 + i) % 17 : 0)) % 61, 1, 1, C(0xcfd6ff));
     pasts(c, g, cam);
     const float p = moon_phase(in.now), k = std::cos(p * 6.2832f);
     for (int j = -9; j <= 9; j++) {  // as it is tonight
@@ -347,7 +348,8 @@ void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk, 
   const int clouds = in.sky == Sky::Clear ? (n ? 0 : 3) : in.sky == Sky::Clouds ? 6 : 9;
   const uint16_t puff = n ? C(0x39415e) : grey ? C(0xb9c5d1) : dusk ? C(0xffe3cf) : WHITE;
   for (int i = 0; i < clouds; i++) {
-    int cx = int(i * 330 / clouds + g.t * (1 + wind(in) * 8) - cam / 4) % 330;
+    const uint32_t own = gene(g, Gene::World);
+    int cx = int(i * 330 / clouds + (own ? dice(own, 100 + i) % 60 : 0) + g.t * (1 + wind(in) * 8) - cam / 4) % 330;
     cx = (cx + 330) % 330 - 40;
     c.oval(cx, 14 + i * 11 % 24, grey ? 26 : 14, grey ? 8 : 5, puff);
     c.oval(cx + 9, 10 + i * 11 % 24, grey ? 15 : 8, grey ? 7 : 5, puff);
@@ -654,16 +656,18 @@ void lighthouse(Canvas &c, int x, bool n, float t) {
 }
 
 // Who he is, small, by the garden: a branch for each one he has.
-static void his_tree(Canvas &c, int x, bool n, int s, int boughs, int sway) {
+static void his_tree(Canvas &c, int x, bool n, int s, int boughs, int sway, uint32_t own) {
   if (!boughs) return;
   const uint16_t bark = n ? C(0x3d2a1c) : C(0x8a5a32), leaf = LEAF[n][s];
+  static constexpr uint16_t BUD[] = {C(0xffc4dc), C(0xffe14d), C(0xe8574f), C(0xb58cff), C(0x8fd8ff), WHITE};
   const int shown = std::min(boughs, 24), crown = 104 - std::min(shown, 24);  // the trunk rises as he grows
   c.rect(x - 1, crown, 3, 116 - crown, bark);
   for (int i = 0; i < shown; i++) {  // fanned from the fork: the golden angle spreads them, whatever their number
-    const float a = 0.25f + 2.64f * std::fmod(i * 0.618f + 0.1f, 1.f), len = 9 + shown / 3 + i * 5 % 7;
+    const float a = 0.25f + 2.64f * std::fmod(i * 0.618f + (own ? own % 1000 / 1000.f : 0.1f), 1.f), len = 9 + shown / 3 + i * 5 % 7 + (own ? int(dice(own, i) % 4) - 1 : 0);
     const int y0 = crown + i % 4 * 2, ex = x + int(std::lround(std::cos(a) * len)), ey = y0 - int(std::lround(std::sin(a) * len * 0.9f));
     for (int k = 1; k <= int(len); k++) c.rect(x + (ex - x) * k / int(len), y0 + (ey - y0) * k / int(len), 1, 2, bark);
     c.oval(ex + sway, ey, 3, 3, leaf);
+    if (own && s && !n && i % 3 == 0) c.rect(ex + sway - 1, ey - 1, 2, 2, BUD[own % 6]);  // his own colour among the leaves
   }
 }
 
@@ -682,30 +686,44 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
   const uint16_t blade = BLADE[n][s];
   c.oval(sx(WORLD / 2), 116, WORLD / 2 - 14, 22, n ? C(0x6e6650) : C(0xf2d791));
   c.oval(sx(WORLD / 2), 108, WORLD / 2 - 40, 18, ground);
-  c.oval(sx(430), 98, 90, 14, ground);  // hill
+  const uint32_t own = gene(g, Gene::World);  // no two islands lie quite alike
+  auto throw_ = [&](int salt, int n) { return own ? int(dice(own, salt) % n) : 0; };
+  auto off = [&](int salt, int by) { return own ? throw_(salt, by * 2 + 1) - by : 0; };
+  c.oval(sx(430 + off(1, 40)), 98, 90 + off(2, 20), 14 + off(3, 3), ground);  // hill
   const int tall = std::lround(g.grass * 10);
-  for (int i = 0; i < 90; i++) c.rect(sx(70 + (i * 137) % 580), 100 + (i * 7) % 15 - tall, 1, 3 + tall, blade);
+  for (int i = 0; i < 90; i++) c.rect(sx(70 + (i * 137 + throw_(4, 580)) % 580), 100 + (i * 7) % 15 - tall, 1, 3 + tall, blade);
   static constexpr uint16_t PETAL[4][2] = {{WHITE, C(0xdce8f4)}, {C(0xffe14d), C(0xff9fc8)}, {WHITE, C(0xff8fc0)}, {C(0xc9543a), C(0x9a5fb0)}};
-  for (int i = 0; i < (s ? 24 : 8) + (isle > 0 ? 24 : 0) && !snow; i++) {  // flowers
-    int fx = sx(90 + (i * 199 + i / 24 * 61) % 540), fy = 102 + (i * 11) % 14;
-    c.rect(fx - 1, fy, 3, 1, n ? C(0x8888aa) : PETAL[s][i % 2]);
-    c.rect(fx, fy - 1, 1, 3, n ? C(0x8888aa) : PETAL[s][i % 2]);
+  for (int i = 0; i < (s ? 24 : 8) + (isle > 0 ? 24 : 0) + throw_(6, 9) && !snow; i++) {  // flowers
+    static constexpr uint16_t HIS[] = {C(0xff6f61), C(0xb58cff), C(0x6fc8ff), C(0xff9a3c), C(0xff5fa8), C(0xfff6c8)};
+    int fx = sx(90 + (i * 199 + i / 24 * 61 + throw_(5, 540)) % 540), fy = 102 + (i * 11 + throw_(7, 14)) % 14;
+    const uint16_t petal = n ? C(0x8888aa) : own && i % 3 == 0 ? HIS[own % 6] : PETAL[s][i % 2];
+    c.rect(fx - 1, fy, 3, 1, petal);
+    c.rect(fx, fy - 1, 1, 3, petal);
+  }
+  for (int i = 0; own && i < 7 + isle * 3; i++) {  // stones, toadstools and bushes, more as the island grows
+    const int x = sx(95 + int(dice(own, 40 + i) % 520)), y = 101 + int(dice(own, 70 + i) % 9);
+    switch (dice(own, 90 + i) % 3) {
+      case 0: c.oval(x, y, 4, 2, n ? C(0x4a4f66) : C(0x9a9ca8)); c.rect(x - 2, y - 2, 3, 1, n ? C(0x6a6f86) : C(0xc4c6d0)); break;
+      case 1: c.rect(x - 1, y - 2, 2, 4, n ? C(0x8a8a9a) : C(0xf6ead0)); c.oval(x, y - 3, 3, 2, n ? C(0x7a2a2a) : RED); c.rect(x - 1, y - 4, 1, 1, WHITE); break;
+      default: c.oval(x, y - 1, 6, 4, LEAF[n][s ? s : 2]); c.oval(x + 4, y, 4, 3, BLADE[n][s]);
+    }
   }
   if (isle > 3) lighthouse(c, sx(36), n, g.t);
-  tree(c, sx(130), n, s, sway(130));
+  const int left = 130 + off(8, 8), right = 455 + off(9, 14);
+  tree(c, sx(left), n, s, sway(left));
   schoolhouse(c, sx(int(SCHOOL)), n);
-  tree(c, sx(455), n, s, sway(455));
+  tree(c, sx(right), n, s, sway(right));
   palm(c, sx(625), n, sway(625));
   if (isle > 2) {  // a swing
     const int k = std::lround((1 + blow * 4) * std::sin(g.t * 1.6f));
-    for (int side : {0, 11}) for (int i = 0; i < 26; i++) c.rect(sx(138 + side) + k * i / 26, 71 + i, 1, 1, n ? C(0x6e6650) : PALE);
-    c.rect(sx(136) + k, 97, 16, 3, n ? C(0x3d2a1c) : C(0xc9693f));
+    for (int side : {0, 11}) for (int i = 0; i < 26; i++) c.rect(sx(left + 8 + side) + k * i / 26, 71 + i, 1, 1, n ? C(0x6e6650) : PALE);
+    c.rect(sx(left + 6) + k, 97, 16, 3, n ? C(0x3d2a1c) : C(0xc9693f));
   }
   if (isle > 1) for (int x : {222, 334, 605}) lantern(c, sx(x), n);
   if (s % 2)  // petals, then leaves, on the wind
     for (int i = 0; i < 10; i++) {
       const float k = std::fmod(g.t * .16f + i * .37f, 1.f);
-      const int x = (i % 2 ? 130 : 455) - 20 + i * 5 + int(k * (10 + blow * 70) + 4 * std::sin(k * 9 + i));
+      const int x = (i % 2 ? left : right) - 20 + i * 5 + int(k * (10 + blow * 70) + 4 * std::sin(k * 9 + i));
       c.rect(sx(x), 62 + int(k * 46), 2, 2, n ? LEAF[1][s] : s == 1 ? C(0xffc4dc) : i % 3 ? C(0xe08a35) : C(0xc9543a));
     }
   if (isle > 0 && s && !n && in.sky < Sky::Overcast)
@@ -719,7 +737,7 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
   if (g.l.ship) rocket(c, sx(int(SHIP)), 110, 0, g.boards > 0 ? kin(g) : NOBODY, g.t, stage(g), mated(g) ? g.l.sweet : NOBODY);
   for (int i = 0; i < FINDS; i++)
     if (g.finds >> i & 1) find(c, i, sx(FIND_AT[i]), 110);
-  his_tree(c, sx(int(GARDEN)), n, s, tree::boughs(g), sway(int(GARDEN)) / 2);
+  his_tree(c, sx(int(GARDEN)), n, s, tree::boughs(g), sway(int(GARDEN)) / 2, gene(g, Gene::Tree));
   if (g.l.hobby[int(Hobby::Garden)] && !(g.hobby_t > 0 && g.hobby == Hobby::Garden)) garden(c, sx(int(GARDEN)) + 24, 116, knack(g, Hobby::Garden), 1, n, g.t);
   if (stage(g) >= Teen && !(g.trip > 0 && flies(g))) plane(c, sx(int(PLANE)) + 6, 114, 0, NOBODY, g.t, false, Grown);
   if (g.trip <= 0) boat(c, sx(692), 112 + int(1.5f * std::sin(g.t * 1.5f)), 18, 1, skill(g.trips));

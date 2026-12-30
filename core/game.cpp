@@ -4,6 +4,7 @@
 #include "inner.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 using namespace inner;
 
 static constexpr float LEFT = 60, RIGHT = WORLD - 60, GROUND = 108;
@@ -21,7 +22,17 @@ void inner::add(float &want, float v) { want = std::clamp(want + v, 0.f, 100.f);
 
 static float lo(bool in) { return in ? DOOR : LEFT; }
 static float hi(bool in) { return in ? ROOM - 30 : RIGHT; }
-void inner::say(Game &g, Sound s) { g.sound = s; g.talk = voice_length(s); }
+void inner::say(Game &g, Sound s) {
+  static constexpr Sound JOY[] = {Sound::Happy, Sound::Happy2, Sound::Happy3, Sound::Happy4};
+  static constexpr Sound DANCING[] = {Sound::Dance, Sound::Dance2, Sound::Dance3};
+  static constexpr Sound PURRING[] = {Sound::Purr, Sound::Purr2};
+  const uint32_t his = gene(g, Gene::Voice) % 12;  // where in the tunes he likes to start
+  if (s == Sound::Happy) s = JOY[(g.turn++ + his) % std::size(JOY)];
+  else if (s == Sound::Dance) s = DANCING[(g.turn++ + his) % std::size(DANCING)];
+  else if (s == Sound::Purr) s = PURRING[(g.turn++ + his) % std::size(PURRING)];
+  g.sound = s;
+  g.talk = voice_length(s);
+}
 
 int home_level(const Game &g) {
   const double days = g.life / 86400;
@@ -350,8 +361,8 @@ static void use(Game &g, const Input &in) {
       if (g.love >= 20) shop::earn(g, in, shop::Care);
       add(g.love, like ? -40 : -25);
       teach(g, like);
-      say(g, Sound::Happy);
       react(g, g.sour && has_quirk(g, Quirk::Grumpy) ? Event::Grump : Event::Petted);
+      say(g, g.emote == Emote::Music ? Sound::Sing : Sound::Purr);
       g.sour = false;
       break;
     case Tool::Ball:
@@ -371,7 +382,7 @@ static void use(Game &g, const Input &in) {
       if (like < 0) { say(g, Sound::No); react(g, Event::Meh); break; }
       add(g.fun, like ? -35 : -20);
       if (like) g.heart = 1.5f;
-      say(g, item == 3 ? Sound::Dance : Sound::Happy);
+      say(g, item == 3 ? Sound::Dance : Sound::Yip);
       react(g, Event::Toy);
       break;
   }
@@ -416,7 +427,7 @@ static void land_fish(Game &g) {
   add(g.hunger, -10);
   add(g.fun, -15);
   if (first) g.shoot = .8f;  // he wants a picture of that
-  say(g, first ? Sound::Gift : Sound::Happy);
+  say(g, first ? Sound::Gift : Sound::Proud);
   g.touched = true;
   g.casts--;
   cast(g);
@@ -562,7 +573,7 @@ static void act(Game &g, const Input &in, float dt) {
       add(g.fun, -30);
       count(g.fetched);
       shop::earn(g, in, shop::Fetch);
-      say(g, Sound::Happy);
+      say(g, Sound::Yip);
       react(g, Event::Fetched);
       g.touched = true;
     }
@@ -693,7 +704,7 @@ static void speak(Game &g, bool night, float dt) {  // awake only
   g.said = w;
   if (w == Want::None) {
     if (g.chat <= 0) say(g, Sound::Chat);
-    if (g.chat <= 0 || fresh) g.chat = 20 + rnd(g) * 20;
+    if (g.chat <= 0 || fresh) g.chat = (20 + rnd(g) * 20) * pace(g, Gene::Manners, 1);
   } else if (fresh || g.chat <= 0) {
     static constexpr Sound SAYS[] = {Sound::None, Sound::Hungry, Sound::Tired, Sound::Bored, Sound::Lonely};
     say(g, SAYS[int(w)]);
@@ -772,7 +783,7 @@ static bool shows(Game &g, float dt, bool night) {
   g.roll -= dt;
   if (night || want(g) != Want::None || g.near > 0 || g.tools > 0 || g.errand != Go::None || g.casts > 0 || g.lost > 0 || g.haul_t > 0 || g.guest > 0 ||
       g.doing > 0 || g.hobby_t > 0 || g.stuffed > 0 || after(g) || g.talk > 0 || g.smile > 0 || g.found > 0 || g.dance > 0 || g.work || (g.notice -= dt) > 0) return false;
-  g.notice = 25 + rnd(g) * 25;
+  g.notice = (25 + rnd(g) * 25) * pace(g, Gene::Manners, 2);
   if (g.roll <= 0) {  // a memory
     g.roll = 7200;
     begin(g, Aside::Camera);
@@ -780,6 +791,8 @@ static bool shows(Game &g, float dt, bool night) {
     return true;
   }
   Aside a = Aside(1 + int(rnd(g) * 6));
+  const uint32_t own = gene(g, Gene::Manners);  // and one he likes best
+  if (own && int(g.t * 7) % 3 == 0) a = Aside(1 + dice(own, 3) % 6);
   if (a == g.last_aside || (a == Aside::Butterfly && g.inside)) a = a == Aside::Wave ? Aside::Knock : Aside::Wave;
   begin(g, a);
   if (a == Aside::Wave || a == Aside::Knock) say(g, Sound::Hello);

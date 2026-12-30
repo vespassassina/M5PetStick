@@ -28,7 +28,7 @@ struct Shot;  // photo.h
 float aside_length(Aside a);
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
-enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Snap, Burp, Count };
+enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Snap, Burp, Happy2, Happy3, Happy4, Dance2, Dance3, Purr, Purr2, Sing, Yip, Proud, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Wed, Baby, Party, Space, Count };  // what a friend hears of
 enum class Emote : uint8_t { None, Shades, Love, Star, Laugh, Wow, Angry, Tear, Sweat, Music, Question, Idea, Stuffed, Count };
@@ -71,6 +71,13 @@ struct Input {
 };
 struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; uint8_t kind = 0; };  // kind: which food; in: it lies indoors; thrown: by you, so he goes for it
 struct Ball { float x, y, vx, vy, home; bool on, held; };
+// Five numbers, drawn when the egg opens; each makes one part of him and his world his own.
+// They come from his number (Game::id), so nothing more is saved. Without one all is as it was.
+enum class Gene : uint8_t { Voice, Tree, World, Life, Manners };
+struct Game;
+uint32_t gene(const Game &g, Gene which);       // 10000..99999, 0 for none
+uint32_t dice(uint32_t seed, uint32_t salt);    // the same throw every time
+float pace(const Game &g, Gene which, int what);  // 0.7..1.3: how long he takes, 1 for none
 constexpr float SWEEP = .25f;
 constexpr int ITEMS[3] = {6, 4, 4};  // foods, ways to pet him, toys: see Tool
 enum class Quirk : uint8_t { Bouncy, Dawdler, Grumpy, Sleepyhead, Chatterbox, Foodie };
@@ -191,6 +198,7 @@ struct Game {
   // For the device to set
   bool invited = false;       // the robot wants to come: when he has time
   Sound sound = Sound::None;
+  uint8_t turn = 0;                    // whose turn it is among the tunes of one feeling
   float slide = 0;  // px/s, downhill
   int pulls = 0;    // of three, to land the fish
   float pull_t = 0, lost = 0;
