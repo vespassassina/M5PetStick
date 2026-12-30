@@ -291,6 +291,9 @@ extern "C" void app_main() {
   bool call = false;  // he has something to show: light up by himself
   int slowest = 0;
   now = hand = last;
+  int64_t touch = last - 60000000;  // nobody yet: it starts quiet
+  Lean leaning;
+  Steps walk;
   TickType_t tick = xTaskGetTickCount();
 
   for (;;) {
@@ -322,6 +325,7 @@ extern "C" void app_main() {
         felt = now;
       }
       if (button || up) hand = now;
+      if (button) touch = now;
       if (!button && !up && !call && in.pair < 0) continue;
       call = false;
       const int64_t t = rtc_read();
@@ -349,13 +353,16 @@ extern "C" void app_main() {
     float a[3];
     in.shake = false;
     in.tilt = 0;
+    in.steps = 0;
+    bool moved = false;
     if (motion(a)) {
       in.shake = now - woke > 1500000 && std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) > 2.0f;
-      // Landscape: the board's Y axis runs left-right. Sign to confirm on the device.
-      const float tl = -a[1];
-      in.tilt = std::fabs(tl) > .25f ? std::clamp(tl * 1.5f, -1.f, 1.f) : 0;
+      // Landscape: the board's Y axis runs left-right, + when the left side is up.
+      in.tilt = lean(leaning, a[1], dt, moved);
+      in.steps = steps(walk, a[0], a[1], a[2], dt);
     }
-    if (in.a || in.b || c || in.shake) {
+    if (in.a || in.b || c || in.shake || moved) {
+      touch = now;
       active = hand = now;
       idle_max = S.sleep * SEC;
     }
@@ -415,7 +422,7 @@ extern "C" void app_main() {
       save();
     }
     if (g.sound != Sound::None) {
-      play(g.sound);
+      if (audible((now - touch) / 1e6f)) play(g.sound);
       g.sound = Sound::None;
     }
     if ((g.touched && now - saved > 2 * SEC) || now - saved > 60 * SEC) {

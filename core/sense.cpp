@@ -25,3 +25,28 @@ bool plugged(Supply &s, bool line, int mv) {  // a cell that keeps falling is no
   else s.peak = std::max(s.peak, mv);
   return line && mv > s.peak - 150;
 }
+
+float lean(Lean &l, float y, float dt, bool &moved) {
+  moved = std::fabs(y - l.at) > .15f;
+  if (moved) l = {0, y};
+  l.held += dt;
+  const float over = std::fabs(y) - .15f;
+  if (over <= 0 || l.held > 20) return 0;
+  return std::copysign(std::min(1.f, over / .45f), y);
+}
+
+int steps(Steps &s, float x, float y, float z, float dt) {
+  const float g = std::sqrt(x * x + y * y + z * z), up = g - s.mean;
+  s.mean += up * std::min(1.f, dt);
+  s.since += dt;
+  if (s.since > 1.2f) s.row = 0;
+  if (up < .03f) s.armed = true;
+  if (up < .12f || !s.armed) return 0;
+  s.armed = false;
+  if (s.since < .3f) { s.row = 0; s.since = 0; return 0; }  // too fast for legs
+  s.row = s.since > 1.0f ? 1 : s.row + 1;
+  s.since = 0;
+  return s.row < 4 ? 0 : s.row == 4 ? 4 : 1;
+}
+
+bool audible(float since) { return since <= 10; }

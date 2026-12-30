@@ -41,6 +41,7 @@ struct Input {
   Link link = Link::None;       // and how it went
   Claude claude = Claude::Off;  // what the one on your computer is up to
   int pair = -1;                // the code to type there, 6 digits, below 0: none
+  int steps = 0;                // walked since the last picture
 };
 struct Apple { float x, y; bool on; bool in = false; };  // in: it lies indoors
 struct Ball { float x, y, vx, vy, home; bool on, held; };
@@ -136,6 +137,7 @@ struct Game {
   // For the device to set
   bool invited = false;       // the robot wants to come: when he has time
   Sound sound = Sound::None;
+  float slide = 0;  // px/s, downhill
 };
 void update(Game &g, const Input &in, float dt);
 void elapse(Game &g, float seconds, int hour);   // time passed unwatched; hour = now. Wants stop after 48 h, his age does not

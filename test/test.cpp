@@ -119,6 +119,18 @@ static void sensing() {  // S2.9, S2.10
   Rest slow; for (int k = 0; k < 400; k++) CHECK(!picked_up(slow, .0005f * k, 0, 1));                 // drift
   CHECK(battery_percent(4200) == 100 && battery_percent(3000) == 0);
   for (int mv = 3000; mv < 4200; mv += 10) CHECK(battery_percent(mv) <= battery_percent(mv + 10));
+  // the ground leans: left side up goes right, a stand is level after 20 s, a hand moves it again
+  Lean l; bool m = false; CHECK(lean(l, .04f, .05f, m) == 0 && !m); CHECK(lean(l, .4f, .05f, m) > .4f && m); CHECK(lean(l, .4f, .05f, m) > .4f && !m);
+  CHECK(lean(l, -.7f, .05f, m) == -1 && m); for (int k = 0; k < 410; k++) lean(l, -.7f, .05f, m); CHECK(lean(l, -.7f, .05f, m) == 0 && !m); CHECK(lean(l, .7f, .05f, m) == 1 && m);
+  // a walk of 200 steps at three paces, a knock, a table, a shaky hand
+  auto walked = [](float hz, float amp, float s) { Steps w; int n = 0; for (int k = 0; k < s * 20; k++) n += steps(w, .1f, .2f, .97f + amp * std::sin(6.2832f * hz * k * .05f), .05f); return n; };
+  for (float hz : {1.4f, 1.8f, 2.3f}) { const int n = walked(hz, .3f, 200 / hz); CHECK(n >= 190 && n <= 204); }
+  CHECK(walked(1.8f, .02f, 100) == 0); CHECK(walked(8, .3f, 60) < 60); CHECK(walked(.4f, .3f, 60) == 0);
+  Steps kn; int hit = 0; for (int k = 0; k < 400; k++) hit += steps(kn, 0, 0, k % 60 ? 1 : 2, .05f); CHECK(hit == 0);
+  CHECK(audible(0) && audible(9.9f) && !audible(10.1f));
+  Game s = island(); Input tl; tl.tilt = .4f; const float x0 = s.x; run(s, tl, 1); const float far = s.x - x0; CHECK(far > 12);  // gentle tilt, real slide
+  s.eat = 0; s.refuse = 2; s.x = s.goal = 200; run(s, tl, 1); CHECK(s.x > 212); run(s, {}, 1); const float rest = s.x; CHECK(s.slide == 0); (void)rest;
+  Game sea = island(); sea.l.cities = 0; sea.trip = 600; Game foot = sea; Input st; st.steps = 1; update(sea, {}, .05f); update(foot, st, .05f); CHECK(std::fabs(sea.trip - foot.trip - 2) < .01f);
   Game g = island(); Input low; low.battery = 14; Input ok; ok.battery = 15; bool y = false;
   for (int k = 0; k < 300; k++) { update(g, low, .05f); y |= yawning(g, low); CHECK(!yawning(g, ok)); }
   CHECK(y && pic(g, low) != pic(g, ok));

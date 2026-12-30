@@ -460,13 +460,6 @@ static void act(Game &g, const Input &in, float dt) {
     }
     return;
   }
-  if (std::fabs(in.tilt) > .25f) {
-    g.doing = 0;
-    g.x = std::clamp(g.x + in.tilt * 40 * dt, lo(g.inside), hi(g.inside));
-    g.goal = g.x;
-    g.dir = in.tilt > 0 ? 1 : -1;
-    return;
-  }
   if (g.guest > 0 && g.guest_in == g.inside) {
     g.doing = 0;
     if (std::fabs(g.guest_x - g.x) < 40 || std::fabs(g.guest_x - g.x) > 52) g.goal = beside(g, g.guest_x);
@@ -591,10 +584,29 @@ static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, b
     if (night) g.smile = 2;
     else { g.heart = 1.5f; say(g, Sound::Happy); }
   }
+  g.trip = std::max(.01f, g.trip - in.steps * 2.f);  // your legs, his boat
   if (sail_on(g, dt)) { if (!night) say(g, Sound::Gift); }
   else if (!was && asking(g) && !night) say(g, Sound::Ask);
   letters(g, in, night);
   colleague(g, in, night);
+}
+
+// The ground leans and he slides. True while it has him.
+static bool slides(Game &g, const Input &in, float dt) {
+  if (g.casts > 0 || (g.hobby_t > 0 && g.hobby == Hobby::Kite)) { g.slide = 0; return false; }  // both use the tilt or stay put
+  const float want = in.tilt * 110, most = (in.tilt == 0 ? 200 : 160) * dt;
+  g.slide += std::clamp(want - g.slide, -most, most);
+  if (g.slide == 0 && in.tilt == 0) return false;
+  g.doing = 0;
+  g.hobby_t = 0;
+  g.x += g.slide * dt;
+  if (g.x <= lo(g.inside) || g.x >= hi(g.inside)) {
+    g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
+    g.slide = 0;
+  }
+  g.goal = g.x;
+  if (g.slide != 0) g.dir = g.slide > 0 ? 1 : -1;
+  return true;
 }
 
 static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
@@ -670,6 +682,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   company(g, in, dt);
   earn(g, in);
   if (g.dance == 0) speak(g, night, dt);
+  if (slides(g, in, dt)) return;
   if (g.sulk > 0) {
     if ((g.sulk = std::max(0.f, g.sulk - dt)) == 0) { g.hug = 3; say(g, Sound::Happy); }
     return;
