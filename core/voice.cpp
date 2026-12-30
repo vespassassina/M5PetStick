@@ -23,13 +23,15 @@ constexpr Note DANCE[] = {{1200, 1500, 110}, {0, 0, 40}, {1500, 1800, 110}, {0, 
 constexpr Note ASK[] = {{1300, 1300, 90}, {0, 0, 60}, {1300, 1300, 90}, {0, 0, 60}, {1500, 2400, 240}};  // this way or that?
 constexpr Note BITE[] = {{900, 2400, 70}, {0, 0, 40}, {900, 2800, 80}, {0, 0, 40}, {900, 3200, 110}};  // now!
 constexpr Note MAIL[] = {{2000, 2100, 60}, {0, 0, 50}, {2000, 2100, 60}, {0, 0, 70}, {1500, 2600, 200}};  // a bicycle bell, and he is curious
+constexpr Note LAUNCH[] = {{250, 400, 400}, {400, 900, 700}, {900, 2400, 900}, {2400, 4200, 700}, {0, 0, 200}, {2600, 3400, 160}};  // up, up and away
+constexpr Note GUITAR[] = {{660, 640, 160}, {990, 975, 160}, {1320, 1300, 160}, {1650, 1630, 260}, {0, 0, 80}, {880, 865, 160}, {1320, 1300, 160}, {1760, 1735, 420}};  // broken chords
 struct Tune { const Note *n; int count; };
 #define TUNE(x) {x, int(std::size(x))}
 constexpr Tune TUNES[] = {{nullptr, 0}, TUNE(EGG), TUNE(EAT), TUNE(HAPPY), TUNE(NO), TUNE(HUNGRY), TUNE(TIRED), TUNE(BORED),
-                          TUNE(LONELY), TUNE(CHAT), TUNE(NIGHT), TUNE(HELLO), TUNE(GIFT), TUNE(DANCE), TUNE(ASK), TUNE(BITE), TUNE(MAIL)};
+                          TUNE(LONELY), TUNE(CHAT), TUNE(NIGHT), TUNE(HELLO), TUNE(GIFT), TUNE(DANCE), TUNE(ASK), TUNE(BITE), TUNE(MAIL), TUNE(LAUNCH), TUNE(GUITAR)};
 #undef TUNE
 static_assert(std::size(TUNES) == size_t(Sound::Count), "a tune for every sound");
-constexpr float PITCH[3] = {1, .72f, 1.3f};  // Pip, Ember low, Bubble high
+constexpr float PITCH[SPECIES] = {1, .72f, 1.3f, 1.12f, .8f, .92f, 1.5f, 1.2f};
 }  // namespace
 
 float voice_length(Sound s) {
@@ -50,7 +52,7 @@ int voice(Sound s, int species, uint32_t seed, float t) {
     const uint32_t h = seed ? (seed * 2654435761u + i * 40503u) >> 16 & 255 : 128;
     const float vary = 1 + (int(h) - 128) / (s == Sound::Chat ? 350.f : 2500.f);
     const float hz = n.from + (n.to - n.from) * ms / n.ms;
-    return std::clamp(int(hz * vary * PITCH[species]), 200, 6000);
+    return std::clamp(int(hz * vary * PITCH[species % SPECIES]), 200, 6000);
   }
   return 0;
 }

@@ -1,0 +1,155 @@
+#include "draw.h"
+#include <cmath>
+// Where he goes: the bottom button's pictures, school, space.
+namespace draw {
+void go_icon(Canvas &c, Go what, int x, int y) {
+  switch (what) {
+    case Go::Door: cottage(c, x, y); break;
+    case Go::Boat: boat(c, x - 1, y + 2, 8, 1); break;
+    case Go::Dance: note(c, x - 1, y, C(0xff9fc8)); break;
+    case Go::Fish: fish(c, x, y, 1, 1); break;
+    case Go::School:  // a book
+      for (int s : {-1, 1}) { c.rect(s > 0 ? x + 1 : x - 7, y - 4, 7, 9, WHITE); for (int i : {-2, 0, 2}) c.rect(s > 0 ? x + 2 : x - 6, y + i, 5, 1, C(0x9fb0d8)); }
+      c.rect(x - 8, y + 5, 17, 2, RED);
+      break;
+    case Go::Space:
+      c.oval(x, y - 1, 3, 6, WHITE);
+      c.rect(x - 5, y + 2, 2, 4, RED); c.rect(x + 4, y + 2, 2, 4, RED);
+      c.rect(x - 1, y - 3, 3, 3, C(0x55c4e8)); c.rect(x - 1, y + 6, 3, 2, C(0xff9a35));
+      break;
+    default: fun_icon(c, what, x, y); break;
+  }
+}
+
+void schoolhouse(Canvas &c, int x, bool n) {
+  const uint16_t wall = n ? C(0x5a2c30) : C(0xc9503f), trim = n ? C(0x7f88a8) : WHITE, roof = n ? C(0x2a2f48) : C(0x4a5575), pane = n ? C(0x27315e) : C(0xbfeaff);
+  c.rect(x - 5, 46, 11, 14, trim);  // the bell
+  c.rect(x - 3, 49, 7, 9, n ? C(0x1b2140) : C(0x8fb8d8));
+  c.oval(x, 54, 2, 3, n ? C(0x8a7a30) : YELLOW);
+  for (int i = 0; i < 7; i++) c.rect(x - i, 40 + i, i * 2 + 1, 1, roof);
+  for (int i = 0; i < 12; i++) c.rect(x - 14 - i, 58 + i, 29 + i * 2, 1, roof);
+  c.rect(x - 22, 70, 45, 30, wall);
+  c.rect(x - 22, 70, 45, 2, trim);
+  for (int s : {-15, 15}) { c.rect(x + s - 5, 77, 11, 13, trim); c.rect(x + s - 4, 78, 9, 11, pane); c.rect(x + s, 78, 1, 11, trim); c.rect(x + s - 4, 83, 9, 1, trim); }
+  c.rect(x - 6, 80, 13, 20, trim);
+  c.rect(x - 5, 82, 11, 18, n ? C(0x2c2016) : WOOD);
+  c.rect(x + 3, 91, 2, 2, YELLOW);
+}
+
+void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st, Kin with) {
+  const uint16_t hull = C(0xf2f5fb), side = C(0xc3ccdf);
+  for (int i = 0; i < flame; i++) {
+    const int w = std::max(0, 7 - i * 7 / flame) + int(t * 20 + i) % 2;
+    c.rect(x - w, y - 3 + i, w * 2 + 1, 1, i < flame / 3 ? WHITE : i < flame * 2 / 3 ? YELLOW : C(0xff7a2e));
+  }
+  for (int s : {-1, 1}) for (int i = 0; i < 16; i++) { const int w = 3 + i / 2; c.rect(s > 0 ? x + 11 : x - 11 - w, y - 18 + i, w + 1, 1, RED); }
+  c.rect(x - 6, y - 6, 13, 4, C(0x59627a));
+  for (int i = 0; i < 48; i++) {  // a round nose, a fat middle
+    const int w = std::lround(15 * std::sqrt(1 - std::pow((i - 30) / 31.f, 2)));
+    c.rect(x - w, y - 52 + i, w * 2 + 1, 1, i < 11 ? RED : hull);
+    if (i >= 11) c.rect(x + w - 3, y - 52 + i, 3, 1, side);
+  }
+  const int cy = y - 27;  // the window
+  c.oval(x, cy, 12, 12, C(0x59627a));
+  c.oval(x, cy, 10, 10, C(0x8fd3f4));
+  if (who == NOBODY) { c.rect(x - 5, cy - 6, 3, 5, WHITE); return; }
+  const Canvas was = c;
+  c.x0 = std::max(was.x0, x - 10); c.x1 = std::min(was.x1, x + 11);
+  c.y0 = std::max(was.y0, cy - 10); c.y1 = std::min(was.y1, cy + 11);
+  if (with == NOBODY) creature(c, who, x, cy + 3, false, false, true, t, 0, Face::Smile, st);
+  else { little(c, with, x - 5, cy + 9, 1, false, false, 0, t + 1); little(c, who, x + 5, cy + 9, 1, false, false, 0, t); }  // both look out
+  for (int j = -10; j <= 10; j++) {  // the frame over his corners
+    const int w = std::lround(10 * std::sqrt(1 - j * j / 100.f));
+    c.rect(x - 10, cy + j, 10 - w, 1, C(0x59627a));
+    c.rect(x + w + 1, cy + j, 10 - w, 1, C(0x59627a));
+  }
+  c = was;
+}
+
+void pasts(Canvas &c, const Game &g, int cam) {
+  for (int i = 0; i < g.l.pasts && i < PAST; i++) {
+    const uint16_t col = look(g.l.past[i]).body == C(0x3a4a6a) ? C(0x8fa8e0) : look(g.l.past[i]).body;
+    const int x = 22 + (i * 47) % 170 - cam / 40, y = 14 + (i * 19) % 38, r = std::fmod(g.t + i * 1.7f, 5.f) < .5f ? 4 : 2;
+    c.rect(x - r, y, r * 2 + 1, 1, col);
+    c.rect(x, y - r, 1, r * 2 + 1, col);
+    c.rect(x - 1, y - 1, 3, 3, col);
+    c.rect(x, y, 1, 1, WHITE);
+  }
+}
+
+static void school(Canvas &c, const Game &g) {
+  c.rect(0, 0, W, 100, C(0xf5e3c0));
+  for (int x = 4; x < W; x += 18) c.rect(x, 0, 2, 96, C(0xecd5a8));
+  c.rect(0, 94, W, 4, PALE);
+  c.rect(0, 98, W, H - 98, C(0xb07a45));
+  for (int y = 106; y < H; y += 10) c.rect(0, y, W, 1, C(0x96642f));
+  c.rect(6, 6, 158, 74, WOOD);
+  c.rect(9, 9, 152, 68, C(0x2f5e4a));
+  c.rect(20, 78, 14, 3, WHITE);  // chalk
+  auto heap = [&](int n, int x) {  // three in a row
+    for (int i = 0; i < n; i++) apple(c, x + i % 3 * 15, 43 - (n - 1) / 3 * 9 + i / 3 * 18);
+  };
+  heap(g.some, 24);
+  heap(g.more, 112);
+  c.rect(78, 42, 13, 3, WHITE);
+  if (!g.minus) c.rect(83, 37, 3, 13, WHITE);
+  const int right = answer(g);
+  for (int i = 0; i < 2; i++) {  // two cards, by the two buttons
+    const int v = i ? g.bottom : g.top, y = i ? 50 : 14;
+    const bool yes = g.told > 0 && v == right;
+    c.rect(180, y - 2, 50, 32, yes ? C(0x3f9f4a) : C(0x59627a));
+    c.rect(182, y, 46, 28, yes ? C(0xd8ffd0) : WHITE);
+    number(c, v, v > 9 ? 2 : 1, 205 - (v > 9 ? 14 : 6), y + 4, 4, INK);
+    if (g.told <= 0) for (int k = 0; k < 5; k++) c.rect(205 - k, i ? y + 37 - k : y - 11 + k, k * 2 + 1, 1, C(0xd8483b));
+  }
+  const int hop = g.told > 0 && g.good ? std::abs(int(7 * std::sin(g.t * 9))) : 0;
+  c.oval(60, 125, 13, 2, C(0x8a5629));
+  const Face f = g.told > 0 ? (g.good ? Face::Smile : Face::No) : Face::Normal;
+  creature(c, kin(g), 60, 113 - hop, false, false, g.told > 0 && !g.good, g.t, g.told > 0 ? 0 : 1, f, stage(g));
+  dress(c, kin(g), 60, 113 - hop, stage(g), false, g.form);
+  if (g.told > 0 && g.good) for (int i = 0; i < 4; i++) if (int(g.t * 6 + i) % 3) sparkle(c, 34 + i * 17, 88 - i % 2 * 6);
+  for (int i = 0; i < 3; i++) {  // what he got so far
+    const bool won = i < g.right;
+    if (won) keepsake(c, Keep::Star, 160 + i * 20, 126);
+    else c.oval(160 + i * 20, 120, 2, 2, C(0x8a5629));
+  }
+}
+
+static void space(Canvas &c, const Game &g, const Input &in) {
+  const float up = std::max(0.f, g.scene_t - 3), high = up * up * 26;  // how far he is
+  const int h = int(high), st = stage(g);
+  auto mix = [&](int from, int to) { return from + int((to - from) * std::min(1.f, up / 3.5f)); };
+  const bool n = light(in).n;
+  const uint32_t air = n ? 0x141a3a : 0x8fd3f4;
+  const uint16_t now = C(uint32_t(mix(air >> 16, 0x0a) << 16 | mix(air >> 8 & 255, 0x0c) << 8 | mix(air & 255, 0x24)));
+  c.rect(0, 0, W, H, now);
+  if (n || up > 1.5f)
+    for (int i = 0; i < 60; i++) c.rect((i * 67) % W, (i * 41 + h / 3) % H, 1, 1 + int(std::min(5.f, up)), C(0xcfd6ff));
+  pasts(c, g, 0);
+  if (!n) for (int i = 0; i < 5; i++) { const int y = 20 + i * 17 + h / 2; if (y < H + 20) c.oval(20 + i * 53, y, 16, 5, WHITE); }
+  if (h < 200) {  // the island stays
+    c.rect(0, 100 + h, W, H, n ? C(0x10305c) : C(0x2a9fd6));
+    c.oval(W / 2, 122 + h, 130, 20, n ? C(0x6e6650) : C(0xf2d791));
+    c.oval(W / 2, 118 + h, 112, 16, n ? C(0x2a5238) : C(0x69b84a));
+    cottage(c, 52, 104 + h);
+  }
+  const float far = std::clamp((up - 4) / 2, 0.f, 1.f);  // then he is a star
+  const int x = W / 2 + int(g.scene_t < 3 ? 0 : 2 * std::sin(g.t * 30) * (1 - far)), y = 112 - int(std::min(20.f, up * 8)) - int(far * 50);
+  if (far < .55f) rocket(c, x, y, up > 0 ? 20 : 0, kin(g), g.t, st, mated(g) ? g.l.sweet : NOBODY);
+  else {
+    const int r = 9 - int(far * 6), sy = 40;
+    const uint16_t col = look(kin(g)).body;
+    c.rect(W / 2 - r, sy, r * 2 + 1, 1, col);
+    c.rect(W / 2, sy - r, 1, r * 2 + 1, col);
+    c.rect(W / 2 - 1, sy - 1, 3, 3, WHITE);
+  }
+  if (up == 0) digit(c, 3 - std::min(2, int(g.scene_t)), 28, 24, 8, WHITE);
+  if (up > 0 && up < 1.5f) for (int i = 0; i < 10; i++) c.oval(W / 2 - 60 + i * 13, 112 + i % 3 * 4, 9 + int(up * 6), 6 + int(up * 3), C(0xe6ebf5));
+}
+
+void scene(Canvas &c, const Game &g, const Input &in) {
+  if (g.scene == Scene::School) school(c, g);
+  else if (g.scene == Scene::Fly) flight(c, g, in);
+  else space(c, g, in);
+}
+}  // namespace draw

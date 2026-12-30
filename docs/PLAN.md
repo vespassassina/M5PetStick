@@ -48,8 +48,23 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
 
 Sprints 5 and 6 do not need 3 or 4. They can move up.
 
+The life, spec in [specs/life.md](specs/life.md):
+
+- [x] **Sprint 7: grow, learn, leave.** One pet's life can be lived from egg to space.
+  - [x] Save version 6, eight eggs, four coats, six stages (S7.1, S7.2)
+  - [x] School and the square cap (S7.3, S7.4)
+  - [x] The ship, the star, the next egg (S7.5 to S7.8)
+
+- [x] **Sprint 8: company and hobbies.** He is never alone for long and never idle.
+  - [x] Friends and parties (S8.1 to S8.4)
+  - [x] Six hobbies and flying (S8.5, S8.6)
+
+- [x] **Sprint 9: the world and love.** He sees the world and has a family.
+  - [x] Eight cities, postcards, souvenirs (S9.1 to S9.3)
+  - [x] Dates, a wedding, children (S9.4 to S9.6)
+
 ## Later
-Blow and clap, visits, family. Rename Pip, and maybe the game, before anything public.
+Blow and clap, visits between two sticks. Rename Pip, and maybe the game, before anything public.
 
 ## Risks
 | Risk | Answer |

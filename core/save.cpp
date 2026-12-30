@@ -17,20 +17,44 @@ struct V3 {  // V2 and his home; the first 28 bytes are the same
 };
 struct V4 { V3 base; float trip, span; uint16_t finds; uint8_t place, way[2], early, card, trophies; };  // V3 and the sea
 struct V5 { V4 base; int8_t trait[3]; uint8_t form, habit[int(Act::Count)]; uint16_t cooked, caught, trips; };  // V4 and who he became
-static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == SAVE_SIZE && std::is_trivially_copyable<V5>::value, "save layout");
+struct V6 { V5 base; Life life; };  // V5 and the rest of his life
+static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == SAVE_SIZE && std::is_trivially_copyable<V6>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
+Kin known(Kin k) { return k < SPECIES * COATS ? k : NOBODY; }
+Life whole_life(Life l) {  // nothing in it can hurt
+  l.coat %= COATS;
+  l.house = std::min<uint8_t>(l.house, 3);
+  l.stage = std::min<uint8_t>(l.stage, Elder);
+  l.caps = std::min<uint8_t>(l.caps, 8);
+  l.ship = l.ship != 0;
+  l.nobody = l.nobody != 0;
+  l.paints = std::min<uint8_t>(l.paints, 4);
+  l.sweet = known(l.sweet);
+  for (Kin &k : l.friends) k = known(k);
+  for (Kin &k : l.heir) k = known(k);
+  l.pasts = std::min<uint8_t>(l.pasts, PAST);
+  for (int i = 0; i < l.pasts; i++) if (known(l.past[i]) == NOBODY) l.past[i] = 0;
+  l.kids = std::min<uint8_t>(l.kids, KIDS);
+  for (int i = 0; i < l.kids; i++) if (known(l.kid[i]) == NOBODY) l.kid[i] = 0;
+  l.photo = l.photo != 0;
+  if (l.sweet == NOBODY) l.wed = 0;
+  l.dates = l.sweet == NOBODY ? 0 : std::min<uint8_t>(l.dates, DATES);
+  if (!l.wed) l.kids = 0;
+  return l;
+}
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V5 s = {{{5, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+  V6 s = {{{{6, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
           g.fed, g.fetched, g.petted, g.kept, g.seen},
           g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, g.trophies},
-          {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips};
-  memcpy(s.habit, g.habit, sizeof s.habit);
+          {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips}, g.l};
+  memcpy(s.base.habit, g.habit, sizeof s.base.habit);
+  s.life.nobody = g.screen == Screen::Eggs || g.screen == Screen::Hatch;
   memcpy(out, &s, sizeof s);
 }
 
-template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 to 5
+template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 to 6
   n.nap = s.nap;
   n.hunger = sane(s.hunger, 0, 100, n.hunger);
   n.energy = sane(s.energy, 0, 100, n.energy);
@@ -42,7 +66,7 @@ template <class T> static void common(const T &s, Game &n, int64_t &when) {  // 
 }
 
 bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
-  if (len < 2 || in[1] > 2) return false;
+  if (len < 2 || in[1] >= SPECIES) return false;
   Game n;
   n.rng = g.rng;
   n.screen = Screen::Island;
@@ -56,9 +80,10 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5))) {
-    V5 whole = {};
-    memcpy(&whole, in, len);
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6))) {
+    V6 full = {};
+    memcpy(&full, in, len);
+    const V5 &whole = full.base;
     const V4 &all = whole.base;
     const V3 &s = all.base;
     n.inside = s.inside;
@@ -73,12 +98,13 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
       n.trip = sane(all.trip, 0, 7200, 0);
       n.span = sane(all.span, n.trip, 7200, n.trip);
       n.finds = all.finds & ((1 << FINDS) - 1);
-      n.place = all.place < NOWHERE ? all.place : NOWHERE;
-      for (int i = 0; i < 2; i++) n.way[i] = all.way[i] % NOWHERE;
+      const bool air = in[0] >= 6 && all.way[0] >= CITY;  // both by plane or both by boat
+      for (int i = 0; i < 2; i++) n.way[i] = air ? CITY + (all.way[i] + CITIES * 8 - CITY) % CITIES : all.way[i] % NOWHERE;
+      n.place = all.place < CITY + CITIES && (all.place > NOWHERE) == air ? all.place : NOWHERE;
       n.early = all.early && n.trip > 0;
-      n.card = all.card <= FINDS ? all.card : 0;
+      n.card = all.card <= FINDS + (in[0] >= 6 ? CITIES : 0) ? all.card : 0;
     }
-    if (in[0] == 5) {
+    if (in[0] >= 5) {
       for (int i = 0; i < 3; i++) n.trait[i] = std::max<int>(-100, std::min<int>(100, whole.trait[i]));
       for (int i = 0; i < int(Act::Count); i++) n.habit[i] = std::min<int>(100, whole.habit[i]);
       n.form = whole.form <= 2 ? whole.form : 0;
@@ -87,8 +113,17 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
       n.caught = whole.caught;
       n.trips = whole.trips;
     }
+    if (in[0] == 6) {
+      n.l = whole_life(full.life);
+      if (n.l.nobody) { n.screen = Screen::Eggs; n.trip = n.span = 0; n.card = 0; }
+    }
   } else {
     return false;
+  }
+  if (in[0] < 6) {  // he is what his age says, without a party
+    n.l.stage = uint8_t(stage(n));
+    n.l.ship = n.l.stage == Elder;
+    n.touched = true;
   }
   if (in[0] < 5) {  // from before he had a character
     seed_traits(n);
@@ -96,5 +131,6 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     n.touched = true;
   }
   g = n;
+  g.young = uint8_t(young(g));
   return true;
 }

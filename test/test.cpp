@@ -2,6 +2,7 @@
 #include "../core/claude.h"
 #include "../core/clock.h"
 #include "../core/game.h"
+#include "../core/draw.h"
 #include "../core/save.h"
 #include "../core/qr.h"
 #include "../core/sense.h"
@@ -22,11 +23,11 @@ static Input at(int hour) { Input i; i.hour = hour; return i; }
 static std::vector<uint16_t> pic(const Game &g, Input i = {}) { std::vector<uint16_t> v(W * H); render(g, i, v.data()); return v; }
 
 static void eggs() {
-  Game g; press(g, false); press(g, false); CHECK(g.species == 2); press(g, false); CHECK(g.species == 0);
+  Game g; press(g, false); press(g, false); CHECK(g.species == 2); for (int k = 0; k < SPECIES - 2; k++) press(g, false); CHECK(g.species == 0);
   press(g, false); press(g, true); CHECK(g.screen == Screen::Hatch); run(g, {}, 5);
   CHECK(g.screen == Screen::Island && g.species == 1);
-  g.rng = 777; Input i; i.a = i.b = true; run(g, i, 3.2f); CHECK(g.screen == Screen::Eggs);
-  CHECK(g.rng != 12345); run(g, i, 1); CHECK(g.screen == Screen::Eggs);
+  g.rng = 777; Input i; i.a = i.b = true; run(g, i, 3.2f); CHECK(g.screen == Screen::Island && g.l.ship);  // never lost by two buttons
+  run(g, i, 5); CHECK(g.l.ship); run(g, {}, .1f); run(g, i, 3.2f); CHECK(!g.l.ship && g.screen == Screen::Island);
 }
 static void sleep() {  // S2.1
   Game g = island(); Input i = at(23); run(g, i, 60); CHECK(g.asleep); float x = g.x;
@@ -101,8 +102,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 6; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 5;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 7; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 6;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -269,7 +270,7 @@ static void growing() {
   Game g = island(); CHECK(home_level(g) == 0 && age(g) == 0); auto small = pic(g);
   int last = 0; Game h = g; h.inside = true; h.x = h.goal = FIRE;
   std::vector<std::vector<uint16_t>> seen{pic(h)};
-  for (int d = 1; d <= 8; d++) {
+  for (int d = 1; d <= 13; d++) {
     elapse(g, 24 * 3600, 12); CHECK(home_level(g) >= last);
     if (home_level(g) > last) { h.life = g.life; seen.push_back(pic(h)); CHECK(seen.back() != seen[seen.size() - 2]); }
     last = home_level(g);
@@ -277,7 +278,7 @@ static void growing() {
   CHECK(last == 3 && age(g) == 2);
   Game c = island(); elapse(c, 30.f * 24 * 3600, 12); CHECK(age(c) == 2);        // he grows while you are gone
   // new things at home are shown off once
-  g = island(); g.life = 2 * 86400; g.inside = true; g.x = g.goal = SOFA; run(g, {}, .1f); CHECK(g.party > 0); run(g, {}, 10); CHECK(g.party == 0 && g.seen == home_level(g));
+  g = island(); g.life = 2 * 86400; g.inside = true; g.x = g.goal = SOFA; run(g, {}, .1f); CHECK(g.party > 0); run(g, {}, 25); CHECK(g.party == 0 && g.seen == home_level(g));
 }
 static void mementos() {
   Game g = island(); CHECK(g.kept == 1);  // his eggshell
@@ -294,7 +295,7 @@ static void mementos() {
 static void talking() {  // every meaning sounds different; asleep he is silent
   std::vector<std::vector<int>> all;
   for (int s = 1; s < int(Sound::Count); s++) {
-    std::vector<int> v; bool sweeps = false; const float len = voice_length(Sound(s)); CHECK(len > .1f && len < 2);
+    std::vector<int> v; bool sweeps = false; const float len = voice_length(Sound(s)); CHECK(len > .1f && len < 4);
     for (float t = 0; t < len; t += .01f) { const int hz = voice(Sound(s), 0, 0, t); CHECK(hz == 0 || (hz >= 200 && hz <= 6000)); if (!v.empty() && hz && v.back() && hz != v.back()) sweeps = true; v.push_back(hz); }
     CHECK(sweeps && voice(Sound(s), 0, 0, len + .01f) == 0); for (auto &o : all) CHECK(o != v); all.push_back(v);
   }
@@ -327,11 +328,11 @@ static void go(Game &g, Go what, Input i = {}) { g.going = true; g.pick = what; 
 static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
 static void bottom() {  // the third button: what you two do
   Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
-  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Door);
+  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Door);
   auto a = pic(g); g.pick = Go::Boat; CHECK(a != pic(g)); g.going = false; CHECK(a != pic(g));
   g = island(); tap(g); const Tool was = g.tool; press(g, false); CHECK(!g.going && g.tool == was); press(g, false); CHECK(g.tool != was);
   // the house, both ways
-  g = island(); go(g, Go::Door); CHECK(g.tools == 0); run(g, {}, 8); CHECK(g.inside);
+  g = island(); go(g, Go::Door); CHECK(g.tools == 0); run(g, {}, 5); CHECK(g.inside);
   go(g, Go::Door); run(g, {}, 20); CHECK(!g.inside && g.errand == Go::None);
   Input s; s.sky = Sky::Storm; g = island(); g.inside = true; g.x = g.goal = 100;
   for (Go w : {Go::Door, Go::Boat, Go::Fish}) { g.refuse = 0; go(g, w, s); CHECK(g.refuse > 0 && g.errand == Go::None); }  // not in a storm
@@ -375,7 +376,7 @@ static void sea() {
   // twelve trips, twelve different finds, all on the island; a thirteenth harms nothing
   g = island(); auto bare = pic(g); (void)bare; int n = 0;
   for (int k = 0; k < 13; k++) {
-    g.hunger = g.energy = g.fun = g.love = 30; g.x = g.goal = JETTY; g.inside = false; go(g, Go::Boat); run(g, {}, 6);  // a party for the house may come first
+    g.hunger = g.energy = g.fun = g.love = 30; g.x = g.goal = JETTY; g.inside = false; go(g, Go::Boat); run(g, {}, 26);  // a party for the house may come first
     CHECK(g.trip > 0 && (k == 0 || (g.trip > 1300 && g.trip <= 7200)));
     elapse(g, 7300, 12); CHECK(g.trip == 0 && g.card > 0); press(g, true); CHECK(g.card == 0);
     n = 0; for (int i = 0; i < FINDS; i++) n += g.finds >> i & 1; CHECK(n == std::min(k + 1, FINDS));
@@ -395,7 +396,7 @@ static void sea() {
   srand(5);
   for (int k = 0; k < 3000; k++) {
     pack(island(), 9, b); for (int i = 48; i < int(SAVE_SIZE); i++) b[i] = rand(); if (!unpack(b, sizeof b, r, w)) continue;
-    CHECK(r.trip >= 0 && r.trip <= 7200 && r.card <= FINDS && r.place <= NOWHERE && r.way[0] < 4 && r.way[1] < 4 && r.finds < 1 << FINDS);
+    CHECK(r.trip >= 0 && r.trip <= 7200 && r.card <= FINDS + CITIES && r.place < CITY + CITIES && r.way[0] < CITY + CITIES && r.way[1] < CITY + CITIES && r.way[0] != NOWHERE && r.way[1] != NOWHERE && (r.way[0] > NOWHERE) == (r.way[1] > NOWHERE) && (r.place == NOWHERE || (r.place > NOWHERE) == flies(r)) && r.finds < 1 << FINDS);
     CHECK(r.form <= 2 && r.trophies < 16); for (auto v : r.habit) CHECK(v <= 100); for (auto v : r.trait) CHECK(v >= -100);
     pic(r); elapse(r, 8000, 12); CHECK(r.trip == 0); pic(r);
   }
@@ -447,10 +448,10 @@ static void character() {  // S4.1, S4.2, S4.3
   CHECK(fires(100) > fires(0) * 1.3f);
   // grown: what you did together decides, once
   for (int k = 0; k < 4; k++) {
-    g = island(); g.life = 7 * 86400 - 5; g.seen = 3; g.kept = 255; g.trips = k == 1 ? 7 : k == 2 ? 5 : 0; g.caught = k == 2 ? 6 : k == 3 ? 20 : 0; CHECK(g.form == 0);
+    g = island(); g.life = 12 * 86400 - 5; g.l.stage = Teen; g.seen = 3; g.kept = 255; g.trips = k == 1 ? 7 : k == 2 ? 5 : 0; g.caught = k == 2 ? 6 : k == 3 ? 20 : 0; CHECK(g.form == 0);
     run(g, {}, 8); CHECK(g.form == (k == 1 || k == 2 ? 1 : 2) && g.party > 0); run(g, {}, 8); g.trips = 99; const int was = g.form; run(g, {}, 20); CHECK(g.form == was);
   }
-  for (int sp = 0; sp < 3; sp++) { Game p = island(); p.species = sp; p.life = 8 * 86400; p.form = 1; auto one = pic(p); p.form = 2; CHECK(pic(p) != one); }
+  for (int sp = 0; sp < SPECIES; sp++) { Game p = island(); p.species = sp; p.life = 13 * 86400; p.form = 1; auto one = pic(p); p.form = 2; CHECK(pic(p) != one); }
   // a better cook eats more, a better sailor is back sooner
   auto left = [](uint16_t cooked) { Game p = island(); p.cooked = cooked; p.inside = true; p.x = p.goal = STOVE; p.hunger = 87; run(p, {}, 14); return p.hunger; };
   CHECK(left(5) < left(0) - 3 && left(15) < left(5) - 3);
@@ -459,7 +460,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 5 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 6 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -561,7 +562,7 @@ static void mail() {  // S5.3
   r = g; Input held = i; held.a = true; run(r, held, 2.5f); CHECK(r.screen == Screen::Mail && !r.mail_read);  // one press, one step
   run(r, held, 1); CHECK(r.screen == Screen::Setup && !r.mail_read);  // held on: the settings, as without mail
   r = g; press(r, true, i); r.t += 1; held.a = false; held.b = true; run(r, held, 3.5f); CHECK(r.screen == Screen::Clock);
-  r = g; held.a = true; held.b = false; run(r, held, .1f); held.b = true; run(r, held, 3.5f); CHECK(r.screen == Screen::Eggs);  // a new egg
+  r = g; held.a = true; held.b = false; run(r, held, .1f); held.b = true; run(r, held, 3.5f); CHECK(r.screen == Screen::Island && r.l.ship);  // the ship
   // asleep: silent, and still there to read
   Input n = at(23); g = island(); run(g, n, 60); CHECK(g.asleep); g.sound = Sound::None; n.mail = "Hi"; n.unread = 1; run(g, n, 5); CHECK(g.sound == Sound::None && g.heard == 0);
   Input bare = at(23); CHECK(pic(g, n) != pic(g, bare)); press(g, true, n); CHECK(g.screen == Screen::Mail && g.sound == Sound::None);
@@ -668,11 +669,335 @@ static void colleague() {  // S6.4 to S6.8
   // Off unless you say so; what was stored before still reads
   Settings s; CHECK(!s.claude && valid(s) && sizeof s == 252); Form f; CHECK(form("claude=1&bright=2", f) && f.s.claude == 1 && form("bright=2", f) && f.s.claude == 0);
 }
+static Game aged(float days) { Game g = island(); g.life = days * 86400; g.l.stage = uint8_t(stage(g)); g.seen = 3; g.kept = 255; if (days >= 12) g.form = 1; return g; }
+static void walk_in(Game &g, Go what, Input i = {}) { go(g, what, i); CHECK(g.errand == what); for (int k = 0; k < 2000 && g.errand == what; k++) update(g, i, .05f); }
+static bool in_row(const Game &g, Go what, Input i = {}) { Go r[int(Go::Count)]; const int n = row(g, i, r); for (int k = 0; k < n; k++) if (r[k] == what) return true; return false; }
+static void stages() {
+  const float at_day[] = {0, 1, 3, 7, 12, 30};
+  for (int s = 1; s < 6; s++) {
+    Game g = island(); g.life = at_day[s] * 86400 - 2; g.l.stage = s - 1; g.seen = 3; g.kept = 255; g.form = s == 5; CHECK(stage(g) == s - 1);
+    run(g, {}, 1); CHECK(g.party == 0); g.moments = 0; run(g, {}, 3); CHECK(stage(g) == s && g.l.stage == s && g.party > 0 && g.moments & 1 << int(Moment::Grew));
+    run(g, {}, 60); CHECK(g.party == 0); CHECK((g.l.ship == 1) == (s == 5));
+  }
+  Game g = island(); g.life = 13 * 86400; g.l.stage = Teen; g.l.stars = 10; run(g, at(23), 5); CHECK(g.l.stage == Teen);  // not at night
+  run(g, {}, 30); CHECK(g.l.stage == Grown && g.l.caps == 1); g.life = 31 * 86400; run(g, {}, 30); CHECK(g.l.caps == 1);
+  g = island(); g.life = 13 * 86400; g.l.stage = Teen; g.l.stars = 9; run(g, {}, 30); CHECK(g.l.caps == 0 && g.form);
+}
+static void school() {
+  Game g = aged(2); CHECK(!in_row(g, Go::School)); g = aged(13); CHECK(!in_row(g, Go::School));
+  int tops = 0, minus = 0;
+  for (int k = 0; k < 60; k++) {
+    g = aged(k % 2 ? 4 : 8); g.rng = 1000 + k * 77; CHECK(in_row(g, Go::School)); walk_in(g, Go::School); CHECK(g.scene == Scene::School);
+    for (int q = 0; q < 3; q++) {
+      CHECK(g.sum == q && g.told == 0 && (g.top == answer(g)) != (g.bottom == answer(g)));
+      CHECK(answer(g) >= 1 && answer(g) <= (k % 2 ? 6 : 9) && g.some >= 1 && g.more >= 1 && g.top && g.bottom); if (k % 2) CHECK(!g.minus);
+      minus += g.minus; const bool top = g.top == answer(g), wrong = q == 1; tops += top;
+      Input i; (top != wrong ? i.b : i.c) = true; update(g, i, .05f); update(g, {}, .05f); CHECK(g.told > 0 && g.good == !wrong); run(g, {}, 2);
+    }
+    CHECK(g.scene == Scene::None && g.l.stars == 2 && g.x == SCHOOL && !g.inside && g.touched && !in_row(g, Go::School));
+  }
+  CHECK(tops > 60 && tops < 120 && minus > 20);
+  Input next = {}; next.now.d++; CHECK(in_row(g, Go::School, next));
+  Input am = at(9); g = aged(4); for (int k = 0; k < 4000 && g.scene == Scene::None; k++) update(g, am, .05f); CHECK(g.scene == Scene::School);  // by himself
+  run(g, am, 40); CHECK(g.scene == Scene::None && g.l.lesson); const int had = g.l.stars; run(g, am, 200); CHECK(g.l.stars == had && g.scene == Scene::None);
+  g = aged(4); walk_in(g, Go::School); run(g, at(22), .1f); CHECK(g.scene == Scene::None);
+  g = aged(4); walk_in(g, Go::School); elapse(g, 60, 12); CHECK(g.scene == Scene::None);
+  g = aged(4); g.pick = Go::School; g.going = true; g.tools = 3; Input storm; storm.sky = Sky::Storm; press(g, true, storm); CHECK(g.refuse > 0 && g.errand == Go::None);
+}
+static void ship() {
+  Game g = aged(20); CHECK(!in_row(g, Go::Space)); g.l.ship = 1; g.l.caps = 2; g.finds = 7; g.trophies = 3; g.life = 20 * 86400; g.species = 4; g.l.coat = 1; g.l.kid[0] = 9; g.l.kids = 1;
+  walk_in(g, Go::Space); CHECK(g.boards > 0); Game keep = g;
+  press(g, false); run(g, {}, 1); CHECK(g.boards == 0 && g.scene == Scene::None && g.screen == Screen::Island);  // B: out
+  g = keep; run(g, {}, 70); CHECK(g.boards == 0 && g.scene == Scene::None);  // never by itself
+  g = keep; run(g, at(22), 1); CHECK(g.boards == 0 && g.scene == Scene::None);
+  g = keep; press(g, true); CHECK(g.scene == Scene::Space); run(g, {}, 1); press(g, false); CHECK(g.scene == Scene::None); run(g, {}, 20); CHECK(g.screen == Screen::Island && g.species == 4);
+  g = keep; press(g, true); elapse(g, 500, 12); CHECK(g.screen == Screen::Island && g.scene == Scene::None);
+  g = keep; press(g, true); run(g, {}, 10);
+  CHECK(g.screen == Screen::Eggs && g.life == 0 && g.touched && g.l.nobody && g.l.pasts == 1 && g.l.past[0] == 17 && g.l.house == 3 && home_level(g) == 3 && g.l.caps == 2 && g.finds == 7 && g.trophies == 3 && g.kept == 255 && !g.l.ship);
+  update(g, {}, .05f); CHECK(g.eggs == SPECIES + 1 && g.nest[0] == 9 && g.species == 2 && g.l.coat == 1);  // his child's looks first
+  uint8_t b[SAVE_SIZE]; int64_t w; Game r; pack(g, 5, b); CHECK(unpack(b, sizeof b, r, w) && r.screen == Screen::Eggs && r.l.pasts == 1 && r.l.heir[0] == 9 && r.finds == 7);
+  elapse(r, 90000, 12); CHECK(r.life == 0); run(r, {}, .1f); CHECK(r.nest[0] == 9); press(r, true); run(r, {}, 5); CHECK(r.screen == Screen::Island && r.l.nobody == 0 && r.l.heir[0] == NOBODY && stage(r) == Baby && r.l.house == 3 && r.party == 0);
+  pack(r, 5, b); CHECK(unpack(b, sizeof b, g, w) && g.screen == Screen::Island);
+  for (int k = 0; k < 10; k++) { g.species = k % 8; g.l.coat = 0; leave(g); } CHECK(g.l.pasts == PAST && g.l.past[7] == 4 && g.l.past[0] == 8);  // the oldest gives way
+  Input ab; ab.a = ab.b = true; g = aged(31); g.l.ship = 1; run(g, ab, 4); CHECK(g.l.ship);  // an elder's stays
+}
+static Input day(int hour) { Input i = at(hour); i.now.d = 5; i.now.mo = 6; i.now.y = 2026; return i; }
+static Game schooled(float days, Input i) { Game g = aged(days); g.l.lesson = today(g, i); return g; }
+static void until_guest(Game &g, Input i, float most) { for (float t = 0; t < most && g.guest <= 0; t += .05f) { update(g, i, .05f); g.hunger = g.energy = g.fun = g.love = 30; } }
+static void company() {  // S8.1 to S8.3
+  const Input i = day(14); Game g = schooled(4, i); CHECK(friends(g) == 0);
+  g.l.lesson = 0; walk_in(g, Go::School, i); run(g, i, 40); CHECK(friends(g) == 1 && g.l.friends[0] / COATS != g.species);  // the first day always brings one
+  Kin f = g.l.friends[0]; g.visitor = 1; g.goal = g.x; bool came = false; for (int k = 0; k < 60 && !came; k++) { g.guest = 0; g.visitor = 1; until_guest(g, i, 60); came = g.who == f; }
+  CHECK(came && g.guest > 50 && g.visitor >= 3600 && g.visitor <= 10800); const int was = g.l.close[0]; g.touched = false;
+  run(g, i, 62); CHECK(g.guest == 0 && g.l.close[0] == was + 1 && g.touched && apple_count(g) == 0);
+  g.l.close[0] = 3; visit(g, false, f); g.guest = 31; g.hunger = 10; run(g, i, 2); CHECK(apple_count(g) == 2);  // an old friend brings something
+  float lo = 1e9, hi = 0; g = schooled(4, i); visit(g, false, 9); for (int k = 0; k < 1100; k++) { update(g, i, .05f); lo = std::fmin(lo, g.guest_x); hi = std::fmax(hi, g.guest_x); } CHECK(hi - lo > 60 && lo >= 30 && hi <= WORLD - 30);  // they run about
+  for (int k = 0; k < 40; k++) { g = schooled(4, i); g.rng = 3 + k * 7919; g.visitor = 1; until_guest(g, i, 20); CHECK(!g.by_ship && g.who != NOBODY); }  // nobody of his is in space yet
+  // Never more than four, all of another kind
+  for (int k = 0; k < 60; k++) { g = schooled(4, i); g.rng = 1 + k * 7919; CHECK(meet(g) / COATS != g.species); }
+  g = schooled(4, i); for (int k = 0; k < 9; k++) meet(g); CHECK(friends(g) == 4 && meet(g) == NOBODY);
+  for (int a = 0; a < 4; a++) { CHECK(g.l.friends[a] / COATS != g.species); for (int b = 0; b < a; b++) CHECK(g.l.friends[a] / COATS != g.l.friends[b] / COATS); }
+  // Not at night, not in a storm, not when he is busy; and the robot still comes
+  g = schooled(4, i); g.visitor = 1; run(g, at(23), 30); CHECK(g.guest == 0); Input st = i; st.sky = Sky::Storm; for (int k = 0; k < 9; k++) { g = schooled(4, i); g.rng = 1 + k * 7919; g.visitor = 1; until_guest(g, st, 20); CHECK(g.guest <= 0); }
+  g = schooled(4, i); g.invited = true; run(g, i, 1); CHECK(g.guest > 0 && g.who == NOBODY); g.visitor = 1; run(g, i, 5); CHECK(g.who == NOBODY);
+  // From space, now and then
+  int ship = 0; for (int k = 0; k < 80; k++) { g = schooled(4, i); g.rng = 5 + k * 991; g.l.pasts = 1; g.l.past[0] = 22; g.visitor = 1; g.hunger = g.fun = 30; until_guest(g, i, 20); CHECK(g.guest > 0); if (g.by_ship) { ship++; CHECK(g.who == 22 && !g.inside); } }
+  CHECK(ship > 8 && ship < 36);
+}
+static void parties() {  // S8.4
+  const Input i = day(14); Game g = schooled(4, i); CHECK(in_row(g, Go::Party, i)); g.fun = g.love = 50; go(g, Go::Party, i); CHECK(g.party > 15 && g.feast); const float x = g.x;
+  run(g, i, 10); CHECK(g.party > 5 && g.x == x); run(g, i, 12); CHECK(g.party == 0 && !g.feast && g.fun < 25 && g.love < 35);
+  g = schooled(4, i); go(g, Go::Party, i); press(g, false, i); CHECK(g.party == 0 && !g.feast);  // B: enough
+  g = schooled(4, i); go(g, Go::Party, i); elapse(g, 5, 14); CHECK(g.party == 0 && !g.feast);
+  Input ny = i; ny.now = {2026, 12, 31, 18, 0}; ny.hour = 17; g = schooled(4, ny); run(g, ny, 3); CHECK(g.party == 0); ny.hour = 18; run(g, ny, 3); CHECK(g.feast && g.l.year == 2026);
+  run(g, ny, 30); CHECK(g.party == 0); run(g, ny, 60); CHECK(g.party == 0); ny.now.y = 2027; run(g, ny, 2); CHECK(g.feast);  // once a year
+}
+static void hobbies() {  // S8.5
+  const Input i = day(14), eve = day(20); const Go all[] = {Go::Garden, Go::Kite, Go::Paint, Go::Guitar, Go::Stars, Go::Fly}; const int from[] = {1, 1, 2, 2, 3, 4};
+  const float days[] = {.5f, 2, 4, 8, 20, 40};
+  for (int s = 0; s < 6; s++) for (int h = 0; h < 6; h++) CHECK(in_row(schooled(days[s], eve), all[h], eve) == (s >= from[h]));
+  CHECK(!in_row(schooled(8, i), Go::Stars, i));  // it takes a dark sky
+  for (int h = 0; h < 5; h++) {
+    Game g = schooled(8, eve); g.fun = 50; const Hobby is = h == 0 ? Hobby::Garden : h == 1 ? Hobby::Kite : h == 2 ? Hobby::Paint : h == 3 ? Hobby::Guitar : Hobby::Stars;
+    if (h == 3) go(g, all[h], eve); else walk_in(g, all[h], eve);
+    CHECK(g.hobby_t > 11 && g.hobby == is && g.inside == (h == 2)); g.touched = false; run(g, eve, 13);
+    CHECK(g.hobby_t == 0 && g.l.hobby[int(is)] == 1 && g.fun < 36 && g.touched && g.l.paints == (h == 2));
+  }
+  Game g = schooled(8, i); g.inside = true; CHECK(!outdoors(g, Go::Party)); g.inside = false; CHECK(outdoors(g, Go::Party));  // a storm spoils only the one outside
+  CHECK(knack(g, Hobby::Kite) == 0); g.l.hobby[int(Hobby::Kite)] = 40; CHECK(knack(g, Hobby::Kite) == 2);
+  Input st = i; st.sky = Sky::Storm; for (Go w : {Go::Garden, Go::Kite, Go::Fly}) { g = schooled(20, i); go(g, w, st); CHECK(g.refuse > 0 && g.errand == Go::None); }
+  g = schooled(20, i); walk_in(g, Go::Kite, i); run(g, st, .2f); CHECK(g.hobby_t == 0);
+  g = schooled(20, i); go(g, Go::Guitar, i); use(g, Tool::Ball, i); run(g, i, 1); CHECK(g.hobby_t == 0);  // a ball is better
+  g = schooled(8, i); int took = 0; for (int k = 0; k < 24000; k++) { const float was = g.hobby_t; update(g, i, .05f); took += was == 0 && g.hobby_t > 0; g.hunger = g.energy = g.fun = g.love = 30; g.visitor = 9e3; } CHECK(took >= 4 && took < 60);  // by himself
+}
+static void flying() {  // S8.6
+  const Input i = day(14); Game g = schooled(20, i); g.fun = 60; walk_in(g, Go::Fly, i); CHECK(g.scene == Scene::Fly && g.height == 0); const Game start = g;
+  run(g, i, 3); CHECK(g.height > .1f); Input up = i, down = i; up.tilt = -.6f; down.tilt = .6f; run(g, up, 5); CHECK(g.height > .95f); run(g, down, 9); CHECK(g.height > 0 && g.height < .1f && g.scene == Scene::Fly);
+  float h = g.height; run(g, i, 4); CHECK(std::fabs(g.height - h) < .1f); run(g, i, 14); CHECK(g.scene == Scene::None && g.x == PLANE && !g.inside && g.l.hobby[int(Hobby::Fly)] == 1 && g.fun < 40 && g.touched);
+  g = start; for (int k = 0; k < 2000 && g.scene == Scene::Fly; k++) { Input p = i; int n = 0; while (n < FLY_STARS - 1 && star_time(n) < g.scene_t) n++; p.tilt = std::fmax(-1, std::fmin(1, (g.height - star_height(n)) * 6)); update(g, p, .05f); }
+  CHECK(g.right == FLY_STARS);  // a good pilot gets them all
+  g = start; run(g, i, 5); press(g, false, i); run(g, i, 5); CHECK(g.scene == Scene::None && g.x == PLANE);  // B lands
+  g = start; run(g, at(22), .1f); CHECK(g.scene == Scene::None);
+  for (float off : {0.f, .3f}) { g = start; g.scene_t = star_time(2) - .1f; g.height = star_height(2) + (star_height(2) > .5f ? -off : off); g.climb = 0; run(g, i, .1f); CHECK((g.got >> 2 & 1) == (off == 0)); }  // flown past is not caught
+  g = start; g.l.hobby[int(Hobby::Fly)] = 250; run(g, i, 40); CHECK(g.scene == Scene::None && g.l.hobby[int(Hobby::Fly)] == 250);
+}
+static Game aloft(int city, float days = 8) {  // half way, at the city he chose
+  const Input i = day(14); Game g = schooled(days, i); g.x = g.goal = PLANE - 5; walk_in(g, Go::Trip, i); CHECK(g.trip > 0 && flies(g));
+  g.way[0] = CITY + city; g.way[1] = CITY + (city + 1) % CITIES; run(g, i, 5); press(g, false, i); CHECK(g.place == CITY + city);
+  while (!in_town(g)) update(g, i, .5f);
+  return g;
+}
+static void trips() {  // S9.1 to S9.3
+  const Input i = day(14); const float days[] = {.5f, 2, 4, 8, 20, 40};
+  for (int s = 0; s < 6; s++) CHECK(in_row(schooled(days[s], i), Go::Trip, i) == (s >= Teen));
+  Game g = schooled(8, i); g.finds = 0xfff; g.x = g.goal = PLANE - 5; walk_in(g, Go::Trip, i); CHECK(g.trip > 595 && g.span == 600 && g.x > PLANE - 2 && g.moments & 1 << int(Moment::Sailed));  // the first is short
+  run(g, i, 5); CHECK(asking(g) && g.way[0] >= CITY && g.way[1] >= CITY && g.way[0] < CITY + CITIES && g.way[1] < CITY + CITIES && g.way[0] != g.way[1]);
+  { Game d = g; tap(d, i); CHECK(d.place == g.way[1] && !in_town(d)); Game n = g; run(n, i, 200); CHECK(n.place == n.way[0] || n.place == n.way[1]); CHECK(in_town(n)); }  // nobody answers: he still gets there
+  for (int c = 0; c < CITIES; c++) {
+    g = aloft(c); CHECK(g.l.photo == 0); Game no = g; press(g, true, i); CHECK(g.l.photo == 1 && g.snap > 0 && g.heart == 0);
+    g.trip = 2; run(g, i, 3); CHECK(g.trip == 0 && g.x == PLANE && !g.inside && g.card == FINDS + c + 1 && g.l.cities == 1 << c && g.finds == 0 && g.trips == 1 && g.moments & 1 << int(Moment::Found));
+    no.trip = 2; run(no, i, 3); CHECK(no.l.cities == 1 << c && no.l.photo == 0);
+    uint8_t b[SAVE_SIZE]; int64_t w; Game r; pack(g, 7, b); CHECK(unpack(b, sizeof b, r, w) && r.card == g.card && r.l.photo == 1 && r.l.cities == g.l.cities);
+    press(g, true, i); CHECK(g.card == 0);
+  }
+  g = aloft(3); Game n = g; press(n, true, at(23)); CHECK(n.l.photo == 0 && n.snap == 0);  // he sleeps
+  g.trip = g.span * .1f; CHECK(!in_town(g)); press(g, true, i); CHECK(g.l.photo == 0 && g.heart > 0);  // on the way he waves
+  g = aloft(3); tap(g, i); CHECK(g.tools > 0); press(g, true, i); CHECK(g.early && !in_town(g)); while (g.trip > 0) update(g, i, .05f); CHECK(g.trip == 0 && g.card == 0 && g.l.cities == 0 && g.x == PLANE);  // home early: nothing
+  uint8_t b[SAVE_SIZE]; int64_t w; Game r; g = aloft(5); pack(g, 7, b); CHECK(unpack(b, sizeof b, r, w) && r.place == g.place && r.way[0] == g.way[0] && r.way[1] == g.way[1] && in_town(r));
+  elapse(r, 9000, 14); CHECK(r.trip == 0 && r.card == FINDS + 6 && r.l.cities == 32);
+  g = schooled(8, i); int seen = 0;  // the new ones first: eight trips, eight cities, a ninth harms nothing
+  for (int k = 0; k < 9; k++) {
+    g.hunger = g.energy = g.fun = g.love = 30; g.visitor = 9e3; g.card = 0; g.goal = g.x = PLANE - 5; g.inside = false; walk_in(g, Go::Trip, i); CHECK(k == 0 ? g.span == 600 : g.span > 1300 && g.span <= 7200);
+    elapse(g, 7300, 14); CHECK(g.trip == 0 && g.card > FINDS && g.card <= FINDS + CITIES); seen |= 1 << (g.card - FINDS - 1); CHECK(g.l.cities == seen);
+    int m = 0; for (int c = 0; c < CITIES; c++) m += seen >> c & 1; CHECK(m == std::min(k + 1, CITIES));
+  }
+  Input st = i; st.sky = Sky::Storm; g = schooled(8, i); go(g, Go::Trip, st); CHECK(g.refuse > 0 && g.errand == Go::None);
+}
+static void looks() {
+  int gold = 0, seen = 0; for (int k = 0; k < 600; k++) { Game g; g.rng = 1 + k * 7919; lay(g); CHECK(g.eggs == SPECIES); for (int i = 0; i < SPECIES; i++) { CHECK(g.nest[i] / COATS == i); gold += g.nest[i] % COATS == GOLDEN; seen |= 1 << g.nest[i] % COATS; } }
+  CHECK(seen == 15 && gold > 300 && gold < 500);
+}
+static void scenery() {  // each new thing can be seen, by day and by night, and nothing is drawn off the picture
+  for (int hour : {12, 22}) {
+    Input i; i.hour = hour;
+    auto differ = [&](Game a, Game b) { return pic(a, i) != pic(b, i); };
+    Game g = aged(20); g.x = g.goal = 300; g.l.stage = Grown;
+    Game f = g; f.guest = 30; f.guest_x = 346; f.who = 4;
+    Game r = f; r.who = NOBODY; CHECK(differ(f, r));  // a friend is not the robot
+    r = f; r.who = 9; CHECK(differ(f, r));
+    r = f; r.by_ship = true; r.life = f.life = 60 * 86400; CHECK(stage(r) == Elder && differ(f, r));
+    r = f; r.guest = 32; f.guest = 32; r.l.friends[0] = 4; r.l.close[0] = 3; CHECK(differ(f, r));  // a present
+    Game q = g; q.party = 10; r = q; r.feast = true; CHECK(differ(q, r));
+    q = r; q.l.friends[0] = 4; CHECK(differ(q, r));  // they dance too
+    Input y = i, z = i; y.now.mo = z.now.mo = 12; y.now.d = 31; z.now.d = 30; y.sky = z.sky = Sky::Rain;  // the wind changes with the date, not in rain. Fireworks, on one night only
+    const auto a = pic(r, y), b = pic(r, z);
+    int px = 0;
+    for (size_t j = 0; j < a.size(); j++) px += a[j] != b[j];
+    CHECK((px > 80) == (hour == 22));
+    for (int k = 0; k < HOBBIES - 1; k++) { q = g; q.hobby = Hobby(k); q.hobby_t = 6; CHECK(differ(q, g)); r = q; r.hobby_t = 3; CHECK(differ(q, r) == (k != int(Hobby::Kite) && k != int(Hobby::Guitar))); }  // you see it getting done
+    q = g; q.hobby = Hobby::Kite; q.hobby_t = 6; Input t = i, u = i; t.tilt = .8f; u.tilt = -.8f; CHECK(pic(q, t) != pic(q, u));
+    r = q; q.hunger = 95; CHECK(!differ(q, r));  // he asks for nothing while he plays
+    q = g; q.x = GARDEN; r = q; r.l.hobby[int(Hobby::Garden)] = 1; CHECK(differ(q, r)); q = r; q.l.hobby[int(Hobby::Garden)] = 200; CHECK(differ(q, r));
+    q = g; q.x = q.goal = PLANE; r = q; r.life = 5 * 86400; q.life = 9 * 86400; if (hour != 22) for (Game *a : {&q, &r}) { int red = 0; for (uint16_t v : pic(*a, i)) red += v == draw::C(0xe8483b); CHECK((red > 100) == (a == &q)); }
+    for (float x : {90.f, 340.f, 430.f}) { q = g; q.inside = true; q.x = q.goal = x; r = q; r.l.paints = 4; CHECK(differ(q, r)); if (x > 400) { q.l.paints = 3; CHECK(differ(q, r)); q.l.paints = 2; r.l.paints = 3; CHECK(differ(q, r)); } }
+    q = g; q.span = 600; q.trip = 330; q.place = q.way[0] = CITY; q.way[1] = CITY + 1;  // abroad: each city, the photo, the way there and home
+    for (int k = 1; k < CITIES; k++) { r = q; r.place = CITY + k; CHECK(differ(q, r)); }
+    r = q; r.l.photo = 1; CHECK(differ(q, r) == (hour == 12)); r.snap = .6f; CHECK(differ(q, r));
+    q.trip = 500; r = q; r.trip = 440; CHECK(differ(q, r)); r.place = CITY + 1; q.trip = 440; CHECK(differ(q, r)); q.trip = 60; r = q; r.trip = 20; CHECK(differ(q, r));
+    q.trip = 580; q.place = NOWHERE; q.way[0] = CITY; q.way[1] = CITY + 1; r = q; r.way[1] = CITY + 2; CHECK(differ(q, r)); r = q; r.way[0] = CITY + 2; CHECK(differ(q, r));
+    for (int k = 0; k < CITIES; k++) { q = g; q.card = FINDS + k + 1; r = q; r.l.photo = 1; CHECK(differ(q, r)); q = g; q.inside = true; q.x = q.goal = 330; r = q; r.l.cities = 1 << k; CHECK(differ(q, r)); }
+    q = g; q.scene = Scene::Fly; q.scene_t = 5; q.height = .5f; r = q; r.height = .7f; CHECK(differ(q, r)); r = q; r.got = 0xFFFFF; CHECK(differ(q, r)); r = q; r.right = 7; CHECK(differ(q, r)); r = q; r.scene_t = 31; CHECK(differ(q, r));
+  }
+  std::vector<std::vector<uint16_t>> icons;  // every place to go has its own picture
+  for (int k = int(Go::None) + 1; k < int(Go::Count); k++) {
+    std::vector<uint16_t> a(W * H);
+    draw::Canvas c{a.data()};
+    draw::go_icon(c, Go(k), 120, 60);
+    CHECK(a != std::vector<uint16_t>(W * H));
+    for (auto &b : icons) CHECK(a != b);
+    icons.push_back(a);
+  }
+}
+static Game loving(float days, int hour = 14) { Game g = schooled(days, day(hour)); g.l.stars = 0; g.l.friends[0] = 9 % (SPECIES * COATS); g.l.close[0] = FOND; g.species = 0; g.l.coat = 1; g.l.sweet = 9; return g; }
+static Game married(float days, int kids = 0) {  // eggs hatched long ago
+  Game g = loving(days); g.l.friends[0] = NOBODY; g.l.close[0] = 0; g.l.dates = DATES; g.l.wed = 1; g.l.kids = uint8_t(kids);
+  for (int k = 0; k < kids; k++) { g.l.kid[k] = Kin(4 + k); g.l.kid_day[k] = uint16_t(3 + 3 * k); }
+  if (kids < KIDS) { if (kids) g.l.kid_day[kids - 1] = uint16_t(days); else g.l.wed = uint16_t(days) + 1; }
+  g.young = uint8_t(young(g)); gather(g); return g;
+}
+static void family_rules() {
+  { Game a = married(20), b; a.l.pasts = 2; a.l.past[0] = 250; a.l.past[1] = 5; uint8_t buf[SAVE_SIZE]; int64_t when = 0;  // a star of no known kind
+    pack(a, 1, buf); CHECK(unpack(buf, sizeof buf, b, when)); CHECK(b.l.pasts == 2 && b.l.past[0] == 0 && b.l.past[1] == 5); }
+  Input i = day(14);
+  int shape = 0, coat = 0;
+  for (uint32_t seed = 1; seed < 40; seed++) {  // the shape of one, the coat of the other
+    Game g = married(20); g.rng = seed * 2654435761u; g.l.wed = 18; g.l.kids = 0; g.l.sweet = 14; const Kin a = kin(g), b = g.l.sweet;
+    CHECK(a / COATS != b / COATS && a % COATS != b % COATS); run(g, i, 1); CHECK(g.l.kids == 1);
+    const Kin k = g.l.kid[0]; shape += k == a / COATS * COATS + b % COATS; coat += k == b / COATS * COATS + a % COATS;
+  }
+  CHECK(shape > 5 && coat > 5 && shape + coat == 39);
+  Game g = married(20, 1); g.x = g.goal = 100; g.mate_x = g.kid_x[0] = 900; update(g, i, .05f);  // out of sight: with him at once
+  CHECK(std::fabs(g.mate_x - g.x) < 60 && std::fabs(g.kid_x[0] - g.x) < 100);
+  g = married(20); g.l.kids = 0; g.l.wed = 60000; run(g, i, 1); CHECK(g.l.wed <= 21);  // a broken day in a save
+}
+static void cut_short() {  // the screen goes dark in the middle
+  Input i = day(14);
+  for (float lit : {5.f, 30.f, 59.f}) {
+    Game g = loving(20); go(g, Go::Date, i); for (int k = 0; k < 400 && g.guest <= 0; k++) update(g, i, .05f);
+    CHECK(on_date(g)); run(g, i, lit); elapse(g, 3600, 15); CHECK(g.guest == 0 && g.l.dates == 1);  // it was a date all the same
+    g.today++; elapse(g, 86400, 16); CHECK(g.l.dates == 1);  // and only one
+  }
+  Game g = loving(20); g.l.sweet = NOBODY; g.l.close[0] = 1; visit(g, false, g.l.friends[0]); run(g, i, 4); CHECK(g.guest > 0);
+  elapse(g, 600, 15); CHECK(g.l.close[0] == 2);
+  visit(g, false, g.l.friends[0]); run(g, i, 4); begin_scene(g, Scene::Fly); CHECK(g.l.close[0] == 3);  // he went flying
+  for (Go what : {Go::Fish, Go::Kite}) {  // a stranger who could not come in is not a friend yet
+    g = aged(20); for (int k = 0; k < FRIENDS; k++) g.l.friends[k] = NOBODY;
+    if (what == Go::Fish) { g.casts = 3; g.x = g.goal = JETTY; } else play(g, Hobby::Kite);
+    g.visitor = 0; for (int k = 0; k < 40; k++) company(g, i, .05f); CHECK(friends(g) == 0 && g.guest <= 0);
+  }
+  i.dated = false;  // the clock was never set: his own days count
+  g = loving(20);
+  for (int d = 0; d < 3; d++) {
+    CHECK(can(g, i, Go::Date)); visit(g, false, g.l.sweet); update(g, i, .05f); elapse(g, 600, 15); CHECK(g.l.dates == d + 1); update(g, i, .05f); CHECK(d == 2 || !can(g, i, Go::Date)); g.life += 86400;
+  }
+}
+static void graduates() {  // S7.4: at the party when he is grown, with ten stars
+  Input i = day(14);
+  for (int form : {0, 2}) for (int stars : {9, 10}) {  // form 2: he became someone before there was a school
+    Game g = aged(11.9f); g.form = uint8_t(form); g.l.stars = uint8_t(stars); g.l.stage = Teen; g.l.caps = 0; g.life = 12.1 * 86400; g.x = g.goal = 300;
+    run(g, i, 1); CHECK(g.party > 0 && g.l.caps == (stars >= 10) && g.form); if (form) CHECK(g.form == form);
+    Game q = g; q.l.stars = 0; CHECK((pic(g, i) != pic(q, i)) == (stars >= 10));  // the cap on his head
+    q = g; q.l.stage = Teen; q.life = 8 * 86400.; Game r = q; r.l.stars = 0; CHECK(pic(q, i) == pic(r, i));  // not before
+  }
+}
+static void family_seen() {
+  for (int hour : {12, 22}) {  // the one he loves, and the small ones
+    Input i = day(hour); i.sky = Sky::Rain; auto differ = [&](Game a, Game b) { return pic(a, i) != pic(b, i); }; Game q, r; const Game m = [] { Game g = married(20); g.x = g.goal = 300; g.t = 3.3f; gather(g); return g; }();
+    q = m; q.l.wed = 0; q.l.dates = 1; CHECK(differ(q, m)); r = q; q.guest = r.guest = 30; q.guest_x = r.guest_x = 346; q.who = 9; r.who = 13; q.l.sweet = 9; CHECK(differ(q, r)); r = q; r.l.sweet = 14; CHECK(differ(q, r));  // a date is no visit
+    q = m; q.party = 12; q.feast = true; r = q; r.wedding = true; CHECK(differ(q, r));
+    { auto veiled = [&](bool w) { q.wedding = w; const auto p = pic(q, i); q.party = 0; q.wedding = false; return p; }; Game keep = q; const auto w = veiled(true); q = keep; const auto n = veiled(false);
+      int face = 0; for (int y = 92; y < 114; y++) for (int x = W / 2 - 42; x < W / 2 - 12; x++) face += w[y * W + x] != n[y * W + x]; CHECK(face > 20); }  // under the arch, beside the face: the veil
+    { q = m; q.inside = q.asleep = true; q.x = q.goal = BED; q.l.kids = 1; q.l.kid[0] = 14; q.l.kid_day[0] = 21; r = q; r.l.kid_day[0] = 20; CHECK(differ(q, r)); }  // an egg, then a hatchling, in the basket
+    for (int age : {1, 4, 8}) { q = m; q.l.kids = 1; q.l.kid[0] = 14; q.l.kid_day[0] = uint16_t(20 - age); r = q; r.l.kid_day[0]--; CHECK(differ(q, r)); }  // each a size bigger than the last
+    for (bool bed : {false, true}) for (bool in : {false, true}) { q = m; q.inside = in; q.asleep = bed; if (in) q.x = q.goal = BED; gather(q); r = q; r.l.sweet = 14; CHECK(differ(q, r)); }
+    q = m; q.inside = true; q.x = q.goal = BED - 60; gather(q); q.l.kids = 1; q.l.kid[0] = 14; q.l.kid_day[0] = 20 + 1; CHECK(kid_age(q, 0) == -1); CHECK(differ(q, m)); r = q; r.l.kids = 0; CHECK(differ(q, r)); r = q; r.l.kid[0] = 6; CHECK(differ(q, r));  // the egg
+    r = q; r.l.kid_day[0] = 20; CHECK(differ(q, r)); q = r; q.l.kid_day[0] = 5; CHECK(differ(q, r)); r = q; r.l.kid[0] = 6; CHECK(differ(q, r)); q.asleep = r.asleep = true; q.x = r.x = BED; CHECK(differ(q, r));  // grown, asleep
+    q = m; q.scene = Scene::Space; q.scene_t = 3.4f; r = q; r.l.sweet = 14; CHECK(differ(q, r)); q = m; q.l.ship = 1; q.x = SHIP; q.boards = 30; r = q; r.l.sweet = 14; CHECK(differ(q, r));
+    q = m; q.span = 600; q.way[0] = q.place = CITY; q.way[1] = CITY + 1; q.trip = 330; r = q; r.l.sweet = 14; CHECK(differ(q, r)); r = q; r.l.kids = 1; r.l.kid[0] = 14; r.l.kid_day[0] = 5; CHECK(differ(q, r));
+    q.place = NOWHERE; q.trip = 580; r = q; r.l.sweet = 14; CHECK(differ(q, r));
+  }
+}
+static void love() {  // S9.4
+  Input i = day(14);
+  // A visitor he likes a lot, once he is grown
+  for (int k = 0; k < 3; k++) {
+    Game g = loving(k == 1 ? 8 : 13); g.l.sweet = NOBODY; g.l.close[0] = k == 2 ? FOND - 2 : FOND - 1;
+    visit(g, false, 9); CHECK(g.guest > 0); run(g, i, 61); CHECK(g.guest == 0); CHECK((g.l.sweet == 9) == (k == 0)); CHECK(g.l.dates == 0);
+  }
+  Game g = loving(13); g.l.sweet = NOBODY; g.l.close[0] = 9; visit(g, false, 9); g.by_ship = true; run(g, i, 61); CHECK(g.l.sweet == NOBODY);  // not a star
+  // Three dates on three days, then a wedding
+  g = loving(13); CHECK(in_row(g, Go::Date, i)); Game n = g; n.l.sweet = NOBODY; CHECK(!in_row(n, Go::Date, i));
+  go(g, Go::Date, i); CHECK(on_date(g)); CHECK(!in_row(g, Go::Date, i));
+  float lo = 1e9, hi = 0; for (int k = 0; k < 1100; k++) { update(g, i, .05f); lo = std::fmin(lo, g.guest_x); hi = std::fmax(hi, g.guest_x); } CHECK(hi == lo);  // they do not chase, they sit
+  run(g, i, 8); CHECK(g.guest == 0 && g.l.dates == 1 && g.l.sweet == 9 && !in_row(g, Go::Date, i));
+  visit(g, false, 9); run(g, i, 61); CHECK(g.l.dates == 1);  // once a day
+  i.now.d = 6; CHECK(in_row(g, Go::Date, i)); visit(g, false, 10); run(g, i, 61); CHECK(g.l.dates == 1);  // someone else
+  visit(g, false, 9); run(g, i, 61); CHECK(g.l.dates == 2 && !g.l.wed);
+  i.now.d = 7; g.hunger = g.energy = g.fun = g.love = 95; g.nap = false; g.asleep = false; run(g, i, 1); go(g, Go::Date, i); CHECK(on_date(g)); run(g, i, 57); CHECK(!g.l.wed && g.party == 0); g.moments = 0; run(g, i, 5);
+  CHECK(g.l.wed == 14 && mated(g) && g.party > 10 && g.feast && g.wedding && g.touched && !in_row(g, Go::Date, i));
+  CHECK(friends(g) == 0 && std::fabs(g.mate_x - g.x) < 40);  // no visitor any more
+  run(g, i, 30); CHECK(g.party == 0); feast(g); CHECK(!g.wedding);
+  i.now.d = 8; CHECK(!in_row(g, Go::Date, i));
+  for (int k = 0; k < 40; k++) { n = g; n.party = 0; n.rng = 1 + k * 7919; CHECK(meet(n) / COATS != 9 / COATS); }
+  // Refused, never lost
+  g = loving(13); Input s = i; s.sky = Sky::Storm; go(g, Go::Date, s); CHECK(g.guest == 0 && g.refuse > 0); go(g, Go::Date, at(22)); CHECK(g.guest == 0);
+  g = loving(13); go(g, Go::Party, i); go(g, Go::Date, i); CHECK(g.guest == 0 && g.refuse > 0);
+  // The third one ends at bedtime: the wedding waits for the morning
+  g = loving(13, 22); g.l.dates = DATES; g.x = g.goal = 300; run(g, day(22), 2); CHECK(!g.l.wed); run(g, day(9), 3); CHECK(g.l.wed);
+  // She comes more often than the others
+  int her = 0; for (int k = 0; k < 60; k++) { g = loving(13); g.l.friends[1] = 14; g.l.friends[2] = 18; g.l.friends[3] = 22; g.rng = 1 + k * 7919; g.visitor = 1; until_guest(g, i, 20); her += g.who == 9; } CHECK(her > 28 && her < 50);
+}
+static void family() {  // S9.5, S9.6
+  const Input i = day(14); Game g = married(14);
+  // Side by side, on the island and through the door
+  g.x = g.goal = 300; g.mate_x = 420; run(g, i, .05f); CHECK(g.mate_moving); for (int k = 0; k < 400; k++) { g.goal = g.x = 300; g.hunger = g.energy = g.fun = g.love = 10; g.doing = 0; follow(g, .05f); } CHECK(std::fabs(g.mate_x - 300) < 45 && std::fabs(g.mate_x - 300) > 18);
+  go(g, Go::Door, i); run(g, i, 6); CHECK(g.inside && std::fabs(g.mate_x - g.x) < 90);
+  g = married(14); for (float x : {20.f, 700.f}) { g.x = g.goal = x; gather(g); for (int k = 0; k < 200; k++) follow(g, .05f); CHECK(std::fabs(g.mate_x - x) > 15 && g.mate_x > 10 && g.mate_x < WORLD - 10); }  // room for both at the edge
+  g = married(14); g.x = g.goal = 300; g.guest = 30; g.who = 14; g.guest_x = 254; g.mate_x = 272; for (int k = 0; k < 200; k++) follow(g, .05f); CHECK(g.mate_x > 310);  // the visitor has his side
+  // An egg two days after the wedding, a child a day later, three at most
+  g = married(14); CHECK(g.l.wed == 15); const Game wed = g; g.life += 86400 * 1.5; run(g, i, 1); CHECK(g.l.kids == 0); g.life += 86400 * .6; g.touched = false; run(g, i, 1);
+  CHECK(g.l.kids == 1 && g.l.kid_day[0] == 17 && kid_age(g, 0) == -1 && young(g) == 0 && g.touched);
+  const Kin k0 = g.l.kid[0]; CHECK((k0 / COATS == g.species && k0 % COATS == 9 % COATS) || (k0 / COATS == 9 / COATS && k0 % COATS == g.l.coat));
+  g.life += 86400; g.moments = 0; run(g, i, 1); CHECK(young(g) == 1 && kid_age(g, 0) == 0 && g.moments & 1 << int(Moment::Hatched) && g.greet > 0);
+  g.greet = 0; g.moments = 0; run(g, i, 2); CHECK(g.moments == 0 && g.greet == 0);  // once
+  g = wed; elapse(g, 86400 * 20.f, 14); CHECK(g.l.kids == 3 && young(g) == 3 && g.l.kid_day[0] == 17 && g.l.kid_day[1] == 20 && g.l.kid_day[2] == 23); elapse(g, 86400 * 9.f, 14); CHECK(g.l.kids == 3);
+  bool shape[2] = {}; for (int k = 0; k < 30; k++) { g = wed; g.rng = 1 + k * 7919; elapse(g, 86400 * 3.f, 14); shape[g.l.kid[0] / COATS == g.species] = true; } CHECK(shape[0] && shape[1]);
+  // They run after him
+  g = married(20, 3); for (int k = 0; k < 3; k++) g.kid_x[k] = 200; g.x = g.goal = 330; for (int k = 0; k < 300; k++) follow(g, .05f); for (int k = 0; k < 3; k++) CHECK(std::fabs(g.kid_x[k] - 330) < 90 && g.kid_x[k] != 200);
+  // Saved, and safe
+  uint8_t b[SAVE_SIZE]; g = married(20, 2); g.l.kid_day[1] = 999; pack(g, 1000, b); Game r; int64_t when; CHECK(unpack(b, SAVE_SIZE, r, when) && mated(r) && r.l.kids == 2 && r.young == 1);
+  run(r, i, 1); CHECK(r.l.kid_day[1] <= 21);
+  g.l.sweet = 200; g.l.dates = 99; pack(g, 1000, b); CHECK(unpack(b, SAVE_SIZE, r, when) && !mated(r) && !r.l.wed && r.l.dates == 0 && r.l.kids == 0);
+  g.l.sweet = 9; pack(g, 1000, b); CHECK(unpack(b, SAVE_SIZE, r, when) && r.l.dates == DATES);
+  // They go to space together: the next eggs have the children's looks
+  g = married(31, 3); const Life l = g.l; leave(g); CHECK(!mated(g) && g.l.kids == 0 && g.l.sweet == NOBODY && g.l.heir[2] == l.kid[2]);
+}
+static void save6() {
+  Game g = aged(13), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
+  pack(g, 7, b); CHECK(b[0] == 6 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
+  run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
+  g.life = 40 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
+  for (int k = 0; k < 3000; k++) { pack(g, 7, b); for (size_t i = 80; i < sizeof b; i++) b[i] = uint8_t(rand()); CHECK(unpack(b, sizeof b, r, w));
+    CHECK(r.l.coat < COATS && r.l.pasts <= PAST && r.l.kids <= KIDS && r.l.stage <= Elder && (r.l.sweet == NOBODY || r.l.sweet < 32)); pic(r); run(r, {}, .2f); pic(r); }
+}
+
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); mail(); visit();
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
+  stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
   puts("all tests passed");
 }

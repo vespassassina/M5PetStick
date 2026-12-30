@@ -55,6 +55,13 @@ The house outside grows with it.
 | StackChan | through AgentChan | The robot slides in, they face each other for a minute, hearts; the real one reacts |
 | Claude | Bluetooth | Idle: a spark floats by. Working: he sits at a laptop. Waiting: a sign with "!". Done: a hop and a tick |
 
+Friends of his own kind of life: up to four, met at school and on visits. Closer each time; a close one brings a present. Those in space come by ship. They need no network.
+
+Love, from grown: a friend he likes a lot comes back with hearts. Three dates on three days, then a wedding under an arch of flowers. The one he loves lives with him from then on, at home, on the island, in town and in the ship. Two days later there is an egg in a basket, a day after that a child: the shape of one parent, the coat of the other. Three at most.
+
+## The world
+From teen he flies to eight cities, each with one landmark you know at once. Half the trip is flight, the middle is town. He brings a postcard, and a souvenir for the shelf.
+
 The pet is whole with no network. Friends add, never gate.
 
 ## Controls
@@ -62,14 +69,16 @@ The pet is whole with no network. Friends add, never gate.
 |---|---|
 | B | Next tool: apple, hand, ball |
 | A | Use it |
-| C | Next thing to do together: house, boat, dance, fish. A does it |
+| C | Next thing to do together, only what he can do now, five in view. A does it |
 | A when there is an envelope | Opens the mail. Any button turns the page, the last one closes it |
 | A when the bobber dips | Lands the fish. B or C stops |
+| Tilt in the plane | Up and down, for stars. B lands. He cannot crash |
 | B or C at sea, asked | The place at the top, or at the bottom |
+| A in town, by day | A photo, for the postcard |
 | C 1 s | Screen off |
 | A 3 s | Setup, by phone |
 | B 3 s | Set the clock |
-| A+B 3 s | New egg |
+| A+B 3 s | Calls the ship. A again and he leaves for space, B and he stays |
 | Pick up | It looks at you |
 | Shake | Dizzy |
 | Face down | Tucked in |

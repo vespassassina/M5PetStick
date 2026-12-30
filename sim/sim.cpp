@@ -134,4 +134,58 @@ int main() {
   for (int s = 0; s < 3; s++) for (const Input &i : {day, night}) { g = at(s, 380); g.guest = 30; g.guest_x = 426; g.dir = 1; shot(g, i, next("visit").c_str()); }
   g = at(1, 380); g.guest = 59.6f; g.guest_x = 334; g.dir = -1; shot(g, day, next("visit").c_str());
   for (int l : {0, 3}) { g = home(l, SOFA); g.guest = 28.2f; g.guest_in = true; g.guest_x = g.x + 46; g.dir = 1; shot(g, day, next("visit").c_str()); }
+  // a whole life
+  n = 400;
+  auto who = [&](Kin k, float days, float x) { Game f = at(k / COATS, x); f.l.coat = k % COATS; f.life = days * 86400; f.l.stage = uint8_t(stage(f)); return f; };
+  for (int s = 0; s < SPECIES; s++) for (int c : {0, 1, 2, 3}) { g = who(Kin(s * COATS + c), c == 0 ? .5f : c == 1 ? 2 : c == 2 ? 4 : 8, 640); g.front = c == 2; shot(g, day, next("kin").c_str()); }
+  for (int s = 0; s < SPECIES; s++) for (int c : {0, 1, 2, 3}) { g = who(Kin(s * COATS + c), c < 2 ? 14 : 40, 640); g.form = 1 + c % 2; g.front = c > 1; g.asleep = c == 1; shot(g, c == 1 ? night : day, next("old").c_str()); }
+  { Game e; for (int k = 0; k < 8; k += 2) { e.egg = k; for (int j = 0; j < 8; j++) e.nest[j] = Kin(j * COATS + (j + k) % 4); shot(e, k == 6 ? night : day, next("nest").c_str()); } }
+  g = who(6 * COATS, 4, 380); g.going = true; g.tools = 3; for (Go k : {Go::Door, Go::School, Go::Space}) { g.pick = k; g.l.ship = 1; shot(g, k == Go::Space ? night : day, next("life").c_str()); }
+  for (const Input &i : {day, night}) { g = who(3 * COATS + 1, 4, 230); g.l.ship = 1; g.l.pasts = 8; for (int j = 0; j < PAST; j++) g.l.past[j] = Kin(j * COATS); shot(g, i, next("life").c_str()); g.boards = 40; shot(g, i, next("life").c_str()); }
+  g = who(7 * COATS, 14, SHELF); g.inside = true; g.l.caps = 3; g.form = 2; shot(g, day, next("life").c_str()); shot(g, night, next("life").c_str());
+  g = who(5 * COATS, 4, 380); g.scene = Scene::School; g.some = 6; g.more = 3; g.top = 9; g.bottom = 10; shot(g, day, next("school").c_str());
+  g.told = 1; g.good = true; g.right = 1; shot(g, day, next("school").c_str()); g.good = false; g.minus = true; g.some = 9; g.more = 7; g.top = 2; g.bottom = 1; g.right = 2; shot(g, day, next("school").c_str());
+  for (const Input &i : {day, night}) {  // what makes a day
+    auto lad = [&](Kin k, float days, float x) { g = who(k, days, x); g.t = 3.3f; g.l.friends[0] = 5; g.l.friends[1] = 18; g.l.friends[2] = 27; g.l.friends[3] = 8; g.l.close[0] = 3; };
+    lad(1, 4, 300); g.who = 5; g.guest = 32; g.guest_x = 346; shot(g, i, next("pal").c_str()); g.guest = 41; shot(g, i, next("pal").c_str()); g.guest = 59.5f; shot(g, i, next("pal").c_str());
+    lad(1, 14, 300); g.who = 24; g.by_ship = true; g.guest = 25; g.guest_x = 346; shot(g, i, next("pal").c_str()); g.guest = 59.6f; shot(g, i, next("pal").c_str());
+    lad(1, 7, 300); g.party = 12; g.feast = true; shot(g, i, next("feast").c_str()); g.t = 5.1f; Input y = i; y.now.mo = 12; y.now.d = 31; g.l.stage = Grown; shot(g, y, next("feast").c_str());
+    lad(1, 14, 180); g.inside = true; g.party = 12; g.feast = true; shot(g, i, next("feast").c_str());
+    for (int h = 0; h < HOBBIES - 1; h++) for (float left : {8.f, 2.5f}) { lad(9, 14, h == 0 ? EASEL : h == 1 ? GARDEN : h == 4 ? SCOPE : MEADOW); g.inside = h == 0; g.hobby = Hobby(h); g.hobby_t = left; g.l.hobby[h] = left < 5 ? 40 : 1; g.l.paints = left < 5 ? 2 : 0; shot(g, h == 4 ? night : i, next("fun").c_str()); }
+    for (float x : {90.f, 340.f, 430.f}) { lad(9, 14, x); g.inside = true; g.l.paints = 4; shot(g, i, next("art").c_str()); }
+    lad(9, 14, GARDEN + 20); g.l.hobby[1] = 90; shot(g, i, next("art").c_str()); lad(9, 14, PLANE - 30); shot(g, i, next("art").c_str());
+    lad(9, 14, 380); g.going = true; g.tools = 3; g.pick = Go::Paint; shot(g, i, next("art").c_str());
+    for (float t : {.3f, 1.8f, 6.f, 17.f, 30.6f, 33.2f}) { lad(9, 14, PLANE); g.scene = Scene::Fly; g.scene_t = t; g.height = t < 1 ? 0 : t < 2 ? .3f : t < 30 ? .3f + t * .02f : t < 31 ? .5f : 0; g.climb = t < 1 || t > 32 ? 0 : t < 10 ? .4f : -.3f; g.right = int(t / 2); shot(g, i, next("fly").c_str()); }
+  }
+  for (const Input &i : {day, night}) for (float t : {.5f, 3.4f, 4.5f, 6.f, 8.4f}) { g = who(4 * COATS, 40, SHIP); g.scene = Scene::Space; g.scene_t = t; g.l.pasts = 2; g.l.past[0] = 0; g.l.past[1] = 5; shot(g, i, next("space").c_str()); }
+  n = 700;
+  for (const Input &i : {day, night}) {
+    auto lad = [&](int k) { g = who(k, 14, PLANE); g.span = 600; g.way[0] = CITY; g.way[1] = CITY + 1; g.t = 2.3f; g.asleep = false; };
+    for (int k = 0; k < CITIES; k++) { lad(k * COATS + k % 3); g.place = CITY + k; g.trip = 330; g.l.photo = k & 1; shot(g, i, next("city").c_str()); }
+    for (int k = 0; k < CITIES; k += 2) { lad(9); g.way[0] = CITY + k; g.way[1] = CITY + k + 1; g.trip = 580; shot(g, i, next("air").c_str()); }
+    lad(9); g.place = CITY + 1; g.trip = 500; shot(g, i, next("air").c_str()); g.trip = 430; shot(g, i, next("air").c_str()); g.trip = 40; g.asleep = i.hour == night.hour; shot(g, i, next("air").c_str());
+    lad(9); g.place = CITY; g.trip = 330; g.snap = .3f; shot(g, i, next("air").c_str());
+    for (int k = 0; k < CITIES; k++) { lad(9); g.card = FINDS + k + 1; g.l.photo = k & 1; if (i.hour == day.hour) shot(g, i, next("post").c_str()); }
+    for (int d : {8, 14, 40}) { lad(9); g.life = d * 86400; g.inside = true; g.x = SHELF + 40; g.l.cities = d > 8 ? 255 : 5; shot(g, i, next("souvenirs").c_str()); }
+    lad(9); g.going = true; g.tools = 3; g.pick = Go::Trip; shot(g, i, next("suitcase").c_str());
+  }
+  n = 800;
+  for (const Input &i : {day, night}) {  // the one he loves, and the small ones
+    auto two = [&](float x, int kids) {
+      g = who(9, 36, x); g.t = 3.3f; g.form = 1; g.l.sweet = 3 * COATS + 2; g.l.dates = 3; g.l.wed = 2; g.l.kids = uint8_t(kids);
+      for (int k = 0; k < KIDS; k++) { g.l.kid[k] = Kin((k + 3) * COATS + k); g.l.kid_day[k] = uint16_t(36 - (2 - k) * 6 + (k == 2)); g.kid_x[k] = x + 46 + k * 22; g.kid_dir[k] = -1; }
+      g.mate_x = x - 28; g.mate_dir = 1; g.asleep = false;
+    };
+    two(300, 0); g.l.wed = 0; g.l.dates = 1; g.who = g.l.sweet; g.guest = 30; g.guest_x = 346; shot(g, i, next("love").c_str());
+    g.inside = g.guest_in = true; g.x = 180; g.guest_x = 226; shot(g, i, next("love").c_str());
+    two(300, 0); g.party = 12; g.feast = g.wedding = true; g.l.friends[0] = 5; g.l.friends[1] = 18; shot(g, i, next("love").c_str());
+    two(180, 2); g.inside = true; g.party = 12; g.feast = g.wedding = true; shot(g, i, next("love").c_str());
+    two(300, 2); shot(g, i, next("love").c_str()); two(300, 3); g.life = 60 * 86400; g.moving = g.mate_moving = g.kid_moving[0] = g.kid_moving[1] = true; shot(g, i, next("love").c_str());
+    two(BED - 60, 3); g.inside = true; shot(g, i, next("love").c_str());
+    two(BED, 3); g.life = 60 * 86400; g.inside = g.asleep = true; shot(g, i, next("love").c_str());
+    two(SHIP, 3); g.l.ship = 1; g.boards = 30; shot(g, i, next("love").c_str()); two(SHIP, 3); g.scene = Scene::Space; g.scene_t = 3.4f; shot(g, i, next("love").c_str());
+    two(PLANE, 3); g.life = 60 * 86400; g.span = 600; g.way[0] = CITY; g.way[1] = CITY + 1; g.place = CITY; g.trip = 330; shot(g, i, next("love").c_str()); g.place = NOWHERE; g.trip = 580; shot(g, i, next("love").c_str());
+    two(300, 0); g.l.wed = 0; g.l.dates = 1; g.going = true; g.tools = 3; g.pick = Go::Date; shot(g, i, next("love").c_str());
+    two(300, 1); g.guest = 30; g.who = 24; g.guest_x = 346; shot(g, i, next("love").c_str());
+  }
 }

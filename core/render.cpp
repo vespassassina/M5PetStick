@@ -1,4 +1,5 @@
 #include "brain.h"
+#include "draw.h"
 #include "font.h"
 #include "game.h"
 #include "qr.h"
@@ -6,142 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 
-namespace {
-constexpr uint16_t C(uint32_t h) {
-  return ((h >> 8) & 0xF800) | ((h >> 5) & 0x07E0) | ((h >> 3) & 0x001F);
-}
-struct Canvas {
-  uint16_t *fb;
-  int zoom = 1, ox = 0, oy = 0;  // bigger around one point
-  int x0 = 0, y0 = 0, x1 = W, y1 = H;  // nothing is drawn outside
-  void rect(int x, int y, int w, int h, uint16_t c) {
-    if (zoom > 1) { x = ox + (x - ox) * zoom; y = oy + (y - oy) * zoom; w *= zoom; h *= zoom; }
-    for (int j = std::max(y0, y); j < std::min(y1, y + h); j++)
-      for (int i = std::max(x0, x); i < std::min(x1, x + w); i++) fb[j * W + i] = c;
-  }
-  void oval(int cx, int cy, int rx, int ry, uint16_t c) {
-    for (int y = -ry; y <= ry; y++) {
-      int w = std::lround(rx * std::sqrt(1.f - float(y * y) / (ry * ry)));
-      rect(cx - w, cy + y, w * 2 + 1, 1, c);
-    }
-  }
-};
-
-struct Look { uint16_t body, belly, mark, shell, spot; };
-constexpr Look LOOKS[3] = {
-    {C(0xfff1dc), C(0xfffaf0), C(0x69b84a), C(0xfff1dc), C(0x69b84a)},  // Pip
-    {C(0xf2822e), C(0xffe0b0), C(0x8a3410), C(0xffc07a), C(0xd9531e)},  // Ember
-    {C(0x55c4e8), C(0xc8f0ff), C(0xff6fa8), C(0xbfeaff), C(0x2a8fd6)},  // Bubble
-};
-constexpr uint16_t INK = C(0x222222), BLUSH = C(0xf5a3a3), WHITE = C(0xffffff), RED = C(0xe8483b), YELLOW = C(0xffd93b), NAVY = C(0x222b52);
-
-constexpr uint16_t WOOD = C(0x8a5a32), DARK = C(0x5a3a22), PALE = C(0xb98a4a), STONE = C(0x8d8d98), SOOT = C(0x2a2320);
-
-enum class Face { Normal, Smile, Back, Yawn, No };
-
-void creature(Canvas &c, int sp, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,
-              Face face = Face::Normal) {
-  const Look &l = LOOKS[sp];
-  if (face == Face::No) dir = int(t * 6) % 2 ? 3 : -3;
-  int step = moving ? int(t * 8) % 2 : 0;
-  c.rect(x - 8, y + 9 + step, 5, 3, l.mark);
-  c.rect(x + 4, y + 10 - step, 5, 3, l.mark);
-  y -= step;
-  if (sp == 1)  // Ember: ears and tail
-    for (int s : {-1, 1})
-      for (int i = 0; i < 7; i++) c.rect(x + s * 8 - i / 2, y - 16 + i, i + 1, 1, i < 3 ? l.mark : l.body);
-  if (sp == 1) {
-    const int side = dir > 0 ? 1 : dir < 0 ? -1 : 0;
-    c.oval(x - side * 15, y + 2, 6, 4, l.body);
-    c.oval(x - side * 19, y, 3, 2, l.belly);
-  }
-  if (sp == 2)  // Bubble: antennae
-    for (int s : {-1, 1}) {
-      c.rect(x + s * 6, y - 17, 1, 8, l.body);
-      c.oval(x + s * 6, y - 18, 2, 2, l.mark);
-    }
-  c.oval(x, y, sp == 2 ? 14 : 12, asleep ? 9 : (sp == 2 ? 10 : 11), l.body);
-  if (face != Face::Back) c.oval(x, y + 4, 7, 5, l.belly);
-  else if (sp == 1) { c.oval(x + 3, y + 5, 6, 4, l.mark); c.oval(x + 7, y + 3, 3, 2, l.belly); }  // tail
-  if (sp == 0) {  // Pip: sprout
-    c.rect(x, y - 16, 2, 6, C(0x3f8f34));
-    c.oval(x - 3, y - 16, 3, 2, l.mark);
-    c.oval(x + 4, y - 17, 3, 2, l.mark);
-  }
-  bool blink = std::fmod(t + 2, 4.f) < .15f;
-  if (face == Face::Back) return;
-  if (asleep) {
-    if (face == Face::Smile) {
-      c.rect(x - 2, y + 2, 5, 1, INK);
-      c.rect(x - 3, y + 1, 1, 1, INK);
-      c.rect(x + 3, y + 1, 1, 1, INK);
-      c.rect(x - 10, y + 1, 3, 2, BLUSH);
-      c.rect(x + 8, y + 1, 3, 2, BLUSH);
-    }
-    c.rect(x - 7, y - 1, 5, 1, INK);
-    c.rect(x + 3, y - 1, 5, 1, INK);
-  } else if (face == Face::Yawn) {
-    c.rect(x - 7, y - 3, 4, 1, INK);
-    c.rect(x + 4, y - 3, 4, 1, INK);
-    c.oval(x, y + 3, 3, 4, INK);
-    c.rect(x - 1, y + 5, 3, 2, BLUSH);
-  } else {
-    for (int ex : {x - 6 + dir, x + 4 + dir}) {
-      c.rect(ex, y - 4, 3, blink ? 1 : 4, INK);
-      if (!blink) c.rect(ex, y - 4, 1, 1, WHITE);
-    }
-    c.rect(x - 10, y + 1, 3, 2, BLUSH);
-    c.rect(x + 8, y + 1, 3, 2, BLUSH);
-    c.rect(x - 1, y + 2, 3, mouth && int(t * 8) % 2 ? 4 : 1, INK);
-  }
-}
-
-void dress(Canvas &c, int sp, int x, int y, int age, bool bed, int form = 0) {  // he wears more as he grows
-  static constexpr uint16_t WOOL[3] = {C(0xd8483b), C(0x2f8f8a), C(0xffc93b)};
-  static constexpr uint16_t KNIT[3] = {C(0xb0352c), C(0x24706c), C(0xe0a520)};
-  if (age < 2) form = 0;
-  if (form == 2 && !bed) {  // stays in: a striped jumper
-    for (int i = 0; i < 8; i++) c.rect(x - 11 + i / 5, y + 4 + i, 23 - i / 5 * 2, 1, i / 2 % 2 ? WHITE : WOOL[sp]);
-  } else if (form == 1 && !bed) {  // goes out: a bag on a strap
-    for (int i = 0; i < 14; i++) c.rect(x - 9 + i, y + 2 + i / 2, 2, 2, DARK);
-    c.rect(x + 4, y + 7, 9, 7, WOOD);
-    c.rect(x + 4, y + 7, 9, 3, DARK);
-    c.rect(x + 8, y + 9, 2, 2, YELLOW);
-  } else if (age >= 1 && !bed) {
-    c.rect(x - 10, y + 5, 21, 3, WOOL[sp]);
-    c.rect(x - 9, y + 8, 19, 1, KNIT[sp]);
-    c.rect(x + 5, y + 8, 4, 6, WOOL[sp]);
-    c.rect(x + 5, y + 14, 4, 1, KNIT[sp]);
-  }
-  if (bed) {  // nightcap
-    for (int i = 0; i < 9; i++) c.rect(x - 7 + i, y - 8 - i, 15 - i * 3 / 2, 1, C(0x5b78d8));
-    c.rect(x - 8, y - 8, 17, 3, WHITE);
-    c.oval(x + 7, y - 15, 2, 2, WHITE);
-  } else if (form == 1) {  // a wide brim
-    c.oval(x, y - 12, 7, 5, WOOL[sp]);
-    c.rect(x - 7, y - 11, 15, 2, WHITE);
-    c.rect(x - 14, y - 9, 29, 2, WOOL[sp]);
-    c.rect(x - 12, y - 7, 25, 1, KNIT[sp]);
-  } else if (age >= 2) {
-    if (form == 2) for (int k : {-10, 8}) c.rect(x + k, y - 8, 3, 8, WOOL[sp]);  // over the ears
-    c.oval(x, y - 10, 8, 4, WOOL[sp]);
-    c.rect(x - 9, y - 9, 19, 3, KNIT[sp]);
-    c.oval(x, y - 15, 2, 2, WHITE);
-  }
-}
-
-void egg(Canvas &c, int sp, int x, int y, int r) {
-  const Look &l = LOOKS[sp];
-  for (int j = -r; j <= r; j++) {  // narrower on top
-    float k = std::sqrt(std::max(0.f, 1.f - float(j * j) / (r * r)));
-    int w = std::lround(k * r * (j < 0 ? .72f + .06f * j / r : .78f));
-    c.rect(x - w, y + j, w * 2 + 1, 1, l.shell);
-  }
-  c.oval(x - r / 4, y - r / 3, r / 6, r / 7, l.spot);
-  c.oval(x + r / 3, y + r / 8, r / 5, r / 6, l.spot);
-  c.oval(x - r / 5, y + r / 2, r / 7, r / 8, l.spot);
-}
-
+namespace draw {
 void zed(Canvas &c, int x, int y) {
   c.rect(x, y, 5, 1, WHITE);
   for (int i = 0; i < 3; i++) c.rect(x + 3 - i, y + 1 + i, 1, 1, WHITE);
@@ -381,7 +247,7 @@ void setup_face(Canvas &c, const Game &g, const Input &in) {  // scan it, or typ
   number(c, in.code % 10000, 4, 14, 70, 5, YELLOW);
   const bool ok = in.link == Link::Ok, bad = in.link == Link::Bad;
   const int hop = ok ? std::abs(int(5 * std::sin(g.t * 9))) : 0;
-  creature(c, g.species, 40, 118 - hop, false, in.link == Link::Busy, false, g.t, bad ? 0 : 1, bad ? Face::No : Face::Normal);
+  creature(c, kin(g), 40, 118 - hop, false, in.link == Link::Busy, false, g.t, bad ? 0 : 1, bad ? Face::No : Face::Normal, stage(g));
   if (ok) for (int i = 0; i < 12; i++) c.rect(70 + i, i < 4 ? 116 + i : 123 - i, 3, 3, C(0x69d84a));
   if (bad) for (int i = 0; i < 10; i++) { c.rect(70 + i, 110 + i, 3, 3, RED); c.rect(79 - i, 110 + i, 3, 3, RED); }
   if (in.link == Link::Busy) for (int i = 0; i < 3; i++) if (int(g.t * 3) % 4 > i) c.rect(68 + i * 7, 116, 3, 3, WHITE);
@@ -390,13 +256,14 @@ void setup_face(Canvas &c, const Game &g, const Input &in) {  // scan it, or typ
     if (in.qr[i]) c.rect(W - H + 10 + i % QR * 4, 10 + i / QR * 4, 4, 4, 0);
 }
 
-void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk, int sun = 202, int low = 74) {
+void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk, int sun, int low) {
   const bool grey = in.sky >= Sky::Overcast;
   const uint16_t air = n ? (grey ? C(0x20263c) : C(0x141a3a)) : grey ? C(0x93a4b5) : dusk ? C(0xf7a072) : C(0x8fd3f4);
   c.rect(0, 0, W, 74, air);
   if (dusk && !grey) c.rect(0, low - 26, W, 26, C(0xffc98a));
   if (n && !grey) {
     for (int i = 0; i < 30; i++) c.rect((i * 67) % 236, (i * 23) % 61, 1, 1, C(0xcfd6ff));
+    pasts(c, g, cam);
     const float p = moon_phase(in.now), k = std::cos(p * 6.2832f);
     for (int j = -9; j <= 9; j++) {  // as it is tonight
       const float w = std::sqrt(85.f - j * j);
@@ -444,7 +311,7 @@ void cottage(Canvas &c, int x, int y) {
   for (int i = 0; i < 8; i++) c.rect(x - 8 + i, y - i, 17 - i * 2, 1, C(0xe0553c));
   c.rect(x - 1, y + 2, 4, 5, C(0x5a3a22));
 }
-void boat(Canvas &c, int x, int y, int half, int dir, int sailor = 0) {  // y is the top of the hull
+void boat(Canvas &c, int x, int y, int half, int dir, int sailor) {  // y is the top of the hull
   static constexpr uint16_t SAIL[3][2] = {{RED, WHITE}, {YELLOW, WHITE}, {C(0x2f8f8a), C(0x27427e)}};
   const int h = half / 4 + 3, mast = x - dir * half / 2;
   c.rect(mast, y - half * 5 / 4, 2, half * 5 / 4, C(0x5a3a22));
@@ -584,22 +451,26 @@ void find(Canvas &c, int i, int x, int y) {  // from the sea, up to 13 wide, sta
   }
 }
 
-void go_row(Canvas &c, const Game &g) {  // what you two do
+void go_row(Canvas &c, const Game &g, const Input &in) {  // what you two do
   if (g.trip > 0) {  // home is all there is
     c.rect(106, 6, 28, 24, NAVY);
     c.rect(108, 8, 24, 20, YELLOW);
     c.rect(110, 10, 20, 16, C(0x3b477d));
     return cottage(c, 120, 18);
   }
-  c.rect(66, 6, 109, 24, NAVY);
-  c.rect(64, 8, 113, 20, NAVY);
-  const int at = 68 + (int(g.pick) - 1) * 27;
-  c.rect(at, 8, 24, 20, YELLOW);
-  c.rect(at + 2, 10, 20, 16, C(0x3b477d));
-  cottage(c, 80, 18);
-  boat(c, 106, 20, 8, 1);
-  note(c, 133, 18, C(0xff9fc8));
-  fish(c, 162, 18, 1, 1);
+  Go all[int(Go::Count)];
+  const int n = row(g, in, all), shown = std::min(5, n);
+  const int idx = int(std::find(all, all + n, g.pick) - all), from = std::clamp(idx - 2, 0, n - shown);
+  const int x0 = W / 2 - shown * 27 / 2;
+  c.rect(x0 - 2, 6, shown * 27 + 4, 24, NAVY);
+  c.rect(x0 - 4, 8, shown * 27 + 8, 20, NAVY);
+  if (from > 0) for (int i = 0; i < 4; i++) c.rect(x0 - 12 + i, 18 - i, 1, i * 2 + 1, WHITE);  // more that way
+  if (from + shown < n) for (int i = 0; i < 4; i++) c.rect(x0 + shown * 27 + 11 - i, 18 - i, 1, i * 2 + 1, WHITE);
+  for (int i = 0; i < shown; i++) {
+    const int x = x0 + i * 27 + 13;
+    if (from + i == idx) { c.rect(x - 12, 8, 24, 20, YELLOW); c.rect(x - 10, 10, 20, 16, C(0x3b477d)); }
+    go_icon(c, all[from + i], x, 18);
+  }
 }
 
 void tool_row(Canvas &c, const Game &g) {
@@ -613,7 +484,6 @@ void tool_row(Canvas &c, const Game &g) {
   ball(c, 147, 18);
 }
 
-struct Light { bool n, dusk; };
 Light light(const Input &in) {
   const int m = in.hour * 60 + in.now.mi;
   const bool n = m < in.rise - 30 || m >= in.set + 30;
@@ -700,6 +570,7 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
   }
   if (isle > 3) lighthouse(c, sx(36), n, g.t);
   tree(c, sx(130), n, s, sway(130));
+  schoolhouse(c, sx(int(SCHOOL)), n);
   tree(c, sx(455), n, s, sway(455));
   palm(c, sx(625), n, sway(625));
   if (isle > 2) {  // a swing
@@ -722,8 +593,11 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
     }
   c.oval(sx(548), 108, 26, 8, n ? C(0x1a3f6e) : C(0x55bce8));  // pond
   hut(c, g, sx(270), n, blow);
+  if (g.l.ship) rocket(c, sx(int(SHIP)), 110, 0, g.boards > 0 ? kin(g) : NOBODY, g.t, stage(g), mated(g) ? g.l.sweet : NOBODY);
   for (int i = 0; i < FINDS; i++)
     if (g.finds >> i & 1) find(c, i, sx(FIND_AT[i]), 110);
+  if (g.l.hobby[int(Hobby::Garden)] && !(g.hobby_t > 0 && g.hobby == Hobby::Garden)) garden(c, sx(int(GARDEN)) + 24, 116, knack(g, Hobby::Garden), 1, n, g.t);
+  if (stage(g) >= Teen && !(g.trip > 0 && flies(g))) plane(c, sx(int(PLANE)) + 6, 114, 0, NOBODY, g.t, false, Grown);
   if (g.trip <= 0) boat(c, sx(692), 112 + int(1.5f * std::sin(g.t * 1.5f)), 18, 1, skill(g.trips));
   return cam;
 }
@@ -863,6 +737,20 @@ int indoors(Canvas &c, const Game &g, const Input &in, Light o) {
   for (int k = 0; k < 8; k++)
     if (g.kept >> k & 1) keepsake(c, Keep(k), sx(SHELF) - 22 + k % 4 * 15, 45 + k / 4 * 20);
 
+  for (int i = 0; i < std::min(4, int(g.l.caps)); i++) mortar(c, sx(SHELF) - 16 + i % 2 * 32, 15 + i / 2 * 15);  // those who finished school
+
+  if (g.l.cities) {  // from far away: a cabinet of eight
+    const int x = sx(SHELF), wood = lv < 1 ? DARK : WOOD;
+    c.rect(x - 32, 71, 65, 35, wood);
+    for (int i = 0; i < CITIES; i++) {
+      c.rect(x - 30 + i % 4 * 15 + (i % 4 > 1), 73 + i / 4 * 16, 15, 14, C(0xf6e3bd));
+      if (g.l.cities >> i & 1) souvenir(c, i, x - 23 + i % 4 * 15 + (i % 4 > 1), 87 + i / 4 * 16);
+    }
+  }
+
+  static constexpr int HANG[4][2] = {{74, 22}, {339, 30}, {419, 42}, {441, 42}};
+  for (int i = 0; i < std::min(4, int(g.l.paints)); i++) painting(c, i, sx(HANG[i][0]), HANG[i][1]);
+
   // kitchen
   const int k = sx(STOVE + 28);
   const uint16_t iron = lv < 1 ? C(0x4a4a55) : lv < 3 ? C(0x5b6480) : C(0xd9e2ea);
@@ -996,6 +884,19 @@ void water(Canvas &c, const Game &g, bool n) {
   for (int i = 0; i < 30; i++) c.rect((i * 41 + int(g.t * 9)) % 250 - 8, 78 + (i * 17) % 56, 6, 1, n ? C(0x2b5288) : C(0x7fd0ee));
 }
 
+void which_way(Canvas &c, const Game &g, bool n) {  // one for each button, on its side
+  for (int i : {0, 1}) {
+    const int y = i ? 101 : 3, tip = i ? 130 : 5;
+    c.rect(168, y, 60, 31, NAVY);
+    c.rect(166, y + 2, 64, 27, NAVY);
+    c.rect(188, y + 3, 38, 25, n ? C(0x3b477d) : C(0x8fd3f4));
+    if (flies(g)) landmark(c, g.way[i] - CITY, 207, y + 27, 22, n, g.t);
+    else place(c, g.way[i], 207, y + 27, 14, false, g.t);
+    const int nudge = int(g.t * 2) % 2;
+    for (int k = 0; k < 6; k++) c.rect(177 - k, i ? tip - 5 - k - nudge : tip + 5 + k + nudge, k * 2 + 1, 1, YELLOW);
+  }
+}
+
 void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
   const Light o = light(in);
   const bool n = o.n, ask = asking(g);
@@ -1022,8 +923,8 @@ void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
   }
   const int bob = std::lround(2 * std::sin(g.t * 1.7f)), px = 104, py = 92 + bob;
   const Face face = g.smile > 0 || g.cheer > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal;
-  creature(c, g.species, px, py, g.asleep, false, g.talk > 0, g.t, ask ? 0 : dir, face);
-  dress(c, g.species, px, py, age(g), false, g.form);
+  creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, ask ? 0 : dir, face, stage(g));
+  dress(c, kin(g), px, py, stage(g), false, g.form);
   beside_him(c, g, in, px + dir * 30, py + 14);
   boat(c, px, py + 7, 32, dir, skill(g.trips));
   for (int i = 0; i < 6; i++) c.rect(px - 32 + i * 12 - int(g.t * 6 * dir) % 6, 113 + i % 2, 7, 1, WHITE);  // foam
@@ -1032,16 +933,7 @@ void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
   if (g.heart > 0) heart(c, px, py - 26 - int((1.5f - g.heart) * 8));
   else if (in.mail && g.asleep && in.claude != Claude::Waiting) envelope(c, px + (dir > 0 ? -30 : 30), 74);
   else if (in.mail && !ask) { bubble(c, px + 16, 42, 26, 22); envelope(c, px + 28, 53); }
-  if (ask)  // one for each button, on its side
-    for (int i : {0, 1}) {
-      const int y = i ? 101 : 3, tip = i ? 130 : 5;
-      c.rect(168, y, 60, 31, NAVY);
-      c.rect(166, y + 2, 64, 27, NAVY);
-      c.rect(188, y + 3, 38, 25, n ? C(0x3b477d) : C(0x8fd3f4));
-      place(c, g.way[i], 207, y + 27, 14, false, g.t);
-      const int nudge = int(g.t * 2) % 2;
-      for (int k = 0; k < 6; k++) c.rect(177 - k, i ? tip - 5 - k - nudge : tip + 5 + k + nudge, k * 2 + 1, 1, YELLOW);
-    }
+  if (ask) which_way(c, g, n);
 }
 
 void postcard(Canvas &c, const Game &g) {  // what he brought back
@@ -1049,17 +941,27 @@ void postcard(Canvas &c, const Game &g) {  // what he brought back
   c.rect(L, T, P, Q, C(0x33406e));
   c.rect(L - 2, T - 2, P, Q, WHITE);
   c.x0 = L + 4; c.x1 = L + P - 8; c.y0 = T + 4; c.y1 = T + Q - 8;
-  c.rect(0, 0, W, 72, C(0x8fd3f4));
-  c.oval(62, 27, 8, 8, YELLOW);
-  c.rect(0, 72, W, H, C(0x2a9fd6));
-  place(c, g.place < NOWHERE ? g.place : (g.card - 1) / 3, 112, 74, 44, false, g.t);
-  c.oval(W / 2, 124, 100, 32, C(0xf2d791));
-  creature(c, g.species, 76, 96, false, false, false, g.t, 0, Face::Smile);
-  dress(c, g.species, 76, 96, age(g), false, g.form);
+  const int city = int(g.card) - 1 - FINDS;
+  if (city >= 0) {
+    ground(c, city, false);
+    landmark(c, city, 98, 92, 72, false, g.t);
+  } else {
+    c.rect(0, 0, W, 72, C(0x8fd3f4));
+    c.oval(62, 27, 8, 8, YELLOW);
+    c.rect(0, 72, W, H, C(0x2a9fd6));
+    place(c, g.place < NOWHERE ? g.place : (g.card - 1) / 3, 112, 74, 44, false, g.t);
+    c.oval(W / 2, 124, 100, 32, C(0xf2d791));
+  }
+  if (city < 0 || g.l.photo) {  // from the city only if he took one
+    portrait(c, g, 76, 96);
+    creature(c, kin(g), 76, 96, false, false, false, g.t, 0, Face::Smile, stage(g));
+    dress(c, kin(g), 76, 96, stage(g), false, g.form);
+  }
   c.oval(152, 87, 29, 27, YELLOW);
   c.oval(152, 87, 27, 25, C(0x3b477d));
   c.zoom = 3; c.ox = 152; c.oy = 107;
-  find(c, g.card - 1, 152, 107);
+  if (city >= 0) souvenir(c, city, 152, 107);
+  else find(c, g.card - 1, 152, 107);
   c.zoom = 1;
   c.x0 = c.y0 = 0; c.x1 = W; c.y1 = H;
 }
@@ -1076,7 +978,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
 
   for (auto &a : g.apples)
     if (a.on && a.in == g.inside) apple(c, sx(a.x), a.y);
-  const int px = sx(g.x) + (g.dance > 0 ? std::lround(6 * std::sin(g.t * 4.5f)) : 0);
+  int px = sx(g.x) + (g.dance > 0 ? std::lround(6 * std::sin(g.t * 4.5f)) : 0);
   int py = bed ? (lv ? 86 : 99) : busy && g.x == SOFA ? (lv ? 86 : 97) : 104;
   const bool sunk = busy && g.x == FIRE;  // eyes shut, warm
   const Face face = g.sulk > 0 && !g.asleep   ? Face::Back
@@ -1094,13 +996,22 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (g.guest > 0 && g.guest_in == g.inside) {
     const int away = std::lround(110 * std::max({0.f, g.guest - 59, 1 - g.guest}));  // slides in, slides out
     const int side = g.guest_x > g.x ? 1 : -1;
-    robot(c, sx(g.guest_x) + side * away, g.t, -side * 2, std::fmod(g.guest, 7.f) < 2, o.n, shade);
+    if (g.who != NOBODY) friend_in(c, g, sx(g.guest_x), side, o.n, shade);
+    else robot(c, sx(g.guest_x) + side * away, g.t, -side * 2, std::fmod(g.guest, 7.f) < 2, o.n, shade);
   }
+  const bool feasts = g.party > 0 && g.feast;
+  if (feasts) party(c, g, in, px, o.n, shade);
+  if (g.boards > 0) return;  // he sits in the ship
+  const int mid = px;
+  if (bed && mated(g)) px -= 11;
+  household(c, g, cam, mid, py, shade);
   if (py == 104) c.oval(px, py + 11, 12, 2, shade);
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
-  creature(c, g.species, px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? 1 : g.dir, face);
-  dress(c, g.species, px, py - (g.moving ? int(g.t * 8) % 2 : 0), age(g), bed, g.form);
-  if (bed) blanket(c, g, px, dark);
+  creature(c, kin(g), px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? 1 : g.dir, face, stage(g));
+  dress(c, kin(g), px, py - (g.moving ? int(g.t * 8) % 2 : 0), stage(g), bed, g.form);
+  if (bed) blanket(c, g, mid, dark);
+  if (feasts && stage(g) == Grown && g.l.stars >= 10 && !g.wedding) mortar(c, px, py - 11);  // he finished school
+  if (g.hobby_t > 0) hobby(c, g, in, px, py, o.n);
   if (busy) doing(c, g, px, py);
   if (g.work) laptop(c, g.t, px, py);
   if (fishes) {
@@ -1180,10 +1091,11 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oval(px + 6, 66, 7, 5, C(0x59627a));
   }
   const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
-                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0;
+                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.hobby_t > 0;
   const Want w = want(g);
   const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end
-  if (g.hug == 0) beside_him(c, g, in, px + (g.guest > 0 && g.guest_x < g.x ? 30 : -30), 116);
+  const bool right = mated(g) ? g.mate_x < g.x && (g.guest <= 0 || g.guest_x < g.x) : g.guest > 0 && g.guest_x < g.x;  // where there is room
+  if (g.hug == 0) beside_him(c, g, in, bed && mated(g) ? px - 34 : px + (right ? 30 : -30), 116);
   if (in.mail && g.asleep) {
     if (in.claude != Claude::Waiting) envelope(c, px - 30, 74);
   } else if (!quiet && in.mail) {
@@ -1199,18 +1111,25 @@ void island(Canvas &c, const Game &g, const Input &in) {
   }
   if (g.door > 0) wipe(c, std::fabs(g.door / (DOOR_TIME / 2) - 1), px, 100);
 }
-}  // namespace
+}  // namespace draw
+using namespace draw;
 
 void render(const Game &g, const Input &in, uint16_t *fb) {
   Canvas c{fb};
   if (in.pair >= 0) return pair_face(c, in.pair);
+  if (g.screen == Screen::Island && g.scene != Scene::None) {
+    scene(c, g, in);
+    if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
+    return flat(c, in);
+  }
   if (g.screen == Screen::Island) {
     const bool away = g.trip > 0;
-    if (away) sea(c, g, in);
+    if (away && flies(g)) abroad(c, g, in);
+    else if (away) sea(c, g, in);
     else island(c, g, in);
     if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
     if (g.card && !away) postcard(c, g);
-    else if (g.tools > 0) g.going ? go_row(c, g) : tool_row(c, g);
+    else if (g.tools > 0) g.going ? go_row(c, g, in) : tool_row(c, g);
     return flat(c, in);
   }
   c.rect(0, 0, W, H, C(0x141a3a));
@@ -1220,24 +1139,23 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
   if (g.screen == Screen::Mail) return mail_face(c, g, in);
   c.oval(W / 2, 140, 190, 30, C(0x2a5238));
   if (g.screen == Screen::Eggs) {
-    for (int i = 0; i < 3; i++) {
-      bool sel = i == g.species;
-      int x = 45 + i * 75, wobble = sel ? std::lround(2 * std::sin(g.t * 8)) : 0;
-      c.oval(x, 108, sel ? 24 : 18, 5, sel ? C(0xffd93b) : C(0x1b3a27));
-      egg(c, i, x + wobble, sel ? 72 : 80, sel ? 32 : 25);
+    for (int i : {-1, 1, 0}) {  // the one you hold is in the middle
+      const int x = W / 2 + i * 78, wobble = i ? 0 : std::lround(2 * std::sin(g.t * 8));
+      c.oval(x, 108, i ? 17 : 25, 5, i ? C(0x1b3a27) : YELLOW);
+      egg(c, g.nest[(g.egg + i + g.eggs) % std::max(1, g.eggs)], x + wobble, i ? 82 : 72, i ? 22 : 33);
     }
     return;
   }
   const int x = W / 2;
   if (g.hatch < 2) {
     int wobble = std::lround((1 + g.hatch * 2) * std::sin(g.t * 20));
-    egg(c, g.species, x + wobble, 74, 36);
+    egg(c, kin(g), x + wobble, 74, 36);
     for (int i = 0; i < int(g.hatch * 8); i++)  // crack
       c.rect(x + wobble - 24 + i * 4, 70 + (i % 2 ? 5 : -1), 5, 2, INK);
   } else {
-    creature(c, g.species, x, 90, false, false, false, g.t, 0);
-    c.oval(x - 26, 106, 14, 7, LOOKS[g.species].shell);
-    c.oval(x + 27, 107, 13, 6, LOOKS[g.species].shell);
+    creature(c, kin(g), x, 90, false, false, false, g.t, 0, Face::Normal, Baby);
+    c.oval(x - 26, 106, 14, 7, look(kin(g)).shell);
+    c.oval(x + 27, 107, 13, 6, look(kin(g)).shell);
     heart(c, x, 48);
   }
 }

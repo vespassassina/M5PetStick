@@ -57,7 +57,7 @@ static void set_blob(const char *space, const void *data, size_t len) {
   if (e != ESP_OK) ESP_LOGE(TAG, "%s not saved: %s", space, esp_err_to_name(e));
 }
 static void save() {
-  if (g.screen == Screen::Eggs || g.screen == Screen::Hatch) return;  // no pet yet
+  if ((g.screen == Screen::Eggs || g.screen == Screen::Hatch) && !g.l.pasts) return;  // no pet yet
   uint8_t b[SAVE_SIZE];
   pack(g, rtc_read(), b);
   set_blob("pet", b, sizeof b);
@@ -80,6 +80,7 @@ static void load() {
 
 static void read_clock() {
   const int64_t t = rtc_read();
+  in.dated = t != 0;
   if (!t) return;
   in.now = from_seconds(seconds(local_time(t)) + S.shift);
   in.hour = in.now.h;
@@ -377,6 +378,7 @@ extern "C" void app_main() {
     keep_line(woke, false);
     keep_claude(false);
     if (in.pair >= 0) active = now;  // time to read the code
+    if (g.scene != Scene::None) active = now;    // a flight, a lesson: they all end
     news = false;
 
     bool off = now - active > idle_max;

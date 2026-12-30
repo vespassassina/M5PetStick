@@ -92,7 +92,8 @@ Known: the brain refuses a message while the stick is offline, it does not queue
 ## Later, each needs its own yes
 - It hears you: blow and clap, screen lit only, sound never stored or sent.
 - Visits between two sticks. Needs a second stick.
-- Family: a grown pet lays an egg, at most 4 on the island.
+
+The family moved to [specs/life.md](specs/life.md), Sprints 7 to 9.
 
 ## Security
 Wi-Fi password, and from Sprint 5 the token, live in the stick's flash, never in git or logs. The flash is not encrypted: who holds the stick can read them. The link to the brain is plain HTTP on the home network, like the robot's. The desk token opens nothing else and can be revoked.
