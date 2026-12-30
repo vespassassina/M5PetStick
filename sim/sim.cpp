@@ -249,5 +249,11 @@ int main() {
     for (int i = 0; i < ITEMS[1]; i++) put(Tool::Hand, i, 0, "item-", false);
     for (int i = 1; i < ITEMS[2]; i++) put(Tool::Ball, i, 4, "item-", false);
   }
-
+  // his tree in the garden: just hatched, then with years on it; by day and by night
+  for (int much : {0, 1}) {
+    g = at(1, 300); g.id = 77; tree::born(g);
+    if (much) for (int i = 5; i < tree::id::Count && g.tree.n < tree::CAP; i++)
+      if (tree::depth(i) == 2) g.tree.twig[g.tree.n++] = {uint8_t(i), 40, uint16_t(1 << 14 | 2)};
+    shot(g, day, much ? "tree-grown" : "tree-born"); shot(g, night, much ? "tree-grown-night" : "tree-born-night");
+  }
 }

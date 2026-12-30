@@ -507,18 +507,18 @@ static int wait_s;  // before the next call
 
 // ---- the Hub
 // Behind the lock, from the loop
-static char pet_text[400], news_text[240];
-static uint32_t pet_ver, news_n;
+static char pet_text[400], news_text[240], tree_text[600];
+static uint32_t pet_ver, news_n, tree_ver;
 static long pet_cfg_at = -1;
 static QueueHandle_t says, heard;
-struct Say { char json[400]; };
+struct Say { char json[2 * SAVE_SIZE + 40]; };  // the longest: his save
 // The network task's own: what this line has had
-enum class Told : uint8_t { Moment, Say, Pet, News, Shot, Chunk };
+enum class Told : uint8_t { Moment, Say, Pet, Tree, News, Shot, Chunk };
 static Told telling;
 static bool hub;  // it said so
 static std::atomic<bool> linked;
 static int telling_moment;
-static uint32_t telling_at, pet_sent, news_sent, shot_done;
+static uint32_t telling_at, pet_sent, tree_sent, news_sent, shot_done;
 static int64_t news_at, shot_at, look_at;
 static Shot shot;  // the picture on its way
 static int shot_in = -1;
@@ -529,7 +529,7 @@ static void up() {
   linked = true;
   wait_s = 0;
   hub = sending = false;
-  pet_sent = news_sent = shot_done = 0;
+  pet_sent = tree_sent = news_sent = shot_done = 0;
   news_at = shot_at = look_at = 0;
   shot_in = -1;
 }
@@ -591,6 +591,11 @@ static int tell_line(char *out, size_t cap, bool &binary) {
       if (pet_cfg_at < 0) return int(strlcpy(out, pet_text, cap));
       return snprintf(out, cap, "%.*s,\"cfg_age\":%lu}", int(len - 1), pet_text, (unsigned long)(uptime() - uint32_t(pet_cfg_at)));
     }
+    if (tree_text[0] && tree_ver != tree_sent) {
+      telling = Told::Tree;
+      telling_at = tree_ver;
+      return int(strlcpy(out, tree_text, cap));
+    }
     if (news_n && (news_n != news_sent || esp_timer_get_time() - news_at > 60 * 1000000LL)) {
       telling = Told::News;
       telling_at = news_n;
@@ -605,6 +610,7 @@ static void told() {
     case Told::Moment: moments[telling_moment].compare_exchange_strong(telling_at, 0); break;  // unless it happened again meanwhile
     case Told::Say: xQueueReceive(says, &s, 0); break;
     case Told::Pet: pet_sent = telling_at; break;
+    case Told::Tree: tree_sent = telling_at; break;
     case Told::News: news_sent = telling_at; news_at = esp_timer_get_time(); break;
     case Told::Shot: shot_at = esp_timer_get_time(); break;
     case Told::Chunk:
@@ -739,6 +745,12 @@ void net_hub_news(uint32_t n, const char *json) {
   Hold h;
   news_n = strlen(json) < sizeof news_text ? n : 0;
   if (news_n) strcpy(news_text, json);
+}
+void net_hub_tree(const char *json) {
+  Hold h;
+  if (!strcmp(json, tree_text) || strlen(json) >= sizeof tree_text) return;
+  strcpy(tree_text, json);
+  tree_ver++;
 }
 void net_hub_say(const char *json) {
   static Say s;  // the loop's

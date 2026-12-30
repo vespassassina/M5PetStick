@@ -44,7 +44,9 @@ void seed_traits(Game &g) { for (auto &v : g.trait) v = int8_t(int(rnd(g) * 200.
 float liking(const Game &g, Act a) {
   const float bold = g.trait[0], lively = g.trait[1], curious = g.trait[2];
   const float by[] = {-lively, -bold, curious, -curious, (bold + lively) / 2, lively};
-  return (1 + by[int(a)] / 200) * (1 + g.habit[int(a)] / 100.f);
+  static constexpr uint8_t TWIG[] = {tree::id::sofa, tree::id::fire, tree::id::shelf, tree::id::stove, tree::id::outdoors, tree::id::dancing};
+  const int fond = tree::strength(g, TWIG[int(a)]), most = g.habit[int(a)] ? std::max(int(g.habit[int(a)]), fond) : fond;  // praise or the tree, the stronger
+  return (1 + by[int(a)] / 200) * (1 + most / (most < 0 ? 200.f : 100.f));
 }
 int season(int month, bool south) { return (month % 12 / 3 + (south ? 2 : 0)) % 4; }
 float wind(const Input &in) {
@@ -63,7 +65,7 @@ static void act_seen(Game &g, Act a) {
   g.last_hobby = -1;
   if (!g.praised) g.taught = 5;
 }
-static void pack_up(Game &g) { g.casts = g.pulls = 0; g.line = g.bite = g.pull_t = g.lost = 0; }  // no more fishing
+static void pack_up(Game &g) { g.solo = false; g.casts = g.pulls = 0; g.line = g.bite = g.pull_t = g.lost = 0; }  // no more fishing
 static void cast(Game &g) {
   static constexpr float QUICK[] = {1, .8f, .6f};
   g.pulls = 0;
@@ -116,6 +118,7 @@ static void look_up(Game &g, float room) {  // he lets go of what he is at, and 
 }
 static void eat(Game &g, Apple &a) {
   const int like = taste(g, Tool::Apple, a.kind);
+  tree::feed(g, tree::Feed(int(tree::Feed::Apple) + a.kind));
   a = {};
   g.eat = 1.5f;
   react(g, like > 0 ? Event::Loved : like < 0 ? Event::Yuck : g.hunger < 20 ? Event::Snack : Event::Fed);
@@ -197,6 +200,7 @@ static void land(Game &g) {
   note(g, Moment::Returned);
   if (!g.early) {
     note(g, Moment::Found);
+    tree::feed(g, flies(g) ? tree::Feed::City : tree::Feed::Boat);
     count(g.trips);
     g.fun = std::min(g.fun, 10.f);
   }
@@ -317,6 +321,7 @@ static void use(Game &g) {
     case Tool::Hand:
       if (g.asleep) { g.smile = 2; break; }
       g.pet_t = 1.5f;
+      tree::feed(g, tree::Feed(int(tree::Feed::Pat) + item));
       g.petting = uint8_t(item);
       count(g.petted);
       g.touched = true;
@@ -332,6 +337,7 @@ static void use(Game &g) {
       if (g.asleep && !g.nap) { g.smile = 2; break; }
       if (g.ball.on || g.door > 0) break;
       teach(g, like);
+      tree::feed(g, tree::Feed(int(tree::Feed::Ball) + item));
       look_up(g, 130);
       g.touched = true;
       if (item == 0) {
@@ -351,6 +357,7 @@ static void use(Game &g) {
 }
 
 static void dance(Game &g) {
+  tree::feed(g, tree::Feed::Dance);
   g.dance = 5;
   g.doing = 0;
   say(g, Sound::Dance);
@@ -382,6 +389,7 @@ static void land_fish(Game &g) {
   g.haul_t = HAUL;
   g.heart = 1.2f;
   count(g.caught);
+  tree::feed(g, tree::Feed::Fish);
   add(g.hunger, -10);
   add(g.fun, -15);
   if (first) g.shoot = .8f;  // he wants a picture of that
@@ -445,15 +453,49 @@ static float *feeds(Game &g, float spot) {  // what each place at home is good f
   return spot == STOVE ? &g.hunger : spot == SOFA ? &g.fun : spot == FIRE ? &g.love : nullptr;
 }
 
+static tree::Feed spot_feed(float x) {
+  return x == SOFA ? tree::Feed::Sofa : x == FIRE ? tree::Feed::Fire : x == SHELF ? tree::Feed::Shelf : tree::Feed::Stove;
+}
+
+// What his tree is fondest of takes the most of his free time.
+static bool favourite(Game &g, const Input &in) {
+  using namespace tree;
+  struct Fond { uint8_t twig; Go go; float spot; };
+  static constexpr Fond ALL[] = {
+      {id::dancing, Go::Dance, 0}, {id::fishing, Go::Fish, 0}, {id::painting, Go::Paint, 0}, {id::gardening, Go::Garden, 0},
+      {id::kites, Go::Kite, 0}, {id::guitar, Go::Guitar, 0}, {id::stargazing, Go::Stars, 0}, {id::sofa, Go::None, SOFA},
+      {id::fire, Go::None, FIRE}, {id::shelf, Go::None, SHELF}, {id::stove, Go::None, STOVE}};
+  float w[sizeof ALL / sizeof *ALL], all = 0;
+  int top = 0;
+  for (size_t i = 0; i < sizeof ALL / sizeof *ALL; i++) {
+    const Fond &f = ALL[i];
+    int s = strength(g, f.twig);
+    const bool may = f.go == Go::None ? g.inside : can(g, in, f.go) && !(in.sky == Sky::Storm && outdoors(g, f.go));
+    s = may && s > 0 ? s : 0;
+    top = std::max(top, s);
+    all += w[i] = float(s) * s * s;
+  }
+  if (top < 20 || rnd(g) >= .7f * top * top / 1e4f) return false;
+  float r = rnd(g) * all * .999f;
+  size_t k = 0;
+  while (k < sizeof ALL / sizeof *ALL - 1 && (r -= w[k]) >= 0) k++;
+  const Fond &f = ALL[k];
+  if (f.go == Go::None) g.goal = f.spot;
+  else if (f.go == Go::Dance) dance(g);
+  else if (f.go == Go::Fish) { g.errand = Go::Fish; g.solo = true; }
+  else g.errand = f.go;
+  return true;
+}
+
 static void idle(Game &g, const Input &in, float dt) {  // content: he comes and goes as he likes
   if (in.hour >= 8 && in.hour < 12 && in.sky != Sky::Storm && can(g, in, Go::School)) { g.errand = Go::School; return; }
   if (g.inside && in.sky == Sky::Storm) g.cross = false;
   if (g.cross) { reach(g, !g.inside, 0, 28, dt); return; }
   if (!walk(g, g.goal, 28, dt)) return;
-  if (g.inside && g.wait == 0 && (feeds(g, g.x) || g.x == SHELF)) { g.doing = 6 + rnd(g) * 6; g.care = false; g.wait = 3; return; }
+  if (g.inside && g.wait == 0 && (feeds(g, g.x) || g.x == SHELF)) { tree::feed(g, spot_feed(g.x)); g.doing = 6 + rnd(g) * 6; g.care = false; g.wait = 3; return; }
   if ((g.wait += dt) < (has_quirk(g, Quirk::Bouncy) ? 2 : has_quirk(g, Quirk::Dawdler) ? 4.5f : 3)) return;
   g.wait = 0;
-  if (pastime(g, in)) return;
+  if (favourite(g, in) || pastime(g, in)) return;
   const float out = liking(g, Act::Out);
   if (g.inside) {
     static constexpr float SPOTS[] = {SOFA, FIRE, SHELF, STOVE};
@@ -541,6 +583,7 @@ static void act(Game &g, const Input &in, float dt) {
     if (g.bite > 0) {
       if ((g.bite -= dt) <= 0) { g.casts--; cast(g); g.lost = LOST; say(g, Sound::No); react(g, Event::LostFish); }  // it got away
     } else if ((g.line -= dt) <= 0) {
+      if (g.solo) return land_fish(g);  // by himself nothing gets away
       g.bite = BITE;
       say(g, Sound::Bite);
     }
@@ -563,7 +606,7 @@ static void act(Game &g, const Input &in, float dt) {
     g.doing = v && *v <= cared(g, v) ? 0 : std::max(0.f, g.doing - dt);
     static constexpr float SPOTS[] = {SOFA, FIRE, SHELF, STOVE};
     for (int i = 0; i < 4; i++) if (g.inside && g.x == SPOTS[i]) act_seen(g, Act(i));
-    if (g.doing == 0 && g.inside && g.x == STOVE) count(g.cooked);
+    if (g.doing == 0 && g.inside && g.x == STOVE) { count(g.cooked); tree::feed(g, tree::Feed::Cook); }
     g.dir = 1;
     return;
   }
@@ -802,9 +845,14 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
       const bool own = g.cross && g.inside;
       put(g, !g.inside, g.inside ? HUT : DOOR);
       g.door = left;
-      if (own) act_seen(g, Act::Out);
+      if (own) { act_seen(g, Act::Out); tree::feed(g, tree::Feed::Out); }
     }
     return;
+  }
+  if (const uint8_t sky = uint8_t(in.sky); sky != g.sky_was) {
+    static constexpr tree::Feed BY[] = {tree::Feed::Sun, tree::Feed::None, tree::Feed::None, tree::Feed::Fog, tree::Feed::Rain, tree::Feed::Snow, tree::Feed::Storm};
+    g.sky_was = sky;
+    tree::feed(g, BY[sky]);
   }
   if (g.invited) visit(g, night, NOBODY);
   company(g, in, dt);
@@ -906,7 +954,7 @@ static bool held(Game &g, const Input &in, float dt) {
 }
 static void mail_update(Game &g, const Input &in, bool press) {
   if (!in.mail) g.screen = Screen::Island;
-  else if (press && ++g.page >= pages(in.mail)) { g.screen = Screen::Island; g.mail_read = true; }
+  else if (press && ++g.page >= pages(in.mail)) { g.screen = Screen::Island; g.mail_read = true; tree::feed(g, tree::Feed::Letter); }
 }
 
 // B acts when you let go: held a little longer it takes a picture. True: it was a short press.
@@ -965,7 +1013,7 @@ void update(Game &g, const Input &in, float dt) {
       if (a) { g.screen = Screen::Hatch; g.hatch = 0; say(g, Sound::Egg); }
       break;
     case Screen::Hatch:
-      if ((g.hatch += dt) >= 3) { seed_traits(g); g.id = new_id(g); note(g, Moment::Hatched); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; g.l.nobody = 0; for (Kin &k : g.l.heir) k = NOBODY; }
+      if ((g.hatch += dt) >= 3) { seed_traits(g); g.id = new_id(g); note(g, Moment::Hatched); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; g.l.nobody = 0; tree::born(g); for (Kin &k : g.l.heir) k = NOBODY; }
       break;
     default:
       if (g.shoot > 0 && (g.shoot -= dt) <= 0) { g.shot = Snap::Him; say(g, Sound::Snap); }

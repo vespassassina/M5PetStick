@@ -1,5 +1,12 @@
 # Decisions
 
+- 2026-12-30: Who he is is a tree (Sprint 21). One list, `core/twigs.def`, read
+  by the stick and the Hub, so only its fixed words reach a public page. A twig
+  is saved by its place in the list: add at the end, never move one. Save format
+  V9 (440 bytes): older saves load and get their tree once, older firmware
+  cannot read V9. The Hub keeps one tree a night for good. The spec's open
+  questions take its defaults: you cannot name what he loves, and the tree is in
+  the garden. The AI parts are not built.
 - 2026-12-30: The blog is now a diary: one post a day, built from the day's
   news by fixed rules, no AI and no cost, with up to three pictures. Pictures
   have a page of their own, by album. Only listed kinds of news go in: what you

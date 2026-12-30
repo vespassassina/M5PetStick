@@ -38,6 +38,7 @@ void inner::teach(Game &g, int loved) {  // praise right after something: he doe
 
 void inner::older(Game &g, double was) {  // each day without praise, he forgets a little
   for (int days = int(g.life / 86400) - int(was / 86400); days > 0; days--) {
+    tree::day(g);
     if (g.praised_day) { g.praised_day = false; continue; }
     for (auto &v : g.habit) v = uint8_t(std::max(0, v - 2));
     for (auto &v : g.fond) v = uint8_t(std::max(0, v - 2));

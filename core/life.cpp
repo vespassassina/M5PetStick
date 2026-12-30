@@ -65,6 +65,7 @@ static void school(Game &g, const Input &in, float dt, bool b, bool c) {
     if (++g.sum < SUMS) return ask(g);
     g.l.stars = uint8_t(std::min(250, g.l.stars + g.right));
     g.l.lesson = today(g, in);
+    if (g.right) tree::feed(g, tree::Feed::School);
     add(g.fun, -15);
     g.touched = true;
     end_scene(g);
@@ -101,6 +102,7 @@ static void fly(Game &g, const Input &in, float dt, bool b) {
     if (g.scene_t < FLIGHT + LANDING + .5f) return;
     uint8_t &n = g.l.hobby[int(Hobby::Fly)];
     n += n < 250;
+    tree::feed(g, tree::Feed::Fly);
     add(g.fun, -25);
     g.touched = true;
     end_scene(g);
@@ -241,6 +243,7 @@ void goodbye(Game &g) {  // he left, and will be thought of
   if (g.guest <= 0) return;
   g.guest = 0;
   g.touched = true;
+  tree::feed(g, g.who == NOBODY ? tree::Feed::Robot : g.who == g.l.sweet ? tree::Feed::Sweet : tree::Feed::Friend);
   for (int i = 0; i < FRIENDS; i++) if (g.who != NOBODY && g.l.friends[i] == g.who) g.l.close[i] += g.l.close[i] < 250;
   if (g.l.sweet == NOBODY) {
     if (stage(g) >= Grown && !g.by_ship && closeness(g, g.who) >= FOND) g.l.sweet = g.who;
@@ -255,6 +258,7 @@ static void marry(Game &g) {
   g.guest = 0;
   gather(g);
   big_day(g, Moment::Wed);
+  tree::feed(g, tree::Feed::Family);
   g.wedding = true;
 }
 void family(Game &g, bool quiet) {
@@ -336,6 +340,8 @@ void playing(Game &g, float dt) {
   g.hobby_t = 0;
   uint8_t &n = g.l.hobby[int(g.hobby)];
   n += n < 250;
+  static constexpr tree::Feed BY[] = {tree::Feed::Paint, tree::Feed::Garden, tree::Feed::Kite, tree::Feed::Guitar, tree::Feed::Stars, tree::Feed::Fly};
+  tree::feed(g, BY[int(g.hobby)]);
   if (g.hobby == Hobby::Paint) g.l.paints = uint8_t(std::min(4, g.l.paints + 1));
   add(g.fun, -20);
   g.heart = 1.2f;

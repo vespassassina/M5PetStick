@@ -18,6 +18,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <map>
+#include <string>
 #include <vector>
 #define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
 static void run(Game &g, Input in, float s) { for (float t = 0; t < s; t += .05f) update(g, in, .05f); }
@@ -155,8 +157,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 8;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 10; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 9;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -503,7 +505,7 @@ static void character() {  // S4.1, S4.2, S4.3
   // petted for a dance he dances more, at most double
   g.trait[1] = 0; const float before = liking(g, Act::Dance); go(g, Go::Dance); run(g, {}, 1); use(g, Tool::Hand); CHECK(g.habit[int(Act::Dance)] == 20 && g.learnt > 0);
   CHECK(liking(g, Act::Dance) > before); use(g, Tool::Hand); run(g, {}, 7);
-  for (int k = 0; k < 9; k++) { g.last = Act::Dance; g.taught = 3; use(g, Tool::Hand); } CHECK(g.habit[int(Act::Dance)] == 100 && liking(g, Act::Dance) == 2 * before);
+  for (int k = 0; k < 9; k++) { g.last = Act::Dance; g.taught = 3; use(g, Tool::Hand); } g.trait[1] = 0; CHECK(g.habit[int(Act::Dance)] == 100 && liking(g, Act::Dance) == 2 * before);  // dancing turns him lively too
   // one lesson each time he does it, and none once you were away or he sailed
   g = island(); g.inside = true; g.x = g.goal = SOFA; g.doing = 9; run(g, {}, .5f); for (int k = 0; k < 5; k++) use(g, Tool::Hand);
   CHECK(g.doing > 0 && g.habit[int(Act::Sofa)] == 20); g.doing = 0; run(g, {}, .1f); g.x = g.goal = SOFA; g.doing = 9; run(g, {}, .5f); use(g, Tool::Hand); CHECK(g.habit[int(Act::Sofa)] == 40);
@@ -527,7 +529,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 8 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 9 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -1099,7 +1101,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(13), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 8 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 9 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 40 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1154,7 +1156,7 @@ static void camera() {  // close when you touch him, the island when you do not
 
 static void hub() {  // Sprint 13: what the server hears
   static Diary d; static Tells t; d = {}; t = {};
-  Game g = island(); g.news = 0; char out[600];
+  Game g = island(); g.news = 0; char out[1200];
   CHECK(!diary_watch(d, t, g, 1000) && d.count == 0 && news_json(d, 1000, out, sizeof out) == 0);
   react(g, Event::Petted); CHECK(diary_watch(d, t, g, 1000) && g.news == 0 && d.count == 1);
   react(g, Event::Petted); CHECK(!diary_watch(d, t, g, 1100));               // not again so soon
@@ -1325,10 +1327,145 @@ static void quirks() {  // S7.5
 }
 static void saving_habits() {  // S7.7
   Game g = island(); g.id = 9; g.habit[1] = 40; g.fond[2] = 60; g.item[0] = 4; g.item[2] = 3; g.praised_day = true;
-  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 8);
+  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 9);
   Game h; int64_t when = 0; CHECK(unpack(b, sizeof b, h, when));
   CHECK(h.habit[1] == 40 && h.fond[2] == 60 && h.item[0] == 4 && h.item[2] == 3 && h.praised_day && h.id == 9);
   b[0] = 7; h = Game{}; CHECK(unpack(b, 144, h, when) && h.habit[1] == 40 && h.fond[2] == 0 && h.item[0] == 0);
+}
+static int days_fed(Game &g, tree::Feed f, int days, int times = 3) {
+  for (int d = 0; d < days; d++) { for (int k = 0; k < times; k++) tree::feed(g, f); g.life += 86400; tree::day(g); }
+  return g.tree.n;
+}
+static Game newborn(uint32_t id) { Game g = island(); g.id = id; g.life = 10; g.l.stage = Baby; tree::born(g); return g; }
+static int deepest(const Game &g) { int d = 1; for (int i = 0; i < g.tree.n; i++) if (g.tree.twig[i].day()) d = std::max(d, tree::depth(g.tree.twig[i].thing)); return d; }
+static void born_different() {  // PE1
+  std::map<std::string, int> alike; int stuck = 0; const int N = 1000;
+  for (int i = 1; i <= N; i++) {
+    const Game g = newborn(i * 2654435761u + 7);
+    std::string who; int likes = 0, dislikes = 0, wonders = 0;
+    for (int k = 5; k < tree::id::Count; k++) {
+      const int s = tree::strength(g, k); if (!s || tree::depth(k) < 2) continue;
+      int root = k; while (root < tree::TEMPER) root = tree::thing(root).parent;
+      if (root == tree::TASTE && tree::depth(k) == 3) { (s > 0 ? likes : dislikes)++; who += std::to_string(s > 0 ? k : -k) + " "; }
+      if (root == tree::MIND) { wonders++; who += "w" + std::to_string(k); }
+    }
+    for (int k = 0; k < 5; k++) { const int v = tree::strength(g, k); who += v > 0 ? '+' : '-'; stuck += v <= -100 || v >= 100; CHECK(tree::find(g, k)); }
+    CHECK(likes == 2 && dislikes == 1 && wonders == 1);
+    alike[who]++;
+    CHECK(g.trait[0] == tree::strength(g, 0));
+  }
+  int most = 0; for (auto &e : alike) most = std::max(most, e.second);
+  CHECK(most < 200 && alike.size() > 500 && stuck == 0);
+}
+static std::map<int, int> free_time(const Game &from) {  // what he starts when left to himself
+  std::map<int, int> n;
+  Game rested = from; run(rested, at(15), 10);  // what the calendar had waiting (a party) is over
+  for (int k = 0; k < 2000; k++) {
+    Game g = rested; g.rng = k * 7919 + 1; g.inside = true; g.x = g.goal = 240; g.wait = 10; g.doing = 0;
+    g.hunger = g.fun = g.love = g.energy = 0; g.greet = g.sulk = g.hug = g.dance = g.hobby_t = 0; g.near = g.party = g.guest = g.tools = g.casts = g.lost = g.haul_t = g.stuffed = g.refuse = g.toy_t = g.cheer = 0; g.cross = 0; g.door = 0; g.errand = Go::None; g.aside = Aside::None; g.notice = 100;
+    update(g, at(15), .05f);
+    const int what = g.errand != Go::None ? 100 + int(g.errand) : g.dance > 0 ? 1 : g.hobby_t > 0 ? 200 + int(g.hobby) : g.cross ? 2
+        : g.goal == SOFA ? 3 : g.goal == FIRE ? 4 : g.goal == SHELF ? 5 : g.goal == STOVE ? 6 : 7;
+    n[what]++;
+  }
+  return n;
+}
+static void shaped_by_you() {  // PE2: same egg, two lives
+  Game fished = island(); fished.id = 4242; fished.life = 3 * 86400; fished.l.stage = Pupil; tree::born(fished);
+  Game danced = fished;
+  for (int day = 0; day < 30; day++) {
+    for (Game *g : {&fished, &danced}) {
+      g->hunger = g->fun = g->love = g->energy = 0; g->asleep = g->nap = false; g->inside = false; g->door = 0; g->guest = g->party = 0;
+      run(*g, at(15), 1);  // the day's own business (a birthday party) happens first
+      for (int k = 0; k < 3; k++) {
+        g->hunger = g->fun = 0; g->errand = Go::None; g->hobby_t = g->dance = g->sulk = g->hug = 0; g->guest = g->party = 0;  // a birthday must not get in the way
+        if (g == &fished) {
+          g->x = g->goal = POND - 20; go(*g, Go::Fish, at(15)); run(*g, at(15), 2); CHECK(g->casts == 3);
+          until_bite(*g, at(15)); for (int h = 0; h < 3; h++) { run(*g, at(15), .5f); press(*g, true, at(15)); }
+          run(*g, at(15), 3); press(*g, false, at(15));
+        } else { go(*g, Go::Dance, at(15)); run(*g, at(15), 6); }
+      }
+      elapse(*g, 86400, 15);
+    }
+  }
+  CHECK(fished.caught >= 60);
+  CHECK(tree::strength(fished, tree::id::fishing) > 50 && tree::strength(danced, tree::id::dancing) > 50);
+  auto a = free_time(fished), b = free_time(danced);
+  int apart = 0; for (int k = 0; k < 300; k++) apart += std::abs(a[k] - b[k]);
+  printf("free time apart: %d%%\n", apart / 40);
+  CHECK(apart / 2 > 1000);  // more than half of 2000
+}
+static void fussy() {  // PE3
+  Game g = island(); g.id = pet_who(Tool::Apple, 1, -1); g.life = 100; tree::born(g);
+  CHECK(tree::strength(g, tree::id::fish) < 0);
+  g.hunger = 90; g.news = 0;
+  use(g, Tool::Apple); CHECK(g.tool == Tool::Apple);
+  for (int k = 0; k < 3; k++) { g.apples[0] = {g.x, 108, true, false, false}; g.apples[0].kind = 1; run(g, {}, 3); }
+  CHECK(g.news >> int(Event::Yuck) & 1); CHECK(g.hunger < 30 && g.stuffed == 0 && tree::strength(g, tree::id::fish) < 0 && tree::strength(g, tree::id::food) > 0);
+}
+static void says_why() {  // PE4
+  Game g = newborn(77);
+  for (int i = 0; i < g.tree.n; i++) if (g.tree.twig[i].thing >= 5) CHECK(!strcmp(tree::why(g.tree.twig[i]), "born that way") && g.tree.twig[i].day() == 1);
+  Game was = g; g.l.stage = Grown; days_fed(g, tree::Feed::Fish, 8);
+  int lived = 0;
+  for (int i = 0; i < g.tree.n; i++) {
+    const tree::Twig &t = g.tree.twig[i];
+    if (!t.day() || t.thing < 5 || tree::find(was, t.thing)) continue;
+    lived++; CHECK(!strcmp(tree::why(t), "fishing") && t.from() == tree::From::Lived && t.day() >= 1 && t.day() <= 9);
+  }
+  CHECK(lived >= 3 && !tree::find(g, tree::id::dancing));
+}
+static void grows_deep() {  // PE6, and it turns slowly
+  Game g = newborn(31); g.tree = {};
+  days_fed(g, tree::Feed::Fish, 40, 9); CHECK(deepest(g) == 2);  // a baby has branches only
+  g.l.stage = Grown; days_fed(g, tree::Feed::Fish, 1, 100); CHECK(tree::find(g, tree::id::patient) && !tree::find(g, tree::id::big_ones));  // one day is not enough
+  days_fed(g, tree::Feed::Fish, 6); CHECK(tree::find(g, tree::id::big_ones) && deepest(g) == 4);
+  days_fed(g, tree::Feed::None, 300); CHECK(tree::find(g, tree::id::big_ones) && tree::strength(g, tree::id::big_ones) > 0 && tree::strength(g, tree::id::big_ones) <= 5);  // fades, stays
+  Game odd = newborn(31); tree::feed(odd, tree::Feed::Drum); tree::feed(odd, tree::Feed::Cake);
+  CHECK(std::abs(int(odd.trait[1]) - newborn(31).trait[1]) <= 2);
+}
+static void full_tree() {
+  Game g = newborn(8); g.l.stage = Grown;
+  for (int f = int(tree::Feed::Apple); f < int(tree::Feed::Count); f++) days_fed(g, tree::Feed(f), 5);
+  CHECK(g.tree.n == tree::CAP);
+  for (int k = 0; k < 5; k++) CHECK(tree::find(g, k));
+  for (int i = 0; i < g.tree.n; i++) { const int p = tree::thing(g.tree.twig[i].thing).parent; if (g.tree.twig[i].day() && p < tree::TEMPER) CHECK(tree::find(g, p)); }
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(unpack(b, sizeof b, q, w) && !memcmp(&q.tree, &g.tree, sizeof g.tree));
+  srand(9); for (int k = 0; k < 2000; k++) { pack(g, 3, b); for (int i = 160; i < int(SAVE_SIZE); i++) b[i] = rand(); CHECK(unpack(b, sizeof b, q, w)); CHECK(q.tree.n <= tree::CAP); for (int i = 0; i < q.tree.n; i++) CHECK(q.tree.twig[i].thing < tree::id::Count); tree::day(q); tree::feed(q, tree::Feed::Fish); }
+}
+static void tree_travels() {  // what the server draws: the shown twigs, and nothing typed
+  Game g = island(); g.id = 77; tree::born(g);
+  char out[700]; const int n = tree_json(g, out, sizeof out);
+  int shown = 0; for (int i = 0; i < g.tree.n; i++) shown += g.tree.twig[i].day() > 0;
+  g.life = 0;  // the night the server files it under says which day of his life it was
+  CHECK(n == int(strlen(out)) && !strncmp(out, R"({"type":"tree","id":77,"day":1,"data":")", 38) && n == int(strlen(R"({"type":"tree","id":77,"day":1,"data":""})")) + shown * 8);
+  for (int i = 0; i < tree::CAP; i++) g.tree.twig[i] = {uint8_t(i), -100, uint16_t(1 << 14 | 0x3fff)};
+  g.tree.n = tree::CAP;
+  CHECK(tree_json(g, out, sizeof out) > 0 && strlen(out) < 600);
+  CHECK(strstr(out, "009c7fff") && tree_json(g, out, 100) == 0);
+  g.life = 20 * 86400; CHECK(tree_json(g, out, sizeof out) > 0 && strstr(out, "\"day\":21,"));
+  g.screen = Screen::Eggs; CHECK(tree_json(g, out, sizeof out) == 0);
+}
+static void garden_tree() {  // in the garden, as many branches as he has
+  Game g = island(); g.id = 77; tree::born(g); g.x = g.goal = 290;
+  Game bare = g; bare.tree.n = 0; Game more = g;
+  for (int i : {tree::id::cooking, tree::id::fishing, tree::id::painting, tree::id::kites, tree::id::flying, tree::id::sums})
+    more.tree.twig[more.tree.n++] = {uint8_t(i), 40, uint16_t(1 << 14 | 2)};
+  CHECK(tree::boughs(bare) == 0 && tree::boughs(g) >= 7 && tree::boughs(more) == tree::boughs(g) + 6);
+  auto apart = [&](const Game &of) { auto a = pic(of), b = pic(bare); int n = 0; for (size_t i = 0; i < a.size(); i++) n += a[i] != b[i]; return n; };
+  CHECK(apart(g) > 30 && apart(more) > apart(g) + 20);
+}
+static void old_saves() {  // PE5
+  Game g = island(); g.id = 99; g.life = 20 * 86400; g.l.stage = Grown; g.trait[0] = 40; g.trait[1] = -70; g.trait[2] = 5; g.habit[int(Act::Fire)] = 60; g.fond[int(Hobby::Kite)] = 30;
+  g.l.hobby[int(Hobby::Guitar)] = 9; g.l.friends[0] = 4; g.l.close[0] = 5; g.caught = 12;
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); b[0] = 8; Game q; int64_t w; CHECK(unpack(b, 160, q, w) && q.touched);
+  CHECK(!memcmp(q.trait, g.trait, 3) && q.habit[int(Act::Fire)] == 60 && q.fond[int(Hobby::Kite)] == 30 && q.l.hobby[int(Hobby::Guitar)] == 9 && q.l.friends[0] == 4 && q.l.close[0] == 5);
+  CHECK(tree::strength(q, 0) == 40 && tree::strength(q, 1) == -70 && tree::strength(q, tree::id::fire) == 60 && tree::strength(q, tree::id::kites) == 30 && tree::strength(q, tree::id::guitar) == 45);
+  CHECK(tree::find(q, tree::id::fishing) && tree::find(q, tree::id::friends) && tree::find(q, tree::id::places));
+  CHECK(!strcmp(tree::why(*tree::find(q, tree::id::fire)), "from before the tree") && tree::find(q, tree::id::fire)->day() == 21);
+  const size_t LEN[] = {16, 40, 48, 64, 80, 136, 144, 160};
+  for (int v = 1; v <= 8; v++) { pack(g, 3, b); b[0] = v; Game r; CHECK(unpack(b, LEN[v - 1], r, w)); CHECK(r.screen == Screen::Island && tree::find(r, 0)); }
+  Game again; pack(q, 4, b); CHECK(b[0] == 9 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
 }
 int main() {
   claude(); colleague();
@@ -1338,5 +1475,6 @@ int main() {
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
+  born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   puts("all tests passed");
 }

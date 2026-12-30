@@ -252,7 +252,7 @@ static void hub_tick() {
       net_hub_say("{\"type\":\"was_set\"}");
     } else if (m.kind == HubMsg::WantSave) {
       static uint8_t b[SAVE_SIZE];
-      static char out[400];
+      static char out[2 * SAVE_SIZE + 40];
       pack(g, rtc_read(), b);
       if (save_json(b, sizeof b, out, sizeof out)) net_hub_say(out);
     } else if (m.kind == HubMsg::Come) {
@@ -275,6 +275,8 @@ static void hub_tick() {
   if (diary_watch(diary, tells, g, t)) set_blob("diary", &diary, sizeof diary);
   static char out[360];
   if (pet_json(g, {in.battery, esp_app_get_description()->version, &S, -1}, out, sizeof out)) net_hub_pet(out, cfg_at);
+  static char tree[600];
+  if (tree_json(g, tree, sizeof tree)) net_hub_tree(tree);
   const int n = news_json(diary, t, out, 240);
   net_hub_news(n ? diary.e[0].n : 0, out);
 }

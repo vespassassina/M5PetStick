@@ -1,6 +1,6 @@
 # Who he is
 
-Proposed 2026-12-30. Nothing here is built. What I assumed is marked **(A)**.
+Proposed 2026-12-30. Built without AI as Sprint 21, see [Built](#built). What I assumed is marked **(A)**.
 
 ## What for
 No two are alike. After a month you know what he is like, and so does he. You can open his tree and see how he got there.
@@ -67,8 +67,8 @@ On the stick: a small tree in the garden with as many branches as he has **(A)**
 - PE6 AI off: the tree grows to depth 4.
 
 ## How
-- `core/self.h/.cpp`: one table of about 120 things, each with its parent and what feeds it. Pure logic, tested on the Mac.
-- Saved: up to 64 twigs at 4 bytes, about 260 bytes, in the next save version. When full, the weakest makes room; the server remembers it.
+- `core/twigs.def`: one table of 149 things, each with its parent and what feeds it, read by the stick and the Hub. `core/tree.cpp` grows it. Pure logic, tested on the Mac.
+- Saved: up to 64 twigs at 4 bytes, about 280 bytes with the day's counts, in save version 9. When full, the weakest makes room; the server remembers it.
 - `liking()` in `core/game.cpp` is where he chooses today. It asks the tree from then on. The old habits are read into it once.
 
 ## Not doing
@@ -78,3 +78,19 @@ On the stick: a small tree in the garden with as many branches as he has **(A)**
 ## Open
 1. Can you name things he should love? Default: no, but what you do with him steers it.
 2. Is the tree in his garden on the stick? Default: yes.
+
+## Built
+Sprint 21, 2026-12-30. Tested on the Mac and against a local Hub. Not yet on a stick.
+
+- The tree on the stick: born from his number, grown by what he does, slow to turn, fades, 64 twigs, depth 4. Older pets get their traits, habits, hobbies and friends read into it once.
+- It changes what he picks to do in his free time and at home.
+- A small tree in the garden.
+- The Hub: one tree a night, kept for good; `/p/<name>/tree` with flowers, thorns, why, since when, the picture of that day, a slider, past pets' trees. The slider shows the last night at or before the day you pick.
+
+Not built:
+
+- AI: deeper leaves, the director, pruning.
+- What he says, which emote, how fast he comes, where he asks to go, what he orders or buys.
+- Friends closer by shared likes, trips chosen by temper, posts from the tree, children taking limbs from each parent.
+- Chatty and tidy turn, but change nothing yet.
+- A why is the thing that feeds the twig. It is not matched against the news entry by entry.
