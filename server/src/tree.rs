@@ -304,7 +304,7 @@ fn draw(app: &App, h: &HomeRow, slug: &str, pet: Option<i64>, d: Option<usize>) 
         body.push_str(&format!(r#"<div class="cards">{others}</div>"#));
     }
     body.push_str(SLIDE);
-    Ok(pet_page(h, &name, &body))
+    Ok(pet_page(h, pets.first(), &name, &of(now_gen), &body))
 }
 
 #[cfg(test)]

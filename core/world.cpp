@@ -250,7 +250,7 @@ void abroad(Canvas &c, const Game &g, const Input &in) {  // there, and the way 
   falling(c, g, in, -100);
   if (g.heart > 0) heart(c, px, py - 44 - int((1.5f - g.heart) * 8));
   else if (in.mail && g.asleep && in.claude != Claude::Waiting) envelope(c, px - 34, 40);
-  else if (in.mail && !ask) { bubble(c, px + 18, 14, 26, 22); envelope(c, px + 30, 25); }
+  else if (in.mail && !ask) { const int my = std::max(14, c.under + 1); bubble(c, px + 18, my, 26, 22); envelope(c, px + 30, my + 11); }
   if (ask) which_way(c, g, o.n);
 }
 }  // namespace draw

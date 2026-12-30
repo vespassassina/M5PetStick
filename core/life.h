@@ -46,6 +46,7 @@ enum class Scene : uint8_t;
 int stage(const Game &g);
 Kin kin(const Game &g);
 bool can(const Game &g, const Input &in, Go what);   // is it in the bottom button's row
+uint32_t grown_into(const Game &g);  // bit by Go: his, today or not. Told to the Hub
 int row(const Game &g, const Input &in, Go *out);    // that row, returns how many
 uint16_t today(const Game &g, const Input &in);      // a number for each date, never 0; his own days if the clock was never set
 int answer(const Game &g);                           // of the sum on the board

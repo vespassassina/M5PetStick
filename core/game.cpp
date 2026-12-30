@@ -802,7 +802,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.asleep) goodbye(g);
   const bool leaves = g.guest > 0 && g.guest <= dt;
   if (leaves) goodbye(g);
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t, &g.toy_t, &g.pet_t}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t, &g.toy_t, &g.pet_t, &g.sweep}) *v = std::max(0.f, *v - dt);
   if (leaves) { g.heart = 1.5f; if (!night) say(g, Sound::Happy); }
   g.full = std::max(0.f, g.full - .4f * dt);
   letters(g, in, g.asleep || night || g.nap);
@@ -826,12 +826,19 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   } else if (a && in.mail && g.tools == 0) {
     open_mail(g);
   } else if (a || b) {
-    if (g.tools == 0 || g.going) g.going = g.sub = false;
+    uint8_t &item = g.item[int(g.tool)];
+    const int last = ITEMS[int(g.tool)] - 1;
+    if (g.tools == 0 || g.going) g.going = g.sub = g.back = false, g.sweep = 0;
     else if (b) {
-      if (g.sub) g.item[int(g.tool)] = uint8_t((g.item[int(g.tool)] + 1) % ITEMS[int(g.tool)]);
-      else g.tool = Tool((int(g.tool) + 1) % 3);
-    } else if (!g.sub) g.sub = true;
-    else use(g);
+      if (!g.sub) g.tool = Tool((int(g.tool) + 1) % 3);
+      else if (g.back) g.back = false, item = 0;
+      else if (item == last) g.back = true;  // round to the arrow
+      else item++;
+    } else if (!g.sub || g.back) {  // in, or back out
+      g.sub = !g.sub;
+      g.back = false;
+      g.sweep = SWEEP;
+    } else use(g);
     g.tools = 3;
   }
   if (in.shake && g.emote_t <= 0 && !g.asleep) react(g, Event::Shaken);

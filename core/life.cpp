@@ -16,22 +16,34 @@ uint16_t today(const Game &g, const Input &in) {
   return uint16_t(std::max(0, in.now.y - 2000) * 372 + in.now.mo * 31 + in.now.d);
 }
 
-bool can(const Game &g, const Input &in, Go what) {
+static bool knows(const Game &g, Go what) {  // grown into it, whatever the day
   const int s = stage(g);
   switch (what) {
-    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: return true;
-    case Go::School: return (s == Pupil || s == Teen) && g.l.lesson != today(g, in);
-    case Go::Party: return true;
-    case Go::Date: return g.l.sweet != NOBODY && !g.l.wed && g.l.dates < DATES && g.l.date_day != today(g, in) && g.guest <= 0;
+    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: return true;
+    case Go::School: return s == Pupil || s == Teen;
+    case Go::Date: return g.l.sweet != NOBODY && !g.l.wed && g.l.dates < DATES;
     case Go::Garden: case Go::Kite: return s >= Toddler;
     case Go::Paint: case Go::Guitar: return s >= Pupil;
-    case Go::Stars: return s >= Teen && dark(in);
+    case Go::Stars: case Go::Trip: return s >= Teen;
     case Go::Fly: return s >= Grown;
-    case Go::Trip: return s >= Teen;
     case Go::Space: return g.l.ship;
-    case Go::Album: return in.photos > 0;
     default: return false;
   }
+}
+bool can(const Game &g, const Input &in, Go what) {
+  if (what == Go::Album) return in.photos > 0;
+  if (!knows(g, what)) return false;
+  switch (what) {
+    case Go::School: return g.l.lesson != today(g, in);
+    case Go::Date: return g.l.date_day != today(g, in) && g.guest <= 0;
+    case Go::Stars: return dark(in);
+    default: return true;
+  }
+}
+uint32_t grown_into(const Game &g) {
+  uint32_t has = 0;
+  for (int i = 1; i < int(Go::Count); i++) if (knows(g, Go(i))) has |= 1u << i;
+  return has;
 }
 int row(const Game &g, const Input &in, Go *out) {
   int n = 0;

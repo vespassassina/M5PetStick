@@ -18,6 +18,12 @@ for i, f in enumerate(frames):
         line = b"".join(row[x * 3:x * 3 + 3] * S for x in range(240))
         img[y0 + y][x0 * 3:x0 * 3 + len(line)] = line
 def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
-open(dst, "wb").write(b"\x89PNG\r\n\x1a\n"
+def save(path, W, H, img):
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n"
     + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
     + chunk(b"IDAT", zlib.compress(b"".join(b"\0" + bytes(r) for r in img))) + chunk(b"IEND", b""))
+save(dst, W, H, img)
+if len(sys.argv) == 1:  # the icons of the menus, for the Hub's guide
+    head, data = open(src + "/guide.sheet", "rb").read().split(b"\n", 1)
+    w, h = (int(n) for n in head.split()[1:3])
+    save("server/src/guide.png", w, h, [data[y * w * 3:(y + 1) * w * 3] for y in range(h)])

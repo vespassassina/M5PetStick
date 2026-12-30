@@ -67,8 +67,8 @@ The pet is whole with no network. Friends add, never gate.
 ## Controls
 | Do | Get |
 |---|---|
-| B | Next tool: apple, hand, ball |
-| A | Use it |
+| B | Next tool: apple, hand, ball. In its row: the next thing, after the last the arrow |
+| A | Opens the tool's row, then does the thing. On the arrow, goes back |
 | C | Next thing to do together, only what he can do now, five in view. A does it |
 | A when there is an envelope | Opens the mail. Any button turns the page, the last one closes it |
 | A when the bobber dips | Three pulls land the fish. B or C stops |
@@ -98,6 +98,8 @@ Two QR codes: join the stick, then open the page. The page follows the root `DES
 - One bubble at a time. Strongest want wins.
 - Icons 11 to 13 px, readable at arm's length.
 - Tool row: navy plate, yellow frame on the chosen one.
+- A tool's row slides in from the right over the tools, an arrow first. Back slides it off, 0.25 s.
+- Nothing he says is drawn under a menu: bubbles move down.
 - The pet is the brightest thing on screen, day or night.
 - Sound: sweeps, never single beeps. Rising asks or is glad, falling is sad or tired. Pip in the middle, Ember low, Bubble high. Silent asleep.
 - Indoors at night: dim blue, warm near the fire. The fire is the only thing that moves when it sleeps.

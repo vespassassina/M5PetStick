@@ -1,6 +1,7 @@
 // Writes preview frames as PPM.
 #include "../core/photo.h"
 #include "../core/emote.h"
+#include "../core/draw.h"
 #include "../core/game.h"
 #include "../core/qr.h"
 #include <cstdio>
@@ -26,7 +27,22 @@ static Game at(int species, float x) {  // a content pet
   g.hunger = g.energy = g.fun = g.love = 10;
   return g;
 }
+static void sheet() {  // the menus' icons, which png.py hands to the Hub
+  draw::Canvas c{fb};
+  draw::guide_sheet(c);
+  const int w = 10 * draw::GUIDE_W, h = 4 * draw::GUIDE_H;
+  FILE *f = fopen("sim/out/guide.sheet", "wb");
+  fprintf(f, "P6 %d %d 255\n", w, h);
+  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+    const uint16_t p = fb[y * W + x];
+    unsigned char c[3] = {(unsigned char)((p >> 11) * 255 / 31), (unsigned char)((p >> 5 & 63) * 255 / 63),
+                          (unsigned char)((p & 31) * 255 / 31)};
+    fwrite(c, 1, 3, f);
+  }
+  fclose(f);
+}
 int main() {
+  sheet();
   Game g;
   Input day, night;
   night.hour = 23;
@@ -245,6 +261,14 @@ int main() {
       shot(g, day, (what + std::to_string(k++)).c_str());
     };
     for (int t = 0; t < 3; t++) put(Tool(t), 1, 0, "menu-", true);
+    for (float left : {SWEEP * .66f, SWEEP * .33f}) {  // a tool's row sliding in over the tools
+      g = at(1, 360); g.zoom = 1; g.t = 3.3f; g.tools = 3; g.sub = true; g.sweep = left; shot(g, day, ("slide-in" + std::to_string(k++)).c_str());
+    }
+    g = at(1, 360); g.zoom = 1; g.t = 3.3f; g.tools = 3; g.sub = g.back = true; shot(g, day, "menu-back");
+    for (float z : {0.f, 1.f}) {  // the menu never hides what he says
+      g = at(1, 360); g.zoom = z; g.t = 3.3f; g.tools = 3; emote(g, Emote::Sweat, "hello you"); g.front = true; shot(g, day, ("menu-says" + std::to_string(k++)).c_str());
+      g.sub = true; shot(g, day, ("menu-says" + std::to_string(k++)).c_str());
+    }
     for (int i = 0; i < ITEMS[0]; i++) put(Tool::Apple, i, 0, "item-", false);
     for (int i = 0; i < ITEMS[1]; i++) put(Tool::Hand, i, 0, "item-", false);
     for (int i = 1; i < ITEMS[2]; i++) put(Tool::Ball, i, 4, "item-", false);

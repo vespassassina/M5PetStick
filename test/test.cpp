@@ -1182,6 +1182,9 @@ static void hub() {  // Sprint 13: what the server hears
   CHECK(strstr(out, "\"bright\":2,\"sound\":1,\"sleep\":60,\"claude\":0") && !strstr(out, "cfg_age"));
   CHECK(pet_json(g, {83, "1.1.0", &s, 7}, out, sizeof out) > 0 && strstr(out, "\"cfg_age\":7"));
   CHECK(pet_json(g, k, out, 20) == 0);
+  auto has = [&](const Game &p, Go w) { CHECK(pet_json(p, k, out, sizeof out) > 0); const char *at = strstr(out, "\"has\":"); CHECK(at); return (atol(at + 6) >> int(w)) & 1; };
+  CHECK(has(g, Go::Door) && has(g, Go::Party) && !has(g, Go::Garden) && !has(g, Go::Fly));  // S9: what his menu holds
+  { Game big = g; big.life = 40 * 86400.0; CHECK(has(big, Go::Garden) && has(big, Go::Fly) && has(big, Go::Stars) && !has(big, Go::School) && !has(big, Go::Space)); big.l.ship = 1; CHECK(has(big, Go::Space)); }
   g.screen = Screen::Eggs; CHECK(pet_json(g, k, out, sizeof out) == 0);
 
   HubMsg m; auto hear = [&](const char *j) { return read_hub(j, strlen(j), m); };
@@ -1262,8 +1265,28 @@ static void menus() {  // S7.1, S7.2
   press(g, false); CHECK(g.item[0] == 1 && g.tool == Tool::Apple && pic(g) != first);
   press(g, true); CHECK(apple_count(g) == 1 && g.apples[0].kind == 1);
   run(g, {}, 4); CHECK(!g.tools); press(g, true); CHECK(!g.sub); press(g, true); CHECK(g.sub && g.item[0] == 1);  // the thing used last
-  for (int k = 0; k < ITEMS[0]; k++) press(g, false);
+  for (int k = 0; k <= ITEMS[0]; k++) press(g, false);  // once round, past the arrow
   CHECK(g.item[0] == 1);
+  // S7.5 a tool's things slide over the row, and the arrow before them slides back
+  auto top = [](const std::vector<uint16_t> &p) { return std::vector<uint16_t>(p.begin(), p.begin() + W * 32); };
+  g = island(); press(g, true); run(g, {}, .5f); const auto row_of_tools = top(pic(g));
+  press(g, true); CHECK(g.sub && g.sweep > 0); const auto half = top(pic(g));
+  run(g, {}, .5f); CHECK(g.sweep == 0); const auto things = top(pic(g));
+  CHECK(half != things && half != row_of_tools && things != row_of_tools);
+  { Game plain = g; plain.sub = false; const auto a = pic(g), b = pic(plain); CHECK(std::equal(a.begin() + W * 32, a.end(), b.begin() + W * 32)); }  // one row, not two
+  for (int k = 0; k < ITEMS[0]; k++) press(g, false);
+  CHECK(g.back && g.sub); CHECK(top(pic(g)) != things);
+  press(g, true); CHECK(!g.sub && !g.back && g.tools > 0 && g.sweep > 0 && apple_count(g) == 0);
+  CHECK(top(pic(g)) != row_of_tools);  // still sliding away
+  run(g, {}, .5f); CHECK(top(pic(g)) == row_of_tools);
+  press(g, true); CHECK(g.sub && !g.back && g.item[0] == ITEMS[0] - 1);
+  press(g, false); CHECK(g.back); run(g, {}, 4); press(g, false); CHECK(!g.sub && !g.back && g.sweep == 0);
+  // S7.6 what he says is never under the menu
+  for (float zoom : {0.f, 1.f}) for (bool going : {false, true}) {
+    g = island(); g.zoom = zoom; g.tools = 3; g.going = going; Game quiet = g; emote(g, Emote::Sweat, "hello"); quiet.emote_t = g.emote_t; quiet.says[0] = 0; quiet.emote = Emote::None;
+    Game mute = g; mute.emote_t = 0;
+    CHECK(top(pic(g)) == top(pic(mute)) && pic(g) != pic(mute));
+  }
   for (int t = 0; t < 3; t++) {  // every thing looks different
     std::vector<std::vector<uint16_t>> seen;
     for (int i = 0; i < ITEMS[t]; i++) {
