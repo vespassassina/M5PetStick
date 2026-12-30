@@ -416,7 +416,7 @@ static void go(Game &g, Go what, Input i) { g.going = true; g.pick = what; g.too
 static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
 static void bottom() {  // the third button: what you two do
   Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
-  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Village); tap(g); CHECK(g.pick == Go::Door);
+  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Village); tap(g); CHECK(g.pick == Go::Play); tap(g); CHECK(g.pick == Go::Door);
   auto a = pic(g); g.pick = Go::Boat; CHECK(a != pic(g)); g.going = false; CHECK(a != pic(g));
   g = island(); tap(g); const Tool was = g.tool; press(g, false); CHECK(!g.going && g.tool == was); press(g, false); CHECK(g.tool != was);
   // the house, both ways
@@ -1793,6 +1793,40 @@ static void brain_guard() {  // SV7: 1000 broken/hostile directives: none crashe
   }
   CHECK(g.shop.shells == 50 && g.hunger == 40);
 }
+static void games_and_wheels() {  // GA4, GA7: 3 games + 3 rides, one-hand & autonomous, exit anytime, 1-3 shells capped 10/day
+  Game g = island(); g.id = 88; g.l.stage = Teen; g.life = 8 * 86400; g.shop.shells = 0;
+  Input day; day.hour = 12; day.dated = true; day.now = {12, 0, 15, 6, 2026};
+  // GA7: start Catch, exit mid-round with C -> needs and scene intact
+  arcade::start(g, arcade::Catch);
+  CHECK(g.scene == Scene::Arcade);
+  run(g, day, 5.f);
+  tap(g, day);  // C exits at any second!
+  CHECK(g.scene == Scene::None);
+  // Complete Catch, Hop, Runner -> earns shells, no losing
+  for (arcade::Kind k : {arcade::Catch, arcade::Hop, arcade::Runner}) {
+    arcade::start(g, k);
+    g.arcade.score = 15;
+    run(g, day, 61.f);
+    CHECK(g.scene == Scene::None);
+  }
+  CHECK(g.arcade_shells == 9 && g.arcade_best[0] >= 15 && g.arcade_best[1] >= 15 && g.arcade_best[2] >= 15);
+  // 10/day shell cap on arcade
+  arcade::start(g, arcade::Catch); g.arcade.score = 15; run(g, day, 61.f);
+  CHECK(g.arcade_shells == 10);
+  // GA4: all 3 rides move smoothly with no button pressed, and scooter headlight turns on at night
+  for (ride::Wheel w : {ride::Skateboard, ride::Bicycle, ride::Scooter}) {
+    CHECK(ride::unlocked(g, w));
+    ride::start(g, w);
+    run(g, day, 3.f);
+    CHECK(g.scene == Scene::Ride && g.ride.dist > 100.f);
+    tap(g, day);  // exit anytime with C
+    CHECK(g.scene == Scene::None);
+  }
+  Input dusk = day; dusk.hour = 20;
+  ride::start(g, ride::Scooter);
+  run(g, dusk, 1.f);
+  CHECK(g.ride.headlight);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1803,6 +1837,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); village_life(); brain_guard();
+  shop_shells(); shop_buy_and_wear(); village_life(); brain_guard(); games_and_wheels();
   puts("all tests passed");
 }

@@ -19,7 +19,8 @@ uint16_t today(const Game &g, const Input &in) {
 static bool knows(const Game &g, Go what) {  // grown into it, whatever the day
   const int s = stage(g);
   switch (what) {
-    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: case Go::Shop: case Go::Village: return true;
+    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: case Go::Shop: case Go::Village: case Go::Play: return true;
+    case Go::Ride: return s >= Pupil;
     case Go::Wardrobe: return g.shop.owned != 0;
     case Go::School: return s == Pupil || s == Teen;
     case Go::Date: return g.l.sweet != NOBODY && !g.l.wed && g.l.dates < DATES;
@@ -41,6 +42,7 @@ bool can(const Game &g, const Input &in, Go what) {
     case Go::Holiday: return journey::can_start(g, in);
     case Go::Wardrobe: return g.inside && g.shop.owned != 0;
     case Go::Village: return !pet_night(in.hour) && in.sky != Sky::Storm;
+    case Go::Ride: return in.sky != Sky::Storm;
     default: return true;
   }
 }
@@ -399,6 +401,8 @@ void run_errand(Game &g, float dt) {
     case Go::Shop: if (reach(g, false, STALL, 45, dt)) begin_scene(g, Scene::Shop); break;
     case Go::Wardrobe: if (reach(g, true, BED - 36, 45, dt)) begin_scene(g, Scene::Wardrobe); break;
     case Go::Village: if (reach(g, false, VILLAGE_GATE, 45, dt)) street::enter(g); break;
+    case Go::Play: arcade::start(g, arcade::Catch); break;
+    case Go::Ride: ride::start(g, ride::Skateboard); break;
     default: g.errand = Go::None;
   }
 }
@@ -465,6 +469,8 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   else if (g.scene == Scene::Shop) stall_scene(g, in, a, b, c);
   else if (g.scene == Scene::Wardrobe) wardrobe_scene(g, a, b, c);
   else if (g.scene == Scene::Village) street::update(g, in, dt, a, b, c);
+  else if (g.scene == Scene::Arcade) arcade::update(g, in, dt, a, b, c);
+  else if (g.scene == Scene::Ride) ride::update(g, in, dt, a, b, c);
   else space(g, dt, b, c);
   return true;
 }

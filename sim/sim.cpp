@@ -319,4 +319,15 @@ int main() {
     Input dusk = day; dusk.hour = 19;
     shot(g, dusk, "village-dusk");
   }
+  // Sprint 17: 3 games (Catch, Hop, Runner) and 3 rides (Skateboard, Bicycle, Scooter at dusk)
+  {
+    g = at(1, 360); g.l.stage = Teen; g.life = 8 * 86400;
+    arcade::start(g, arcade::Catch); g.fade = 0; g.arcade.score = 7; shot(g, day, "arcade-catch");
+    arcade::start(g, arcade::Hop); g.fade = 0; g.arcade.score = 12; shot(g, day, "arcade-hop");
+    arcade::start(g, arcade::Runner); g.fade = 0; g.arcade.obj[0] = {140, 108, 90, 1, true}; g.arcade.score = 5; shot(g, day, "arcade-runner");
+    ride::start(g, ride::Skateboard); g.fade = 0; g.ride.trick = .5f; g.ride.y = 84; shot(g, day, "ride-skate");
+    ride::start(g, ride::Bicycle); g.fade = 0; g.ride.bell = .5f; shot(g, day, "ride-bike");
+    Input dusk = day; dusk.hour = 20;
+    ride::start(g, ride::Scooter); g.fade = 0; g.ride.headlight = true; shot(g, dusk, "ride-scooter");
+  }
 }
