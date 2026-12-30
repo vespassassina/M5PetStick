@@ -1,12 +1,14 @@
 //! What anyone at home may look at: the Hub, a pet's blog, its slideshow.
 
 use crate::app::{App, HomeRow};
+use crate::diary;
 use crate::html::{esc, icon, icon_link, page};
-use crate::store::{now, Picture};
+use crate::store::{now, Home, News, Pet, Picture};
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
-use std::collections::HashMap;
+use chrono::{Datelike, NaiveDate};
+use std::collections::{BTreeMap, HashMap};
 
 fn missing() -> Response {
     (StatusCode::NOT_FOUND, page("Nobody here", "", "")).into_response()
@@ -83,68 +85,161 @@ pub async fn hub(State(app): State<App>) -> Html<String> {
     page("Hub", &icon_link("/system", "cog", "System"), &body)
 }
 
-fn post(app: &App, slug: &str, p: &Picture) -> String {
+const ALBUMS: [&str; 3] = ["adventures", "friends", "discoveries"];
+
+/// The top of his two pages: who he is, what he is doing, and the way between them.
+fn profile(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pictures: &[Picture], on_pictures: bool) -> String {
+    let slug = &h.slug;
+    let face = match pictures.first() {
+        Some(p) => format!(r#"<img class="face" src="/p/{slug}/pic/{}.png" alt="">"#, p.id),
+        None => r#"<div class="face nothing">·</div>"#.into(),
+    };
+    let (stage, doing) = pet.map_or(("", ""), |p| (p.stage.as_str(), p.state["doing"].as_str().unwrap_or("")));
+    let badge = if stage.is_empty() { String::new() } else { format!(r#"<span class="badge badge-accent">{}</span>"#, esc(stage)) };
+    let tab = |here: bool, path: &str, picture: &str, word: &str| {
+        let here = if here { " aria-current=\"page\"" } else { "" };
+        format!(r#"<a class="btn btn-ghost" href="/p/{slug}{path}"{here}>{}{word}</a>"#, icon(picture))
+    };
     format!(
-        r#"<article class="card{}"><img class="picture" src="/p/{slug}/pic/{}.png" alt="{}" loading="lazy"><p>{}</p><small>{}{}{}</small></article>"#,
-        if p.hidden { " hidden-one" } else { "" },
-        p.id,
-        esc(&p.line),
-        esc(&p.line),
-        esc(&p.place),
-        if p.place.is_empty() { "" } else { " · " },
-        when(app, p.at),
+        r#"<section class="who">{face}<div><div class="row">{}<h2>{}</h2>{badge}</div><small>{}</small></div></section><nav class="tabs center">{}{}</nav>"#,
+        dot(app, h),
+        esc(name),
+        esc(doing),
+        tab(!on_pictures, "", "book", "Diary"),
+        tab(on_pictures, "/pics", "grid", "Pictures"),
     )
 }
 
-const ALBUMS: [&str; 3] = ["adventures", "friends", "discoveries"];
+/// Three of a day's pictures; the rest are on the Pictures page.
+fn strip(slug: &str, pictures: &[&Picture]) -> String {
+    if pictures.is_empty() {
+        return String::new();
+    }
+    let mut out = format!(r#"<div class="strip strip-{}">"#, pictures.len().min(3));
+    for p in pictures.iter().take(3) {
+        let words = esc(&p.line);
+        out.push_str(&format!(r#"<a href="/p/{slug}/show#p{0}"><img class="picture" src="/p/{slug}/pic/{0}.png" alt="{words}" title="{words}" loading="lazy"></a>"#, p.id));
+    }
+    out.push_str("</div>");
+    out
+}
 
-pub async fn blog(State(app): State<App>, Path(slug): Path<String>, Query(q): Query<HashMap<String, String>>) -> Response {
-    let Some(h) = shown(&app, &slug) else { return missing() };
-    let album = q.get("album").map(String::as_str).filter(|a| ALBUMS.contains(a));
-    let out = (|| -> crate::store::Res<Html<String>> {
-        let home = app.home(h.id)?;
-        let pets = home.pets()?;
-        let now_gen = pets.first().map_or(0, |p| p.gen);
-        let name = pets.first().map_or_else(|| h.slug.clone(), |p| p.name.clone());
-        let pictures = home.pictures(album)?;
-        let news = home.history("", 40)?;
-        let tab = |a: Option<&str>, word: &str| {
-            let href = a.map_or(format!("/p/{slug}"), |a| format!("/p/{slug}?album={a}"));
-            let here = if a == album { " aria-current=\"page\"" } else { "" };
-            format!(r#"<a class="btn btn-ghost" href="{href}"{here}>{word}</a>"#)
-        };
-        let mut body = format!(r#"<div class="tabs">{}"#, tab(None, "All"));
-        body.push_str(&tab(Some("adventures"), "Adventures"));
-        body.push_str(&tab(Some("friends"), "Friends"));
-        body.push_str(&tab(Some("discoveries"), "Discoveries"));
-        body.push_str(r#"</div><div class="feed">"#);
-        // Pictures and the days' lines, newest first.
-        let mut feed: Vec<(i64, String)> =
-            pictures.iter().filter(|p| !p.hidden && p.gen == now_gen).map(|p| (p.at, post(&app, &slug, p))).collect();
-        if album.is_none() {
-            for n in news.iter().filter(|n| n.gen == now_gen && !n.line.is_empty() && n.what != "snap") {
-                feed.push((n.at, format!(r#"<article class="card"><p>{}</p><small>{}</small></article>"#, esc(&n.line), when(&app, n.at))));
-            }
-        }
-        feed.sort_by_key(|f| std::cmp::Reverse(f.0));
-        body.extend(feed.into_iter().map(|f| f.1));
-        for past in pets.iter().skip(1) {
-            body.push_str(&format!(r#"<details class="card"><summary>{} {}</summary><div class="feed">"#, icon("star"), esc(&past.name)));
-            body.extend(pictures.iter().filter(|p| !p.hidden && p.gen == past.gen).map(|p| post(&app, &slug, p)));
-            body.push_str("</div></details>");
-        }
-        body.push_str("</div>");
-        let nav = icon_link(&format!("/p/{slug}/show"), "play", "Slideshow") + &icon_link(&format!("/h/{slug}"), "cog", "System");
-        Ok(page(&name, &nav, &body))
-    })();
+/// One post a day, newest first.
+fn days(app: &App, slug: &str, news: &[News], pictures: &[Picture]) -> String {
+    let mut all: BTreeMap<NaiveDate, (Vec<&News>, Vec<&Picture>)> = BTreeMap::new();
+    for n in news.iter().rev() {
+        all.entry(app.local(n.at).date_naive()).or_default().0.push(n);
+    }
+    for p in pictures {
+        all.entry(app.local(p.at).date_naive()).or_default().1.push(p);
+    }
+    let mut out = String::new();
+    for (day, (rows, shots)) in all.iter().rev() {
+        let Some(entry) = diary::write(i64::from(day.num_days_from_ce()), rows, shots.len()) else { continue };
+        out.push_str(&format!(
+            r#"<article class="card"><small>{day}</small><h3>{}</h3>{}<p>{}</p></article>"#,
+            esc(&entry.title),
+            strip(slug, shots),
+            esc(&entry.text),
+        ));
+    }
+    out
+}
+
+/// His pets, their pictures that may be seen, and the name on top.
+fn gathered(home: &Home, slug: &str) -> crate::store::Res<(Vec<Pet>, Vec<Picture>, String)> {
+    let pets = home.pets()?;
+    let mut pictures = home.pictures(None)?;
+    pictures.retain(|p| !p.hidden);
+    let name = pets.first().map_or_else(|| slug.to_string(), |p| p.name.clone());
+    Ok((pets, pictures, name))
+}
+
+fn pet_page(h: &HomeRow, name: &str, body: &str) -> Html<String> {
+    let slug = &h.slug;
+    let nav = icon_link(&format!("/p/{slug}/show"), "play", "Slideshow") + &icon_link(&format!("/h/{slug}"), "cog", "System");
+    page(name, &nav, body)
+}
+
+fn answer(h: &HomeRow, out: crate::store::Res<Html<String>>) -> Response {
     match out {
         Ok(p) => p.into_response(),
         Err(e) => page(&h.slug, "", &format!(r#"<div class="alert alert-danger" data-broken>{}</div>"#, esc(&e.to_string()))).into_response(),
     }
 }
 
+pub async fn blog(State(app): State<App>, Path(slug): Path<String>) -> Response {
+    let Some(h) = shown(&app, &slug) else { return missing() };
+    let out = (|| -> crate::store::Res<Html<String>> {
+        let home = app.home(h.id)?;
+        let (pets, pictures, name) = gathered(&home, &slug)?;
+        let now_gen = pets.first().map_or(0, |p| p.gen);
+        let mine: Vec<Picture> = pictures.iter().filter(|p| p.gen == now_gen).cloned().collect();
+        // Enough for some weeks of a busy pet.
+        let mut news = home.history("", 600)?;
+        news.retain(|n| n.gen == now_gen);
+        let mut body = profile(&app, &h, pets.first(), &name, &mine, false);
+        body.push_str(r#"<div class="feed">"#);
+        body.push_str(&days(&app, &slug, &news, &mine));
+        for past in pets.iter().skip(1) {
+            let theirs: Vec<&Picture> = pictures.iter().filter(|p| p.gen == past.gen).collect();
+            body.push_str(&format!(r#"<details class="card"><summary>{} {}</summary><div class="grid">{}</div></details>"#, icon("star"), esc(&past.name), tiles(&app, &slug, &theirs)));
+        }
+        body.push_str("</div>");
+        Ok(pet_page(&h, &name, &body))
+    })();
+    answer(&h, out)
+}
+
+fn tiles(app: &App, slug: &str, pictures: &[&Picture]) -> String {
+    pictures
+        .iter()
+        .map(|p| {
+            let words = esc(&p.line);
+            let place = if p.place.is_empty() { String::new() } else { format!("{} · ", esc(&p.place)) };
+            format!(
+                r#"<a href="/p/{slug}/show#p{0}" title="{words} · {place}{1}"><img class="picture" src="/p/{slug}/pic/{0}.png" alt="{words}" loading="lazy"></a>"#,
+                p.id,
+                when(app, p.at),
+            )
+        })
+        .collect()
+}
+
+pub async fn pictures(State(app): State<App>, Path(slug): Path<String>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let Some(h) = shown(&app, &slug) else { return missing() };
+    let album = q.get("album").map(String::as_str).filter(|a| ALBUMS.contains(a));
+    let out = (|| -> crate::store::Res<Html<String>> {
+        let home = app.home(h.id)?;
+        let (pets, pictures, name) = gathered(&home, &slug)?;
+        let now_gen = pets.first().map_or(0, |p| p.gen);
+        let own: Vec<Picture> = pictures.iter().filter(|p| p.gen == now_gen).cloned().collect();
+        let mut body = profile(&app, &h, pets.first(), &name, &own, true);
+        let chip = |a: Option<&str>, word: &str| {
+            let href = a.map_or(format!("/p/{slug}/pics"), |a| format!("/p/{slug}/pics?album={a}"));
+            let here = if a == album { " aria-current=\"page\"" } else { "" };
+            format!(r#"<a class="btn btn-ghost" href="{href}"{here}>{word}</a>"#)
+        };
+        body.push_str(r#"<nav class="tabs center">"#);
+        body.push_str(&chip(None, "All"));
+        body.push_str(&chip(Some("adventures"), "Adventures"));
+        body.push_str(&chip(Some("friends"), "Friends"));
+        body.push_str(&chip(Some("discoveries"), "Discoveries"));
+        body.push_str("</nav>");
+        let shots = home.pictures(album)?;
+        let mine: Vec<&Picture> = shots.iter().filter(|p| !p.hidden && p.gen == now_gen).collect();
+        if mine.is_empty() {
+            body.push_str(&format!(r#"<div class="card nothing" title="No pictures yet">{}</div>"#, icon("grid")));
+        } else {
+            body.push_str(&format!(r#"<div class="grid">{}</div>"#, tiles(&app, &slug, &mine)));
+        }
+        Ok(pet_page(&h, &name, &body))
+    })();
+    answer(&h, out)
+}
+
 const SLIDES: &str = r#"<script>
-const s=[...document.querySelectorAll('figure')];let i=0,t;
+const s=[...document.querySelectorAll('figure')];let i=Math.max(0,s.findIndex(f=>'#'+f.id===location.hash)),t;
 function go(d){s[i].hidden=true;i=(i+d+s.length)%s.length;s[i].hidden=false;clearTimeout(t);t=setTimeout(()=>go(1),8000)}
 if(s.length){go(0)}
 let x;addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key===' ')go(1);if(e.key==='ArrowLeft')go(-1);if(e.key==='Escape')history.back()});
@@ -158,7 +253,7 @@ pub async fn show(State(app): State<App>, Path(slug): Path<String>) -> Response 
     let mut body = String::from(r#"<div class="show">"#);
     for p in pictures.iter().filter(|p| !p.hidden) {
         body.push_str(&format!(
-            r#"<figure hidden><img src="/p/{slug}/pic/{}.png" alt="{}" draggable="false"><figcaption>{} <small>{}</small></figcaption></figure>"#,
+            r#"<figure id="p{0}" hidden><img src="/p/{slug}/pic/{0}.png" alt="{1}" draggable="false"><figcaption>{2} <small>{3}</small></figcaption></figure>"#,
             p.id,
             esc(&p.line),
             esc(&p.line),

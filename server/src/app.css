@@ -13,10 +13,23 @@ main { max-width: 60rem; margin: 0 auto; padding: var(--space-4); display: grid;
 .dot-here { background: var(--success); }
 .dot-away { background: var(--warning); }
 .feed { display: grid; gap: var(--space-5); max-width: 36rem; margin: 0 auto; width: 100%; }
-.feed .card { display: grid; gap: var(--space-2); }
+.feed .card { display: grid; gap: var(--space-3); }
+.who { display: flex; align-items: center; justify-content: center; gap: var(--space-5); }
+.who > div { display: grid; gap: var(--space-1); }
+.face { width: 6rem; height: 6rem; flex: none; object-fit: cover; image-rendering: pixelated; border-radius: var(--radius-full); border: var(--space-1) solid var(--accent-subtle); }
+.center { justify-content: center; }
+.strip { display: grid; gap: var(--space-2); }
+.strip-2 { grid-template-columns: 1fr 1fr; }
+.strip-3 { grid-template-columns: 2fr 1fr; }
+.strip-3 > :first-child { grid-row: span 2; }
+.strip-3 > :first-child .picture { height: 100%; }
+.strip a { display: block; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.grid .picture { display: block; aspect-ratio: 1; }
 .hidden-one { opacity: 0.55; }
 .tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .tabs a { text-decoration: none; }
+div.card.nothing { min-height: 12rem; }
 .tabs a[aria-current] { background: var(--accent-subtle); color: var(--accent-text); }
 .form { display: grid; gap: var(--space-4); max-width: 24rem; }
 select.input { appearance: auto; }

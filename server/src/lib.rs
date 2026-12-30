@@ -2,6 +2,7 @@ pub mod agent;
 mod app;
 pub mod channels;
 pub mod discover;
+mod diary;
 mod html;
 mod link;
 mod pages;
@@ -22,6 +23,7 @@ pub fn router(app: App) -> Router {
         .route("/", get(pages::hub))
         .route("/style.css", get(html::style))
         .route("/p/{slug}", get(pages::blog))
+        .route("/p/{slug}/pics", get(pages::pictures))
         .route("/p/{slug}/show", get(pages::show))
         .route("/p/{slug}/pic/{file}", get(pages::picture))
         .route("/login", get(system::login_page).post(system::login))

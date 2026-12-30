@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-30: The blog is now a diary: one post a day, built from the day's
+  news by fixed rules, no AI and no cost, with up to three pictures. Pictures
+  have a page of their own, by album. Only listed kinds of news go in: what you
+  type to him is never on a public page (the old blog showed it; it was never
+  deployed).
+- 2026-12-30: The README keeps the surprises (Diego): no lists of eggs, coats,
+  places or later life, one picture at the top, the rest in words. It opens with
+  four levels: the stick, on Wi-Fi, with the Hub, AI through the Hub. Level 4
+  today is only the AgentChan relay, and says so.
+
 - 2026-12-30: He writes to you (Sprint 24): Telegram, ntfy, mail and Discord;
   you write back on Telegram. New dependencies: lettre for mail, reqwest's
   multipart for pictures. The limit of three a day counts per pet, channel and
