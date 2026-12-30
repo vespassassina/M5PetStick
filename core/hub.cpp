@@ -180,6 +180,7 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
   else if (!strcmp(type, "have") && has_seq) { m.kind = HubMsg::Have; m.n = seq; }
   else if (!strcmp(type, "got") && has_n) { m.kind = HubMsg::Got; m.n = n; }
   else if (!strcmp(type, "set")) m.kind = HubMsg::Set;
+  else if (!strcmp(type, "come")) m.kind = HubMsg::Come;
   else if (!strcmp(type, "load") && m.len) m.kind = HubMsg::Load;
   return m.kind != HubMsg::Other;
 }

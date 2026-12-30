@@ -255,6 +255,8 @@ static void hub_tick() {
       static char out[400];
       pack(g, rtc_read(), b);
       if (save_json(b, sizeof b, out, sizeof out)) net_hub_say(out);
+    } else if (m.kind == HubMsg::Come) {
+      call_home(g);  // asked from a phone
     } else if (m.kind == HubMsg::Load) {
       static Game was;
       was = g;

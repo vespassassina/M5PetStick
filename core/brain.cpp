@@ -130,7 +130,7 @@ Frame read_frame(const char *p, size_t len, Mail &m, bool cut_off) {
 }
 
 int event_json(int moment, long ago, char *out, size_t cap) {
-  static const char *const NAME[] = {"hatched", "grew", "sailed", "returned", "found", "misses_you"};
+  static const char *const NAME[] = {"hatched", "grew", "sailed", "returned", "found", "misses_you", "wed", "baby", "party", "space"};
   static_assert(sizeof NAME / sizeof *NAME == int(Moment::Count));
   if (moment < 0 || moment >= int(Moment::Count)) return 0;
   const int n = snprintf(out, cap, "{\"type\":\"event\",\"event\":\"pet_%s\",\"data\":{\"ago\":%ld}}", NAME[moment], ago < 0 ? 0 : ago);
