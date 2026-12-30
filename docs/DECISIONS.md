@@ -1,5 +1,11 @@
 # Decisions
 
+- 2026-12-30: The pet server will live in this repo, in `server/`, not in one of
+  its own: the stick and the server share one language and must change together.
+  Proposed, not built. AI there sends data from a fixed list and the stick
+  checks it again, so the pet is whole without it. Worlds are made from a number
+  on the stick first; AI only feeds the same maker and the same check.
+
 - 2026-12-30: He shows what he feels: one of twelve small pictures and up to 16
   letters over his head, for about 3 s. One function lets them in and drops what
   it can not draw. A brain on a server can use the same door later; the lines

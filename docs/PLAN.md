@@ -76,8 +76,19 @@ The shop, spec in [specs/shop.md](specs/shop.md). Proposed, not started, needs a
 - [ ] **Sprint 11: his things.** Home, garden, toys, and what opens them.
 - [ ] **Sprint 12: gifts.** Boxes, what he loves, birthdays, friends who give.
 
+The server, spec in [specs/server.md](specs/server.md), and the village, the world and the games, spec in [specs/games.md](specs/games.md). Proposed, not started, need a yes. The numbers are names, the order is yours:
+
+- [ ] **Sprint 13: his page.** Server in Docker: pictures, days, slideshow, Claude passed through. No AI.
+- [ ] **Sprint 14: a brain.** AI answers what you do, inside a fixed list. Off by default, cost and limit shown.
+- [ ] **Sprint 15: the maker.** Ask for a toy, clothes or furniture, see it, give it. Needs Sprint 10.
+- [ ] **Sprint 16: the village.** Classmates, café, stalls, people.
+- [ ] **Sprint 17: games and wheels.** Three small games, skateboard, bicycle, electric scooter.
+- [ ] **Sprint 18: walk in the places.** Pisa is new, Paris and Rome open up.
+- [ ] **Sprint 19: caves.** A new one each day, made from a number, always one you can finish.
+- [ ] **Sprint 20: places by AI.** Ask for a place, he flies or sails there. Needs 15, 18 and 19.
+
 ## Later
-Blow and clap, visits between two sticks. A web page per pet.
+Blow and clap, visits between two sticks. Posting to the real Instagram.
 
 ## Risks
 | Risk | Answer |
@@ -88,3 +99,4 @@ Blow and clap, visits between two sticks. A web page per pet.
 | Wi-Fi, Bluetooth and graphics share memory | Measured: 10 KB left without PSRAM, 78 KB with it. PSRAM is on |
 | Save change loses the pet | Migration test with a real v1 save; NVS partition stays where it is |
 | Too many features | Five pillars, one sprint at a time |
+| AI costs money or says odd things | Off by default, a limit a day, a fixed list, checked on the stick |
