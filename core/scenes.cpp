@@ -50,6 +50,10 @@ void go_icon(Canvas &c, Go what, int x, int y) {
       c.rect(x - 8, y + 1, 17, 3, C(0xe06a3b));
       c.oval(x - 5, y + 5, 2, 2, WHITE); c.oval(x + 5, y + 5, 2, 2, WHITE);
       break;
+    case Go::Visit:  // friend's house with heart
+      cottage(c, x, y + 1);
+      c.oval(x + 5, y - 5, 3, 3, C(0xff6fa8));
+      break;
     default: fun_icon(c, what, x, y); break;
   }
 }
@@ -366,6 +370,19 @@ static void ride_draw(Canvas &c, const Game &g, const Input &in) {
     c.oval(px + 14, py + 10, 7, 7, INK); c.oval(px + 14, py + 10, 4, 4, WHITE);
     c.rect(px - 14, py + 4, 28, 2, RED);
     c.rect(px + 10, py - 6, 2, 16, RED); c.rect(px + 8, py - 7, 7, 2, INK);
+  } else if (r.wheel == ride::Motorbike) {  // sleek red motorbike
+    c.oval(px - 15, py + 11, 6, 6, INK); c.oval(px - 15, py + 11, 3, 3, WHITE);
+    c.oval(px + 15, py + 11, 6, 6, INK); c.oval(px + 15, py + 11, 3, 3, WHITE);
+    c.rect(px - 14, py + 3, 28, 7, RED);
+    c.rect(px + 10, py - 4, 4, 10, C(0x3a4366));
+    c.rect(px + 14, py - 2, 3, 4, YELLOW);
+  } else if (r.wheel == ride::Jeep) {  // rugged green shore jeep
+    c.rect(px - 22, py - 2, 46, 13, C(0x3f8f34));
+    c.rect(px - 20, py - 12, 3, 12, C(0x2a3350)); c.rect(px + 6, py - 12, 3, 12, C(0x2a3350));
+    c.rect(px - 20, py - 12, 29, 2, C(0x2a3350));  // roll bar
+    c.rect(px - 25, py, 4, 9, INK);  // spare tire
+    c.oval(px - 13, py + 12, 6, 6, INK); c.oval(px - 13, py + 12, 3, 3, WHITE);
+    c.oval(px + 14, py + 12, 6, 6, INK); c.oval(px + 14, py + 12, 3, 3, WHITE);
   } else {  // Electric scooter
     c.rect(px - 14, py + 9, 28, 3, C(0x2a3350));
     c.rect(px + 11, py - 8, 3, 18, C(0x2a3350));
@@ -377,6 +394,21 @@ static void ride_draw(Canvas &c, const Game &g, const Input &in) {
   if (r.bell > 0) note(c, px + 18, py - 16, YELLOW);
 }
 
+static void friend_house_draw(Canvas &c, const Game &g) {
+  const street::Mate m = street::classmate(g, 0);
+  c.rect(0, 0, W, 98, C(0xf0e4d0));
+  c.rect(0, 98, W, H - 98, C(0xb07a45));
+  c.rect(92, 22, 56, 36, C(0x88ccf2));  // window
+  c.rect(90, 20, 60, 2, WOOD); c.rect(90, 58, 60, 2, WOOD);
+  c.rect(100, 88, 40, 12, WOOD);        // tea table
+  c.rect(112, 82, 6, 6, WHITE); c.rect(122, 82, 6, 6, WHITE);  // two teacups
+  creature(c, kin(g), 74, 102, false, false, false, g.t, 1, Face::Smile, stage(g));
+  dress(c, kin(g), 74, 102, stage(g), false, g.form);
+  wear_all(c, g, 74, 102, false);
+  creature(c, m.kin, 166, 102, false, false, true, g.t + 1, -1, Face::Smile, stage(g));
+  if (g.heart > 0 || int(g.t * 2) % 3 == 0) heart(c, 120, 68);
+}
+
 void scene(Canvas &c, const Game &g, const Input &in) {
   if (g.scene == Scene::School) school(c, g);
   else if (g.scene == Scene::Fly) flight(c, g, in);
@@ -385,6 +417,7 @@ void scene(Canvas &c, const Game &g, const Input &in) {
   else if (g.scene == Scene::Village) village_draw(c, g, in);
   else if (g.scene == Scene::Arcade) arcade_draw(c, g, in);
   else if (g.scene == Scene::Ride) ride_draw(c, g, in);
+  else if (g.scene == Scene::FriendHouse) friend_house_draw(c, g);
   else space(c, g, in);
 }
 }  // namespace draw

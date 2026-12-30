@@ -13,6 +13,28 @@ pub async fn style() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/css")], css)
 }
 
+/// Crisp pixel-art Pip favicon & app icon (SVG, scales cleanly on tabs and phone home screens).
+pub async fn favicon() -> impl IntoResponse {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+<rect width="32" height="32" rx="7" fill="#222b4f"/>
+<rect x="2" y="2" width="28" height="28" rx="5" fill="#7ec8f2"/>
+<rect x="2" y="22" width="28" height="8" fill="#4fae4a"/>
+<rect x="9" y="7" width="4" height="5" fill="#e06a3b"/><rect x="19" y="7" width="4" height="5" fill="#e06a3b"/>
+<rect x="8" y="11" width="16" height="13" fill="#ff9452"/>
+<rect x="10" y="13" width="12" height="9" fill="#ffb37a"/>
+<rect x="11" y="15" width="3" height="3" fill="#1c2238"/><rect x="18" y="15" width="3" height="3" fill="#1c2238"/>
+<rect x="12" y="15" width="1" height="1" fill="#ffffff"/><rect x="19" y="15" width="1" height="1" fill="#ffffff"/>
+<rect x="14" y="19" width="4" height="2" fill="#1c2238"/>
+<rect x="2" y="2" width="28" height="28" rx="5" fill="none" stroke="#ffd447" stroke-width="2"/>
+</svg>"##;
+    ([(header::CONTENT_TYPE, "image/svg+xml")], svg)
+}
+
+pub async fn manifest() -> impl IntoResponse {
+    let json = r##"{"name":"M5PetStick","short_name":"PetStick","start_url":"/","display":"standalone","background_color":"#11162b","theme_color":"#222b4f","icons":[{"src":"/favicon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}"##;
+    ([(header::CONTENT_TYPE, "application/manifest+json")], json)
+}
+
 pub fn icon(name: &str) -> String {
     let path = match name {
         "home" => r#"<path d="M3 11l9-8 9 8M5 10v10h14V10"/>"#,
@@ -53,10 +75,11 @@ pub fn page(title: &str, nav: &str, body: &str) -> Html<String> {
         icon("sun"),
     );
     Html(format!(
-        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#222b4f"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/favicon.svg"><link rel="manifest" href="/manifest.json">
 <title>{}</title>{THEME_INIT}<link rel="stylesheet" href="/style.css"></head><body>
 <header class="bar"><a class="btn btn-ghost icon-btn" href="/" title="Hub" aria-label="Hub">{}</a><h4 class="bar-title">{}</h4><nav>{toggle}{nav}</nav></header>
-<main>{body}</main>{THEME_TOGGLE}</body></html>"#,
+<main>{body}</main>{THEME_TOGGLE}</body></html>"##,
         esc(title),
         icon("home"),
         esc(title),

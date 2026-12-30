@@ -26,6 +26,8 @@ pub fn router(app: App) -> Router {
         .route("/health", get(|| async { "ok" }))
         .route("/", get(pages::hub))
         .route("/style.css", get(html::style))
+        .route("/favicon.svg", get(html::favicon))
+        .route("/manifest.json", get(html::manifest))
         .route("/guide.png", get(guide::sheet))
         .route("/p/{slug}", get(pages::blog))
         .route("/p/{slug}/pics", get(pages::pictures))

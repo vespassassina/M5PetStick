@@ -19,7 +19,7 @@ uint16_t today(const Game &g, const Input &in) {
 static bool knows(const Game &g, Go what) {  // grown into it, whatever the day
   const int s = stage(g);
   switch (what) {
-    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: case Go::Shop: case Go::Village: case Go::Play: return true;
+    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: case Go::Shop: case Go::Village: case Go::Play: case Go::Visit: return true;
     case Go::Ride: return s >= Pupil;
     case Go::Wardrobe: return g.shop.owned != 0;
     case Go::School: return s == Pupil || s == Teen;
@@ -43,6 +43,7 @@ bool can(const Game &g, const Input &in, Go what) {
     case Go::Wardrobe: return g.inside && g.shop.owned != 0;
     case Go::Village: return !pet_night(in.hour) && in.sky != Sky::Storm;
     case Go::Ride: return in.sky != Sky::Storm;
+    case Go::Visit: return !pet_night(in.hour) && in.sky != Sky::Storm;
     default: return true;
   }
 }
@@ -403,6 +404,7 @@ void run_errand(Game &g, float dt) {
     case Go::Village: if (reach(g, false, VILLAGE_GATE, 45, dt)) street::enter(g); break;
     case Go::Play: arcade::start(g, arcade::Catch); break;
     case Go::Ride: ride::start(g, ride::Skateboard); break;
+    case Go::Visit: begin_scene(g, Scene::FriendHouse); break;
     default: g.errand = Go::None;
   }
 }
@@ -452,6 +454,18 @@ static void wardrobe_scene(Game &g, bool a, bool b, bool c) {
   }
 }
 
+static void friend_house(Game &g, float dt, bool a, bool c) {
+  g.scene_t += dt;
+  if (a) { g.heart = 1.5f; add(g.love, -15); say(g, Sound::Hello); }
+  if (c || g.scene_t >= 20.f) {
+    add(g.love, -20);
+    add(g.fun, -15);
+    tree::feed(g, tree::Feed::Friend);
+    g.touched = true;
+    end_scene(g);
+  }
+}
+
 bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   if (g.scene == Scene::None && g.boards == 0) return false;
   for (float *v : {&g.heart, &g.smile, &g.talk, &g.fade, &g.greet, &g.cheer, &g.refuse, &g.shell_pop, &g.undo_t, &g.buzz_t, &g.eat, &g.emote_t}) *v = std::max(0.f, *v - dt);
@@ -471,8 +485,25 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   else if (g.scene == Scene::Village) street::update(g, in, dt, a, b, c);
   else if (g.scene == Scene::Arcade) arcade::update(g, in, dt, a, b, c);
   else if (g.scene == Scene::Ride) ride::update(g, in, dt, a, b, c);
+  else if (g.scene == Scene::FriendHouse) friend_house(g, dt, a, c);
   else space(g, dt, b, c);
   return true;
+}
+
+Festival festival(const Game &g, const Input &in) {
+  if (in.dated && in.owner_mo && in.now.mo == in.owner_mo && in.now.d == in.owner_day) return Festival::OwnerBirthday;
+  if (g.life >= 30.0 * DAY && int(g.life / DAY) % 30 == 0) return Festival::PetBirthday;
+  if (!in.dated) return Festival::None;
+  const int m = in.now.mo, d = in.now.d;
+  if (m == 12 && d >= 20 && d <= 26) return Festival::Christmas;
+  if ((m == 12 && d == 31) || (m == 1 && d <= 2)) return Festival::NewYear;
+  if (m == 2 && d == 14) return Festival::Valentine;
+  if (m == 3 && d >= 20 && d <= 31) return Festival::SpringBreak;
+  if (m == 4 && d >= 1 && d <= 10) return Festival::Easter;
+  if (m == 10 && d >= 25 && d <= 31) return Festival::Halloween;
+  if (m == 11 && d >= 20 && d <= 28) return Festival::Harvest;
+  if ((m == 7 || m == 8) && in.sky == Sky::Clear) return Festival::BeachDay;
+  return Festival::None;
 }
 
 void celebrate(Game &g) {

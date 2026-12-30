@@ -83,3 +83,5 @@ float star_time(int i);                              // when the plane is where 
 float star_height(int i);                            // and how high that is
 void begin_scene(Game &g, Scene s);
 void end_scene(Game &g);
+enum class Festival : uint8_t { None, NewYear, Valentine, SpringBreak, Easter, BeachDay, Halloween, Harvest, Christmas, PetBirthday, OwnerBirthday };
+Festival festival(const Game &g, const Input &in);

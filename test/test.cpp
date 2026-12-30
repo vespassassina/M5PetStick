@@ -416,7 +416,7 @@ static void go(Game &g, Go what, Input i) { g.going = true; g.pick = what; g.too
 static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
 static void bottom() {  // the third button: what you two do
   Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
-  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Village); tap(g); CHECK(g.pick == Go::Play); tap(g); CHECK(g.pick == Go::Door);
+  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Village); tap(g); CHECK(g.pick == Go::Play); tap(g); CHECK(g.pick == Go::Visit); tap(g); CHECK(g.pick == Go::Door);
   auto a = pic(g); g.pick = Go::Boat; CHECK(a != pic(g)); g.going = false; CHECK(a != pic(g));
   g = island(); tap(g); const Tool was = g.tool; press(g, false); CHECK(!g.going && g.tool == was); press(g, false); CHECK(g.tool != was);
   // the house, both ways
@@ -1827,6 +1827,34 @@ static void games_and_wheels() {  // GA4, GA7: 3 games + 3 rides, one-hand & aut
   run(g, dusk, 1.f);
   CHECK(g.ride.headlight);
 }
+static void power_seasons_and_offline() {
+  // Adaptive battery power policy
+  auto usb = power_policy(20, true, 120.f); CHECK(!usb.dim && usb.fps == 20 && usb.sleep_sec == 1800);
+  auto hi = power_policy(80, false, 35.f); CHECK(hi.dim && hi.fps == 5 && hi.sleep_sec == 600);
+  auto mid = power_policy(32, false, 10.f); CHECK(!mid.dim && mid.fps == 20 && mid.sleep_sec > 200 && mid.sleep_sec < 400);
+  auto lo = power_policy(12, false, 35.f); CHECK(lo.dim && lo.fps == 5 && lo.sleep_sec == 30);
+  // Jeep & Motorbike unlocked at Grown
+  Game g = island(); g.l.stage = Grown; g.life = 15 * 86400;
+  CHECK(ride::unlocked(g, ride::Motorbike) && ride::unlocked(g, ride::Jeep));
+  // Friend house visit
+  begin_scene(g, Scene::FriendHouse); CHECK(g.scene == Scene::FriendHouse);
+  Input day; day.hour = 12; day.dated = true; day.now = {2026, 12, 25, 12, 0};
+  run(g, day, 21.f); CHECK(g.scene == Scene::None);
+  // Festivals & Birthdays
+  CHECK(festival(g, day) == Festival::Christmas);
+  day.now = {2026, 10, 31, 12, 0}; CHECK(festival(g, day) == Festival::Halloween);
+  day.now = {2026, 4, 5, 12, 0}; CHECK(festival(g, day) == Festival::Easter);
+  day.now = {2026, 3, 25, 12, 0}; CHECK(festival(g, day) == Festival::SpringBreak);
+  day.now = {2026, 2, 14, 12, 0}; CHECK(festival(g, day) == Festival::Valentine);
+  day.now = {2026, 7, 15, 12, 0}; CHECK(festival(g, day) == Festival::BeachDay);
+  day.now = {2026, 5, 14, 12, 0}; day.owner_mo = 5; day.owner_day = 14; CHECK(festival(g, day) == Festival::OwnerBirthday);
+  // Offline life simulator + catch him doing stuff
+  g = island(); g.life = 5 * 86400;
+  elapse(g, 3 * 3600.f, 14);
+  CHECK(g.away_note[0] != 0);
+  welcome(g, 3 * 3600.f, 14);
+  CHECK(g.emote_t > 0);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1837,6 +1865,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); village_life(); brain_guard(); games_and_wheels();
+  shop_shells(); shop_buy_and_wear(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline();
   puts("all tests passed");
 }

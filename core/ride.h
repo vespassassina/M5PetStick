@@ -6,10 +6,10 @@ struct Input;
 
 namespace ride {
 
-constexpr int WHEELS = 3;      // Skateboard, Bicycle, Electric scooter
+constexpr int WHEELS = 5;      // Skateboard, Bicycle, Electric scooter, Motorbike, Jeep
 constexpr float DURATION = 60.f;
 
-enum Wheel : uint8_t { Skateboard, Bicycle, Scooter };
+enum Wheel : uint8_t { Skateboard, Bicycle, Scooter, Motorbike, Jeep };
 
 struct State {
   Wheel wheel = Skateboard;
