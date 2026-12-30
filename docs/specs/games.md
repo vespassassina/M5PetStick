@@ -1,6 +1,6 @@
 # The village, the world and the games
 
-Proposed 2026-12-30. Nothing here is built. What I assumed is marked **(A)**.
+Sprint 16 (the village: classmates, street, café, stalls, people) built 2026-12-30; not yet tried on a stick. Sprints 17–20 are not built yet. What I assumed is marked **(A)**.
 
 ## What for
 There is somewhere to go and someone to meet. When you want to play, there is a real game in your hand, one minute long.

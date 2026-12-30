@@ -19,7 +19,7 @@ uint16_t today(const Game &g, const Input &in) {
 static bool knows(const Game &g, Go what) {  // grown into it, whatever the day
   const int s = stage(g);
   switch (what) {
-    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: case Go::Shop: return true;
+    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: case Go::Shop: case Go::Village: return true;
     case Go::Wardrobe: return g.shop.owned != 0;
     case Go::School: return s == Pupil || s == Teen;
     case Go::Date: return g.l.sweet != NOBODY && !g.l.wed && g.l.dates < DATES;
@@ -40,6 +40,7 @@ bool can(const Game &g, const Input &in, Go what) {
     case Go::Stars: return dark(in);
     case Go::Holiday: return journey::can_start(g, in);
     case Go::Wardrobe: return g.inside && g.shop.owned != 0;
+    case Go::Village: return !pet_night(in.hour) && in.sky != Sky::Storm;
     default: return true;
   }
 }
@@ -397,6 +398,7 @@ void run_errand(Game &g, float dt) {
     case Go::Fly: if (reach(g, false, PLANE, 45, dt)) begin_scene(g, Scene::Fly); break;
     case Go::Shop: if (reach(g, false, STALL, 45, dt)) begin_scene(g, Scene::Shop); break;
     case Go::Wardrobe: if (reach(g, true, BED - 36, 45, dt)) begin_scene(g, Scene::Wardrobe); break;
+    case Go::Village: if (reach(g, false, VILLAGE_GATE, 45, dt)) street::enter(g); break;
     default: g.errand = Go::None;
   }
 }
@@ -417,7 +419,7 @@ void end_scene(Game &g) {
   g.boards = 0;
   if (g.scene == Scene::None) return;
   const bool in_house = g.scene == Scene::Wardrobe;
-  const float pos = g.scene == Scene::School ? SCHOOL : g.scene == Scene::Fly ? PLANE : g.scene == Scene::Shop ? STALL : g.scene == Scene::Wardrobe ? BED - 36 : SHIP;
+  const float pos = g.scene == Scene::School ? SCHOOL : g.scene == Scene::Fly ? PLANE : g.scene == Scene::Shop ? STALL : g.scene == Scene::Wardrobe ? BED - 36 : g.scene == Scene::Village ? VILLAGE_GATE : SHIP;
   put(g, in_house, pos);
   g.scene = Scene::None;
   g.fade = DOOR_TIME / 2;
@@ -448,7 +450,7 @@ static void wardrobe_scene(Game &g, bool a, bool b, bool c) {
 
 bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   if (g.scene == Scene::None && g.boards == 0) return false;
-  for (float *v : {&g.heart, &g.smile, &g.talk, &g.fade, &g.greet, &g.cheer, &g.refuse, &g.shell_pop, &g.undo_t}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.heart, &g.smile, &g.talk, &g.fade, &g.greet, &g.cheer, &g.refuse, &g.shell_pop, &g.undo_t, &g.buzz_t, &g.eat, &g.emote_t}) *v = std::max(0.f, *v - dt);
   if (pet_night(in.hour)) { end_scene(g); return false; }  // bedtime
   if (g.boards > 0) {  // in the ship: it goes when you say so
     g.front = true;
@@ -462,6 +464,7 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   else if (g.scene == Scene::Fly) fly(g, in, dt, b);
   else if (g.scene == Scene::Shop) stall_scene(g, in, a, b, c);
   else if (g.scene == Scene::Wardrobe) wardrobe_scene(g, a, b, c);
+  else if (g.scene == Scene::Village) street::update(g, in, dt, a, b, c);
   else space(g, dt, b, c);
   return true;
 }

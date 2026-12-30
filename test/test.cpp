@@ -416,7 +416,7 @@ static void go(Game &g, Go what, Input i) { g.going = true; g.pick = what; g.too
 static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
 static void bottom() {  // the third button: what you two do
   Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
-  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Door);
+  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Village); tap(g); CHECK(g.pick == Go::Door);
   auto a = pic(g); g.pick = Go::Boat; CHECK(a != pic(g)); g.going = false; CHECK(a != pic(g));
   g = island(); tap(g); const Tool was = g.tool; press(g, false); CHECK(!g.going && g.tool == was); press(g, false); CHECK(g.tool != was);
   // the house, both ways
@@ -1743,6 +1743,33 @@ static void shop_buy_and_wear() {  // SH3, SH4, SH5, SH6, SH7
     CHECK(pic(wpet) != bare);
   }
 }
+static void village_life() {  // GA1, GA2, GA3, GA9: same 3 classmates after restart, autonomous coffee visit, people keep hours, 0-shell home food free
+  Game g = island(); g.id = 777; g.l.stage = Teen; g.life = 8 * 86400; g.shop.shells = 10;
+  // GA1: 3 distinct classmates, none same species as pet, identical after save/load restart
+  const street::Mate m0 = street::classmate(g, 0), m1 = street::classmate(g, 1), m2 = street::classmate(g, 2);
+  CHECK(m0.kin / COATS != g.species && m1.kin / COATS != g.species && m2.kin / COATS != g.species);
+  CHECK(m0.kin / COATS != m1.kin / COATS && m1.kin / COATS != m2.kin / COATS && m0.kin / COATS != m2.kin / COATS);
+  uint8_t buf[SAVE_SIZE]; pack(g, 100, buf);
+  Game r; int64_t w; CHECK(unpack(buf, sizeof buf, r, w));
+  CHECK(street::classmate(r, 0).kin == m0.kin && street::classmate(r, 1).kin == m1.kin && street::classmate(r, 2).kin == m2.kin);
+  // People keep hours
+  Input morn; morn.hour = 9;
+  Input dusk; dusk.hour = 19;
+  Input storm; storm.hour = 12; storm.sky = Sky::Storm;
+  CHECK(street::folk_now(morn) == street::Baker && street::open_now(morn, street::AtBakery));
+  CHECK(street::folk_now(dusk) == street::Musician && !street::open_now(dusk, street::AtBakery));
+  CHECK(street::folk_now(storm) == street::Nobody && !street::open_now(storm, street::AtCafe));
+  // GA2: goes to village, buys coffee (2 shells -> 8, buzz_t > 0), visits square, comes home with NO button pressed
+  street::enter(g);
+  CHECK(g.scene == Scene::Village);
+  run(g, morn, 22.f);
+  CHECK(g.scene == Scene::None);  // came home on his own!
+  CHECK(g.shop.shells == 8 && g.buzz_t > 0);
+  // GA3: 0 shells -> can still eat for free at home (and even earns a shell for wanting it)
+  g.shop.shells = 0; g.hunger = 80;
+  use(g, Tool::Apple); run(g, morn, 10.f);
+  CHECK(g.hunger < 60);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1753,6 +1780,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear();
+  shop_shells(); shop_buy_and_wear(); village_life();
   puts("all tests passed");
 }
