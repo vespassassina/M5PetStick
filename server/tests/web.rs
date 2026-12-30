@@ -79,3 +79,33 @@ async fn a_backup_is_written_each_day_and_seven_are_kept() {
     assert_eq!(names[0], "petstick-2026-12-03.tar");
     assert_eq!(names[6], "petstick-2026-12-09.tar");
 }
+
+#[tokio::test]
+async fn beside_his_pages_is_a_guide_to_the_menus_he_has() {
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    hello(&mut ws, "pip").await;
+    let get = |path: &str| {
+        let url = s.url(path);
+        async move { reqwest::get(url).await.unwrap().text().await.unwrap() }
+    };
+    for path in ["/p/pip", "/p/pip/pics", "/p/pip/tree"] {
+        let page = get(path).await;
+        assert!(page.contains(r#"<aside class="guide"#), "{path}");
+        for has in ["<b>Cheese</b>", "<b>Brush</b>", "<b>Drum</b>", "<b>Dance</b>"] {
+            assert!(page.contains(has), "{path}: {has}");
+        }
+        for not_yet in ["<b>Fly</b>", "<b>Rocket</b>", "<b>Album</b>"] {
+            assert!(!page.contains(not_yet), "{path}: {not_yet} is still a surprise");
+        }
+    }
+    let mut older = pet("pip");
+    older["has"] = serde_json::json!(1 << 1 | 1 << 13); // the house and the plane
+    say(&mut ws, older).await;
+    news(&mut ws, 1, "grew", "").await; // answered, so the pet before it has been heard
+    let page = get("/p/pip").await;
+    assert!(page.contains("<b>Fly</b>") && page.contains("<b>House</b>") && !page.contains("<b>Dance</b>"));
+    let sheet = reqwest::get(s.url("/guide.png")).await.unwrap();
+    assert_eq!(sheet.headers()["content-type"], "image/png");
+}

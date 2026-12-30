@@ -68,6 +68,7 @@ struct Input {
 };
 struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; uint8_t kind = 0; };  // kind: which food; in: it lies indoors; thrown: by you, so he goes for it
 struct Ball { float x, y, vx, vy, home; bool on, held; };
+constexpr float SWEEP = .25f;
 constexpr int ITEMS[3] = {6, 4, 4};  // foods, ways to pet him, toys: see Tool
 enum class Quirk : uint8_t { Bouncy, Dawdler, Grumpy, Sleepyhead, Chatterbox, Foodie };
 struct Game {
@@ -96,6 +97,8 @@ struct Game {
   Keep gift = Keep::Egg;      // the one just found
   Tool tool = Tool::Apple;
   bool sub = false;           // in a tool's own row
+  bool back = false;          // and on the arrow that leaves it
+  float sweep = 0;            // seconds left of that row sliding in, or off
   uint8_t item[3] = {};       // last used in each
   float toy_t = 0, pet_t = 0;  // seconds left
   uint8_t toy = 0, petting = 0;  // which one, while it lasts

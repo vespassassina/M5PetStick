@@ -5,6 +5,7 @@
 #include "qr.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <cstdlib>
 
 namespace draw {
@@ -519,6 +520,35 @@ void find(Canvas &c, int i, int x, int y) {  // from the sea, up to 13 wide, sta
   }
 }
 
+void tool_icon(Canvas &c, Tool t, int x, int y) {
+  if (t == Tool::Apple) apple(c, x, y + 1);
+  else if (t == Tool::Hand) hand(c, x, y);
+  else ball(c, x + 1, y);
+}
+void thing_icon(Canvas &c, Tool t, int i, int x, int y) {
+  if (t == Tool::Apple) food(c, x, y, i);
+  else if (t == Tool::Hand) petting(c, x, y, i);
+  else toy_icon(c, x, y, i);
+}
+void back_arrow(Canvas &c, int x, int y) {
+  for (int i = 0; i < 6; i++) c.rect(x - 7 + i, y - i, 1, i * 2 + 1, WHITE);
+  c.rect(x - 1, y - 2, 8, 5, WHITE);
+}
+void guide_sheet(Canvas &c) {  // every picture in the menus, in the order of server/src/guide.rs
+  int n = 0;
+  auto next = [&] {
+    const int x = n % 10 * GUIDE_W, y = n / 10 * GUIDE_H;
+    n++;
+    c.x0 = x, c.y0 = y, c.x1 = x + GUIDE_W, c.y1 = y + GUIDE_H;  // nothing strays into the next one
+    c.rect(x, y, GUIDE_W, GUIDE_H, C(0x3b477d));
+    return std::pair<int, int>{x + GUIDE_W / 2, y + GUIDE_H / 2};
+  };
+  for (int t = 0; t < 3; t++) { const auto [x, y] = next(); tool_icon(c, Tool(t), x, y); }
+  for (int t = 0; t < 3; t++)
+    for (int i = 0; i < ITEMS[t]; i++) { const auto [x, y] = next(); thing_icon(c, Tool(t), i, x, y); }
+  for (int w = 1; w < int(Go::Count); w++) { const auto [x, y] = next(); go_icon(c, Go(w), x, y); }
+}
+
 void go_row(Canvas &c, const Game &g, const Input &in) {  // what you two do
   if (g.trip > 0) {  // home is all there is
     c.rect(106, 6, 28, 24, NAVY);
@@ -541,26 +571,26 @@ void go_row(Canvas &c, const Game &g, const Input &in) {  // what you two do
   }
 }
 
+static void tool_things(Canvas &c, const Game &g, int shift) {  // the arrow back, then what this tool can do
+  const int t = int(g.tool), n = ITEMS[t] + 1, left = 120 - n * 11, x0 = left + shift;
+  c.rect(x0 - 3, 6, n * 22 + 6, 24, NAVY), c.rect(x0 - 5, 8, n * 22 + 10, 20, NAVY);
+  const int at = x0 + (g.back ? 0 : g.item[t] + 1) * 22;
+  if (g.sub) c.rect(at, 8, 22, 20, YELLOW), c.rect(at + 2, 10, 18, 16, C(0x3b477d));
+  back_arrow(c, x0 + 11, 18);
+  for (int i = 0; i < ITEMS[t]; i++) thing_icon(c, g.tool, i, x0 + i * 22 + 33, 18);
+}
+
 void tool_row(Canvas &c, const Game &g) {
   c.rect(79, 6, 82, 24, NAVY);
   c.rect(77, 8, 86, 20, NAVY);
   const int at = 81 + int(g.tool) * 27;
   c.rect(at, 8, 24, 20, YELLOW);
   c.rect(at + 2, 10, 20, 16, C(0x3b477d));
-  apple(c, 93, 19);
-  hand(c, 119, 18);
-  ball(c, 147, 18);
-  if (!g.sub) return;
-  const int t = int(g.tool), n = ITEMS[t], left = 120 - n * 11;  // the things this tool can do
-  c.rect(left - 3, 32, n * 22 + 6, 24, NAVY), c.rect(left - 5, 34, n * 22 + 10, 20, NAVY);
-  c.rect(left + g.item[t] * 22, 34, 22, 20, YELLOW);
-  c.rect(left + g.item[t] * 22 + 2, 36, 18, 16, C(0x3b477d));
-  for (int i = 0; i < n; i++) {
-    const int x = left + i * 22 + 11;
-    if (g.tool == Tool::Apple) food(c, x, 44, i);
-    else if (g.tool == Tool::Hand) petting(c, x, 44, i);
-    else toy_icon(c, x, 44, i);
-  }
+  for (int i = 0; i < 3; i++) tool_icon(c, Tool(i), 93 + i * 27, 18);
+  if (!g.sub && g.sweep == 0) return;
+  const float gone = g.sub ? g.sweep / SWEEP : 1 - g.sweep / SWEEP;  // how far off to the right
+  const int left = 120 - (ITEMS[int(g.tool)] + 1) * 11;
+  tool_things(c, g, std::lround(gone * (W - left + 5)));
 }
 
 Light light(const Input &in) {
@@ -1289,6 +1319,7 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
   }
   if (g.screen == Screen::Island) {
     const bool away = g.trip > 0;
+    if (g.tools > 0 && !(g.card && !away)) c.under = 32;  // the menu will be drawn over this
     if (away && flies(g)) abroad(c, g, in);
     else if (away) sea(c, g, in);
     else island(c, g, in);

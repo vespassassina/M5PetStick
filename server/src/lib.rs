@@ -2,6 +2,7 @@ pub mod agent;
 mod app;
 pub mod channels;
 pub mod discover;
+pub mod guide;
 mod diary;
 mod html;
 mod link;
@@ -23,6 +24,7 @@ pub fn router(app: App) -> Router {
         .route("/health", get(|| async { "ok" }))
         .route("/", get(pages::hub))
         .route("/style.css", get(html::style))
+        .route("/guide.png", get(guide::sheet))
         .route("/p/{slug}", get(pages::blog))
         .route("/p/{slug}/pics", get(pages::pictures))
         .route("/p/{slug}/tree", get(tree::page))

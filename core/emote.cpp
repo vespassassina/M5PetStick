@@ -86,6 +86,7 @@ void says(Canvas &c, const Game &g, int x, int y) {  // x: his head, y: the top
   while (g.says[n]) n++;
   const bool pic = g.emote != Emote::None;
   const int w = 8 + pic * 23 + n * 12 - (n ? 2 : 0), h = 24;
+  y = std::max(y, c.under + 1);
   int l = std::clamp(x - w / 2, 3, W - 3 - w);
   const int tail = std::clamp(x, l + 5, l + w - 8);
   const auto shape = [&](int d, uint16_t col) {

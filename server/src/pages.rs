@@ -2,6 +2,7 @@
 
 use crate::app::{App, HomeRow};
 use crate::diary;
+use crate::guide;
 use crate::html::{esc, icon, icon_link, page};
 use crate::store::{now, Home, News, Pet, Picture};
 use axum::extract::{Path, Query, State};
@@ -156,10 +157,14 @@ pub(crate) fn gathered(home: &Home, slug: &str) -> crate::store::Res<(Vec<Pet>, 
     Ok((pets, pictures, name))
 }
 
-pub(crate) fn pet_page(h: &HomeRow, name: &str, body: &str) -> Html<String> {
+/// `pet` and `pictures` are his, for the guide to his menus beside the page.
+pub(crate) fn pet_page(h: &HomeRow, pet: Option<&Pet>, name: &str, pictures: &[Picture], body: &str) -> Html<String> {
     let slug = &h.slug;
+    let album = pictures.iter().any(|p| pet.is_some_and(|mine| mine.gen == p.gen));
+    let guide = guide::aside(pet.map(|p| &p.state), album);
+    let body = format!(r#"<div class="with-guide"><div class="beside">{body}</div>{guide}</div>"#);
     let nav = icon_link(&format!("/p/{slug}/show"), "play", "Slideshow") + &icon_link(&format!("/h/{slug}"), "cog", "System");
-    page(name, &nav, body)
+    page(name, &nav, &body)
 }
 
 pub(crate) fn answer(h: &HomeRow, out: crate::store::Res<Html<String>>) -> Response {
@@ -187,7 +192,7 @@ pub async fn blog(State(app): State<App>, Path(slug): Path<String>) -> Response 
             body.push_str(&format!(r#"<details class="card"><summary>{} {}</summary><div class="grid">{}</div></details>"#, icon("star"), esc(&past.name), tiles(&app, &slug, &theirs)));
         }
         body.push_str("</div>");
-        Ok(pet_page(&h, &name, &body))
+        Ok(pet_page(&h, pets.first(), &name, &mine, &body))
     })();
     answer(&h, out)
 }
@@ -234,7 +239,7 @@ pub async fn pictures(State(app): State<App>, Path(slug): Path<String>, Query(q)
         } else {
             body.push_str(&format!(r#"<div class="grid">{}</div>"#, tiles(&app, &slug, &mine)));
         }
-        Ok(pet_page(&h, &name, &body))
+        Ok(pet_page(&h, pets.first(), &name, &own, &body))
     })();
     answer(&h, out)
 }

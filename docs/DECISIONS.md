@@ -1,5 +1,11 @@
 # Decisions
 
+- 2026-12-30: The more you are with him, the more he and his world grow
+  (Diego). Menus slide, with an arrow back, and bubbles stay below them. The Hub
+  shows a guide to his menus: only what he has, so the rest stays a surprise.
+  The stick sends it as `has`, a bit per thing; older firmware gets the basics.
+  The guide's pictures are drawn by the stick's own code (`sim/run.sh`).
+
 - 2026-12-30: Who he is is a tree (Sprint 21). One list, `core/twigs.def`, read
   by the stick and the Hub, so only its fixed words reach a public page. A twig
   is saved by its place in the list: add at the end, never move one. Save format

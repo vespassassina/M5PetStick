@@ -70,3 +70,17 @@ select.input { appearance: auto; }
 .twig-note .flower { color: var(--accent); }
 .twig-note .thorn { color: var(--danger); }
 .twig-note .leaf { color: var(--success); }
+
+/* His pages, with the guide to his menus at the side. The icons are the stick's own, twice as big. */
+main:has(.with-guide) { max-width: 80rem; }
+.with-guide { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: var(--space-5); align-items: start; }
+.beside { display: grid; gap: var(--space-5); }
+.guide { display: grid; gap: var(--space-4); }
+.guide section, .guide ul { display: grid; gap: var(--space-2); }
+.guide ul { list-style: none; margin: 0; padding: 0; }
+.guide ul:not(.tool) { padding-inline-start: var(--space-4); }
+.guide li { display: flex; align-items: center; gap: var(--space-3); }
+.guide li > div { display: grid; }
+.pic { width: 3rem; height: 3rem; flex: none; border-radius: var(--radius-md); image-rendering: pixelated;
+  background: url(/guide.png) calc(var(--x) * -3rem) calc(var(--y) * -3rem) / 30rem 12rem; }
+@media (max-width: 900px) { .with-guide { grid-template-columns: minmax(0, 1fr); } }

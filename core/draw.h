@@ -11,6 +11,7 @@ struct Canvas {
   uint16_t *fb;
   int zoom = 1, ox = 0, oy = 0;  // bigger around one point
   int x0 = 0, y0 = 0, x1 = W, y1 = H;  // nothing is drawn outside
+  int under = 0;  // the menu is above this line: no bubble goes there
   void rect(int x, int y, int w, int h, uint16_t c) {
     if (zoom > 1) { x = ox + (x - ox) * zoom; y = oy + (y - oy) * zoom; w *= zoom; h *= zoom; }
     for (int j = std::max(y0, y); j < std::min(y1, y + h); j++)
@@ -42,6 +43,11 @@ void apple(Canvas &c, int x, int y);
 void sparkle(Canvas &c, int x, int y);
 void bubble(Canvas &c, int x, int y, int w, int h);
 void text(Canvas &c, const char *s, int x, int y, uint16_t col);  // 12 a letter, 16 high
+void tool_icon(Canvas &c, Tool t, int x, int y);           // round its middle, as the next two
+void thing_icon(Canvas &c, Tool t, int i, int x, int y);
+void back_arrow(Canvas &c, int x, int y);
+constexpr int GUIDE_W = 24, GUIDE_H = 24;
+void guide_sheet(Canvas &c);  // for the Hub
 
 // hud.cpp
 void air(Canvas &c, const Game &g, const Input &in);  // top left: the weather and the time where he is

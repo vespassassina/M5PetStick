@@ -98,13 +98,16 @@ Known: the brain refuses a message while the stick is offline, it does not queue
 
 ## Menus, tastes and quirks ([specs/habits.md](specs/habits.md))
 
-- S7.1 A on a tool opens its row on the thing used last; B walks it; A does it; the row closes after 3 s.
+- S7.1 A on a tool slides its row over the tools, on the thing used last; B walks it; A does it; the menu closes after 3 s.
 - S7.2 Six foods, four ways to pet, four toys, each looks different on screen.
 - S7.3 From the pet number, one loved and one disliked per row. A disliked food still feeds him. A disliked thing never takes anything away.
 - S7.4 Petting or feeding him during an act or within 5 s teaches it, once: 20, loved 30, disliked 0. Hobbies learn too. A day without praise takes 2.
 - S7.5 Two quirks from the pet number, the second from the Pupil stage, never Bouncy with Dawdler.
 - S7.6 Shaking drops no food.
 - S7.7 A save from before loads and keeps what he learnt.
+- S7.8 The row starts with an arrow. B reaches it after the last thing; A on it slides back to the tools.
+- S7.9 A bubble is never under the menu.
+- S7.10 Beside his pages on the Hub: every menu and what each thing is. Of the bottom row, only what this pet has grown into.
 
 ## Later, each needs its own yes
 - It hears you: blow and clap, screen lit only, sound never stored or sent.
