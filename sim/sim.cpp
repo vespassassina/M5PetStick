@@ -1,5 +1,6 @@
 // Writes preview frames as PPM.
 #include "../core/photo.h"
+#include "../core/emote.h"
 #include "../core/game.h"
 #include "../core/qr.h"
 #include <cstdio>
@@ -218,5 +219,15 @@ int main() {
     Input r = i; r.sky = Sky::Rain; r.mail = day.mail; close(300, false); shot(g, r, next("near").c_str());
     close(BED, true); g.asleep = true; g.t = 10; shot(g, i, next("near").c_str());
     close(300, false); Input w = i; w.claude = Claude::Waiting; shot(g, w, next("near").c_str());
+  }
+  n = 950;
+  for (const Input &i : {day, night}) {  // what he shows and says
+    auto he = [&](float x, float zoom) { g = who(9, 14, x); g.t = 3.3f; g.asleep = false; g.zoom = zoom; g.tools = 0; };
+    static constexpr const char *TEXT[] = {"", "deal with it", "best human", "", "that tickles", "mine!", "hey!", "so close", "phew", "la la la", "again?", "watch me", "can't move"};
+    for (int e = 1; e < int(Emote::Count); e++) { he(300, e % 3 > 0); emote(g, Emote(e), TEXT[e]); g.front = true; if (g.emote == Emote::Shades) g.emote_t = 2.5f; shot(g, i, next("emote").c_str()); }
+    for (int day : {0, 36}) { he(300, 1); g.life = day * 86400; emote(g, Emote::Shades, "too easy"); g.front = true; for (float t : {3.1f, 2.6f}) { g.emote_t = t; shot(g, i, next("emote").c_str()); } }
+    for (float x : {60.f, 660.f}) { he(x, 1); emote(g, Emote::Sweat, "sixteen letters!"); g.tools = 3; shot(g, i, next("emote").c_str()); }
+    for (float z : {0.f, 1.f}) for (int k : {1, 9, 17}) { he(300, z); g.species = k / COATS; g.l.coat = k % COATS; g.stuffed = 20; g.front = true; shot(g, i, next("stuffed").c_str()); }
+    he(300, 0); g.apples[0] = {360, 80, true, false, true}; g.moving = true; emote(g, Emote::Wow, "food!"); shot(g, i, next("stuffed").c_str());
   }
 }

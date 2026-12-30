@@ -190,18 +190,20 @@ void pair_face(Canvas &c, int code) {  // type it on the computer
   number(c, code / 1000 % 1000, 3, 16, 60, 8, WHITE);
   number(c, code % 1000, 3, 136, 60, 8, WHITE);
 }
+void text(Canvas &c, const char *s, int x, int y, uint16_t col) {
+  for (; *s; s++, x += 12) {
+    if (*s < 32 || *s > 126) continue;
+    for (int k = 0; k < 5; k++)
+      for (int d = 0; d < 8; d++)
+        if (FONT[*s - 32][k] >> d & 1) c.rect(x + k * 2, y + d * 2, 2, 2, col);
+  }
+}
 void mail_face(Canvas &c, const Game &g, const Input &in) {
   c.rect(4, 4, W - 8, H - 6, C(0x0c1026));
   c.rect(3, 2, W - 6, H - 6, C(0xfff1dc));
   if (!in.mail) return;
   char row[COLS + 1];
-  for (int r = 0; line(in.mail, g.page, r, row); r++)
-    for (int i = 0; row[i]; i++) {
-      if (row[i] < 32 || row[i] > 126) continue;
-      for (int k = 0; k < 5; k++)
-        for (int d = 0; d < 8; d++)
-          if (FONT[row[i] - 32][k] >> d & 1) c.rect(13 + i * 12 + k * 2, 9 + r * 18 + d * 2, 2, 2, INK);
-    }
+  for (int r = 0; line(in.mail, g.page, r, row); r++) text(c, row, 13, 9 + r * 18, INK);
   const int n = pages(in.mail);
   for (int i = 0; n > 1 && i < n; i++) c.oval(W / 2 - (n - 1) * 5 + i * 10, 122, i == g.page ? 3 : 1, i == g.page ? 3 : 1, i == g.page ? RED : C(0xc9a47c));
 }
@@ -1035,7 +1037,9 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (py == 104) c.oval(px, py + 11, 12, 2, shade);
   py += show.dy;
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
-  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, fishes || aware || slips ? show.dir : g.front || glance || cheese ? 0 : g.dir, face == Face::Normal ? show.face : face, stage(g));
+  const int looks = fishes || aware || slips ? show.dir : g.front || glance || cheese ? 0 : g.dir;
+  const bool cool = g.emote_t > 0 && g.emote == Emote::Shades && looks == 0 && !g.asleep;
+  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, looks, face == Face::Normal ? show.face : face, stage(g));
   if (g.stuffed > 0 && !g.asleep) {  // a belly like a drum
     const Look l = look(kin(g));
     const int in = std::lround(std::sin(g.t * 2.5f));
@@ -1048,7 +1052,8 @@ void island(Canvas &c, const Game &g, const Input &in) {
     const float k = std::fmod(g.t * 1.8f + i * .17f, 1.f);
     c.rect(px + g.dir * 3 + (i % 2 ? 1 : -1) * int(k * (4 + i * 2)), py + 4 - int(6 * k * (1 - k) * 2) + int(8 * k), 2, 2, i % 3 ? C(0xf0d8a0) : RED);
   }
-  dress(c, kin(g), px, py - (g.moving ? int(g.t * 8) % 2 : 0), stage(g), bed, g.form);
+  dress(c, kin(g), px, py - (g.moving ? int(g.t * 8) % 2 : 0), stage(g), bed, g.form, cool);
+  if (cool) shades(c, px, py - 3 + 2 * (stage(g) == Baby), COOL - g.emote_t);
   if (bed) blanket(c, g, mid, dark);
   if (feasts && stage(g) == Grown && g.l.stars >= 10 && !g.wedding) mortar(c, px, py - 11);  // he finished school
   if (g.hobby_t > 0) hobby(c, g, in, px, py, o.n);
@@ -1070,7 +1075,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
   const float dream = g.asleep ? std::fmod(g.t, 16.f) : 0;
   if (g.asleep && dream < 9)
     for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
-  if (g.heart > 0) heart(c, px, py - 30 - int((1.5f - g.heart) * 8));
+  if (g.heart > 0 && g.emote_t <= 0) heart(c, px, py - 30 - int((1.5f - g.heart) * 8));
   if (g.learnt > 0)
     for (int i = 0; i < 5; i++) if (int(g.t * 5 + i * 2) % 4) sparkle(c, px - 24 + i * 12, py - 28 - i % 2 * 12);
   if (g.dance > 0)
@@ -1079,7 +1084,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
       const float k = std::fmod(g.t * .7f + i * .25f, 1.f);
       note(c, sx(g.x) + (i % 2 ? 24 : -24) + int(5 * std::sin(k * 6 + i)), 98 - int(k * 50), TINT[i]);
     }
-  if (g.greet > 0 && !g.asleep) heart(c, px, 66);
+  if (g.greet > 0 && !g.asleep && g.emote_t <= 0) heart(c, px, 66);
   if (g.sulk > 0 && !g.asleep) {  // a small dark cloud of its own
     c.oval(px, 70, 11, 5, C(0x59627a));
     c.oval(px + 6, 66, 7, 5, C(0x59627a));
@@ -1127,7 +1132,10 @@ void island(Canvas &c, const Game &g, const Input &in) {
   } else if (fishes && g.bite > 0) {
     bite_sign(c, g, mid);
   }
-  const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
+  else if (g.emote_t > 0 && !g.asleep && g.found <= 0 && g.door <= 0) {
+    says(c, g, z > 1 ? at : px, std::lround(48 - 20 * (z - 1)));
+  }
+  const bool quiet = g.asleep || g.emote_t > 0 || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
                      g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.lost > 0 || g.aside != Aside::None || g.hobby_t > 0;
   const Want w = want(g);
   const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end

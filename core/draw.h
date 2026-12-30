@@ -32,7 +32,7 @@ enum class Face { Normal, Smile, Back, Yawn, No, Wow, Strain, Dizzy };
 Look look(Kin k);
 void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,
               Face face = Face::Normal, int st = Grown);
-void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form = 0);  // he wears more as he grows
+void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form = 0, bool cool = false);  // he wears more as he grows
 void mortar(Canvas &c, int x, int y);  // the square cap, y is where it sits
 void egg(Canvas &c, Kin k, int x, int y, int r);
 
@@ -41,6 +41,13 @@ void heart(Canvas &c, int x, int y);
 void apple(Canvas &c, int x, int y);
 void sparkle(Canvas &c, int x, int y);
 void bubble(Canvas &c, int x, int y, int w, int h);
+void text(Canvas &c, const char *s, int x, int y, uint16_t col);  // 12 a letter, 16 high
+
+// emote.cpp
+void shades(Canvas &c, int x, int y, float t);  // y: his eyes
+void says(Canvas &c, const Game &g, int x, int y);
+
+// render.cpp
 void digit(Canvas &c, int n, int x, int y, int s, uint16_t col);
 void number(Canvas &c, int v, int digits, int x, int y, int s, uint16_t col);
 void sky(Canvas &c, const Game &g, const Input &in, int cam, bool n, bool dusk, int sun = 202, int low = 74);

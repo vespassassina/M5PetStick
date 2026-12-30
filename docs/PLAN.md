@@ -35,6 +35,10 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
   - [x] Fishing (S4.5)
   - [x] Twenty seconds with a fish, small shows, polaroids and the album (S4.7 to S4.9)
   - [x] The picture comes close when you touch him (S4.10)
+  - [x] A real tune on the guitar, free ones or yours (S4.11)
+  - [x] He runs for food and ball, and can be stuffed (S4.12)
+  - [x] Emotes and small text (S4.13)
+  - [ ] Diego: paste a tune, listen to it on the stick
   - [ ] Diego: catch a fish, take a picture, save it to the phone
 
 - [ ] **Sprint 5: AgentChan and StackChan**

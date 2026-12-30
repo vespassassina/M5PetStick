@@ -4,6 +4,7 @@
 #include "../core/clock.h"
 #include "../core/game.h"
 #include "../core/draw.h"
+#include "../core/emote.h"
 #include "../core/save.h"
 #include "../core/qr.h"
 #include "../core/sense.h"
@@ -90,6 +91,23 @@ static void stuffed() {  // S4.12: too much
   run(g, {}, STUFFED); CHECK(g.stuffed == 0 && g.fed == 2); go(g, Go::Dance); CHECK(g.dance > 0);
   g = island(); g.hunger = 90; feed(); feed(); CHECK(g.stuffed == 0 && g.hunger < 40);  // hungry is another matter
   g.stuffed = 20; elapse(g, 3600, 12); CHECK(g.stuffed == 0);
+}
+static void emotes() {  // S4.13
+  Game g = island(); emote(g, Emote::Love, "hi\n\x01 there, my very best friend"); CHECK(!strcmp(g.says, "hi there, my ver") && g.emote_t > 0);
+  emote(g, Emote(200), nullptr); CHECK(g.emote == Emote::None && g.emote_t == 0 && !g.says[0]);
+  for (int e = 1; e < int(Emote::Count); e++) for (float z : {0.f, 1.f}) for (float x : {60.f, 300.f, 660.f}) { g = island(); g.x = x; g.zoom = z; g.tools = 0; auto was = pic(g); emote(g, Emote(e), "WWWWWWWWWWWWWWWW"); CHECK(pic(g) != was); emote(g, Emote(e), ""); CHECK(pic(g) != was); }
+  bool cool = false; std::string last; g = island();
+  for (int k = 0; k < 40; k++) {  // never the same twice running
+    use(g, Tool::Hand); CHECK(g.emote_t > 0); const std::string now = std::to_string(int(g.emote)) + g.says; CHECK(now != last); last = now;
+    if (g.emote == Emote::Shades && !cool) { cool = true; const float x = g.x; g.goal = x + 90; run(g, {}, 3); CHECK(g.x == x && g.front); }  // he stands and looks at you
+    run(g, {}, 1);
+  }
+  CHECK(cool);
+  for (int k = 0; k < 40; k++) { g = island(); g.t = k * .37f; g.hobby = Hobby::Guitar; g.hobby_t = 20; use(g, Tool::Hand); CHECK(g.emote != Emote::Shades); }  // not with his hands full
+  g = island(); Game h = g; use(g, Tool::Hand); CHECK(g.rng == h.rng);  // his dice stay as they were
+  g = island(); use(g, Tool::Ball); CHECK(g.emote_t > 0); run(g, {}, 6); CHECK(g.fetched == 1);
+  g = island(); g.inside = true; g.x = g.goal = BED; run(g, at(23), 2); use(g, Tool::Hand, at(23)); CHECK(g.asleep && g.emote_t == 0);  // asleep he says nothing
+  g = island(); elapse(g, 60, 12); welcome(g, 7200, 12); CHECK(g.emote_t > 0);
 }
 static void petting() {  // S2.5
   Game g = island(); g.love = 80; use(g, Tool::Hand); CHECK(g.love < 60 && g.heart > 0);
@@ -1114,7 +1132,7 @@ static void camera() {  // close when you touch him, the island when you do not
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); mail(); visit();
-  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
+  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();

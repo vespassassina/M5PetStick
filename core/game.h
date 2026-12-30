@@ -27,6 +27,9 @@ enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
 enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Snap, Burp, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
+enum class Emote : uint8_t { None, Shades, Love, Star, Laugh, Wow, Angry, Tear, Sweat, Music, Question, Idea, Stuffed, Count };
+constexpr int SAYS = 16, EVENTS = 12;  // letters he can say at once; kinds of Event, see emote.h
+constexpr float COOL = 3.5f;           // seconds with the glasses on
 enum class Scene : uint8_t { None, School, Space, Fly };
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Input {
@@ -161,6 +164,10 @@ struct Game {
   float hold_b = -1, print_t = 0;     // B held this long, below 0: not for a picture
   bool cheese = false;                // drawn for a picture
   float aside_t = 0, notice = 20;  // left of it, until the next
+  Emote emote = Emote::None;          // over his head
+  float emote_t = 0;                  // seconds left of it
+  char says[SAYS + 1] = {};
+  uint8_t line_of[EVENTS] = {};       // what he said last time
 };
 void update(Game &g, const Input &in, float dt);
 void elapse(Game &g, float seconds, int hour);   // time passed unwatched; hour = now. Wants stop after 48 h, his age does not

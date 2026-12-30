@@ -25,7 +25,7 @@ Not confirmed on the device: tilt direction, sound.
 - S2.1 Asleep, it does not move. Tilt has no effect. (R1)
 - S2.2 Two boots give two different walks. (R3)
 - S2.3 Four drives, 0 to 100: hunger, sleep, fun, affection. The strongest above 60 shows as a bubble and picks what it does. (R2)
-- S2.4 Hunger below 20: it refuses the apple and shakes its head. (R4)
+- S2.4 Hunger below 20: a snack goes down, but two of them and he is stuffed (S4.12). Stuffed, he refuses the apple and shakes his head. (R4)
 - S2.5 Petting lowers the affection drive. Asleep, it only smiles. (R5)
 - S2.6 Tool row as in `DESIGN.md`. The ball: it fetches, fun is fed.
 - S2.7 Picked up after 10 min or more: it turns and greets within 1 s of the screen lighting.
@@ -68,6 +68,8 @@ Not confirmed on the device: tilt direction, sound.
 - S4.9 The album is on the bottom button: A older, B newer, C closes. The setup page shows the same pictures and saves one as a PNG with its date.
 - S4.10 A touch brings the picture close to him, twice as big, within half a second. 8 s without one and the island is back. Close while he eats, cooks, reads, paints, gardens or plays guitar. Wide for fishing, the ball, the kite, a slide, a party and the bottom menu.
 - S4.11 With the guitar he plays a real tune: one of three free ones, or yours. Yours is ringtone text (RTTTL) pasted on the setup page, kept on the stick, sent nowhere.
+- S4.12 Thrown food and the ball make him drop what he does and run to them, 70 px/s. Asleep, the apple waits for the morning. Two snacks without hunger: stuffed for 30 s, with a belly and a burp; he refuses food and is slow with the ball. Not saved, no harm done.
+- S4.13 A touch, food, the ball, a shake, a bump, a lost fish and your return each get an emote: a small picture, up to 16 letters, or both, about 3 s. Never the same twice running for one cause. With the sunglasses he stops and faces you; not while his hands are busy. Asleep he shows none.
 
 ## Sprint 5: AgentChan and StackChan
 - S5.1 The setup page (S2.15) also takes the brain's address and the desk code. Nothing is compiled in. The code is used once; a new address forgets the token, an empty one forgets the brain.

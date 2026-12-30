@@ -195,7 +195,7 @@ void mortar(Canvas &c, int x, int y) {
   c.rect(x + 10, y, 3, 3, YELLOW);
 }
 
-void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form) {
+void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form, bool cool) {
   const Look l = look(k);
   if (st == Baby) y += 2;
   if (st < Grown) form = 0;
@@ -248,13 +248,15 @@ void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form) {
     c.rect(x - 1, y - 12, 3, 2, WHITE);
   }
   if (st == Elder && !bed) {  // glasses, and a white moustache
-    for (int s : {-5, 5}) {
-      c.rect(x + s - 3, y - 6, 7, 1, DARK);
-      c.rect(x + s - 3, y + 1, 7, 1, DARK);
-      c.rect(x + s - 3, y - 5, 1, 6, DARK);
-      c.rect(x + s + 3, y - 5, 1, 6, DARK);
+    if (!cool) {  // off when the dark ones come
+      for (int s : {-5, 5}) {
+        c.rect(x + s - 3, y - 6, 7, 1, DARK);
+        c.rect(x + s - 3, y + 1, 7, 1, DARK);
+        c.rect(x + s - 3, y - 5, 1, 6, DARK);
+        c.rect(x + s + 3, y - 5, 1, 6, DARK);
+      }
+      c.rect(x - 1, y - 3, 3, 1, DARK);
     }
-    c.rect(x - 1, y - 3, 3, 1, DARK);
     for (int s : {-1, 1}) { c.oval(x + s * 4, y + 3, 4, 1, WHITE); c.rect(x + s * 7 - 1, y + 2, 2, 1, WHITE); }
   }
 }

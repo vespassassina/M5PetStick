@@ -1,5 +1,17 @@
 # Decisions
 
+- 2026-12-30: He shows what he feels: one of twelve small pictures and up to 16
+  letters over his head, for about 3 s. One function lets them in and drops what
+  it can not draw. A brain on a server can use the same door later; the lines
+  he has now stay as the fallback. He never says the same thing twice running.
+  Which one comes from the clock, not from the game's dice, so old tests and the
+  pet's luck are unchanged. The sunglasses need free hands.
+
+- 2026-12-30: Food and the ball are thrown and he runs for them, leaving what he
+  was doing. Two snacks on a full stomach and he is stuffed for 30 s: round
+  belly, no food, a slow ball. It costs him nothing and is not saved. Before,
+  only a shake of the head told you he was full.
+
 - 2026-12-30: The guitar plays tunes older than copyright (Ode to Joy,
   Greensleeves, Für Elise). A pop song's melody is somebody's, and this repo is
   public, so none goes in it. You paste your own as ringtone text on the setup

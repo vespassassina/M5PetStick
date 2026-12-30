@@ -27,6 +27,8 @@ Also:
 - A voice of beeps and sweeps. He speaks when you do something, and keeps quiet when you do not.
 - Your steps push the boat, while the screen is on.
 - The picture comes close when you touch him, and shows the island when you do not.
+- He tells you: hearts, tears, sunglasses, and a few words over his head.
+- Throw him food or the ball and he runs for it. Too many snacks and he is stuffed for half a minute.
 - Tilt the stick and he slides. Shake it and apples fall.
 - He can keep the [Claude](#keep-claude-company) desktop app company.
 - Optional: mail from an AgentChan server, and visits from a StackChan.
