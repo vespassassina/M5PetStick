@@ -597,7 +597,7 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
   for (int i = 0; i < FINDS; i++)
     if (g.finds >> i & 1) find(c, i, sx(FIND_AT[i]), 110);
   if (g.l.hobby[int(Hobby::Garden)] && !(g.hobby_t > 0 && g.hobby == Hobby::Garden)) garden(c, sx(int(GARDEN)) + 24, 116, knack(g, Hobby::Garden), 1, n, g.t);
-  if (stage(g) >= Grown) plane(c, sx(int(PLANE)) + 6, 114, 0, NOBODY, g.t, false, Grown);
+  if (stage(g) >= Teen && !(g.trip > 0 && flies(g))) plane(c, sx(int(PLANE)) + 6, 114, 0, NOBODY, g.t, false, Grown);
   if (g.trip <= 0) boat(c, sx(692), 112 + int(1.5f * std::sin(g.t * 1.5f)), 18, 1, skill(g.trips));
   return cam;
 }
@@ -739,6 +739,15 @@ int indoors(Canvas &c, const Game &g, const Input &in, Light o) {
 
   for (int i = 0; i < std::min(4, int(g.l.caps)); i++) mortar(c, sx(SHELF) - 16 + i % 2 * 32, 15 + i / 2 * 15);  // those who finished school
 
+  if (g.l.cities) {  // from far away: a cabinet of eight
+    const int x = sx(SHELF), wood = lv < 1 ? DARK : WOOD;
+    c.rect(x - 32, 71, 65, 35, wood);
+    for (int i = 0; i < CITIES; i++) {
+      c.rect(x - 30 + i % 4 * 15 + (i % 4 > 1), 73 + i / 4 * 16, 15, 14, C(0xf6e3bd));
+      if (g.l.cities >> i & 1) souvenir(c, i, x - 23 + i % 4 * 15 + (i % 4 > 1), 87 + i / 4 * 16);
+    }
+  }
+
   static constexpr int HANG[4][2] = {{74, 22}, {339, 30}, {419, 42}, {441, 42}};
   for (int i = 0; i < std::min(4, int(g.l.paints)); i++) painting(c, i, sx(HANG[i][0]), HANG[i][1]);
 
@@ -875,6 +884,19 @@ void water(Canvas &c, const Game &g, bool n) {
   for (int i = 0; i < 30; i++) c.rect((i * 41 + int(g.t * 9)) % 250 - 8, 78 + (i * 17) % 56, 6, 1, n ? C(0x2b5288) : C(0x7fd0ee));
 }
 
+void which_way(Canvas &c, const Game &g, bool n) {  // one for each button, on its side
+  for (int i : {0, 1}) {
+    const int y = i ? 101 : 3, tip = i ? 130 : 5;
+    c.rect(168, y, 60, 31, NAVY);
+    c.rect(166, y + 2, 64, 27, NAVY);
+    c.rect(188, y + 3, 38, 25, n ? C(0x3b477d) : C(0x8fd3f4));
+    if (flies(g)) landmark(c, g.way[i] - CITY, 207, y + 27, 22, n, g.t);
+    else place(c, g.way[i], 207, y + 27, 14, false, g.t);
+    const int nudge = int(g.t * 2) % 2;
+    for (int k = 0; k < 6; k++) c.rect(177 - k, i ? tip - 5 - k - nudge : tip + 5 + k + nudge, k * 2 + 1, 1, YELLOW);
+  }
+}
+
 void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
   const Light o = light(in);
   const bool n = o.n, ask = asking(g);
@@ -911,16 +933,7 @@ void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
   if (g.heart > 0) heart(c, px, py - 26 - int((1.5f - g.heart) * 8));
   else if (in.mail && g.asleep && in.claude != Claude::Waiting) envelope(c, px + (dir > 0 ? -30 : 30), 74);
   else if (in.mail && !ask) { bubble(c, px + 16, 42, 26, 22); envelope(c, px + 28, 53); }
-  if (ask)  // one for each button, on its side
-    for (int i : {0, 1}) {
-      const int y = i ? 101 : 3, tip = i ? 130 : 5;
-      c.rect(168, y, 60, 31, NAVY);
-      c.rect(166, y + 2, 64, 27, NAVY);
-      c.rect(188, y + 3, 38, 25, n ? C(0x3b477d) : C(0x8fd3f4));
-      place(c, g.way[i], 207, y + 27, 14, false, g.t);
-      const int nudge = int(g.t * 2) % 2;
-      for (int k = 0; k < 6; k++) c.rect(177 - k, i ? tip - 5 - k - nudge : tip + 5 + k + nudge, k * 2 + 1, 1, YELLOW);
-    }
+  if (ask) which_way(c, g, n);
 }
 
 void postcard(Canvas &c, const Game &g) {  // what he brought back
@@ -928,17 +941,26 @@ void postcard(Canvas &c, const Game &g) {  // what he brought back
   c.rect(L, T, P, Q, C(0x33406e));
   c.rect(L - 2, T - 2, P, Q, WHITE);
   c.x0 = L + 4; c.x1 = L + P - 8; c.y0 = T + 4; c.y1 = T + Q - 8;
-  c.rect(0, 0, W, 72, C(0x8fd3f4));
-  c.oval(62, 27, 8, 8, YELLOW);
-  c.rect(0, 72, W, H, C(0x2a9fd6));
-  place(c, g.place < NOWHERE ? g.place : (g.card - 1) / 3, 112, 74, 44, false, g.t);
-  c.oval(W / 2, 124, 100, 32, C(0xf2d791));
-  creature(c, kin(g), 76, 96, false, false, false, g.t, 0, Face::Smile, stage(g));
-  dress(c, kin(g), 76, 96, stage(g), false, g.form);
+  const int city = int(g.card) - 1 - FINDS;
+  if (city >= 0) {
+    ground(c, city, false);
+    landmark(c, city, 98, 92, 72, false, g.t);
+  } else {
+    c.rect(0, 0, W, 72, C(0x8fd3f4));
+    c.oval(62, 27, 8, 8, YELLOW);
+    c.rect(0, 72, W, H, C(0x2a9fd6));
+    place(c, g.place < NOWHERE ? g.place : (g.card - 1) / 3, 112, 74, 44, false, g.t);
+    c.oval(W / 2, 124, 100, 32, C(0xf2d791));
+  }
+  if (city < 0 || g.l.photo) {  // from the city only if he took one
+    creature(c, kin(g), 76, 96, false, false, false, g.t, 0, Face::Smile, stage(g));
+    dress(c, kin(g), 76, 96, stage(g), false, g.form);
+  }
   c.oval(152, 87, 29, 27, YELLOW);
   c.oval(152, 87, 27, 25, C(0x3b477d));
   c.zoom = 3; c.ox = 152; c.oy = 107;
-  find(c, g.card - 1, 152, 107);
+  if (city >= 0) souvenir(c, city, 152, 107);
+  else find(c, g.card - 1, 152, 107);
   c.zoom = 1;
   c.x0 = c.y0 = 0; c.x1 = W; c.y1 = H;
 }
@@ -1097,7 +1119,8 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
   }
   if (g.screen == Screen::Island) {
     const bool away = g.trip > 0;
-    if (away) sea(c, g, in);
+    if (away && flies(g)) abroad(c, g, in);
+    else if (away) sea(c, g, in);
     else island(c, g, in);
     if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
     if (g.card && !away) postcard(c, g);

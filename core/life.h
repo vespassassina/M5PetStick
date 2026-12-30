@@ -28,7 +28,7 @@ struct Life {                 // saved as it is
   uint8_t cities = 0;         // a bit for each he has been to
   uint8_t hobby[HOBBIES] = {};  // times
   uint8_t paints = 0;         // on the wall
-  uint8_t spare = 0;
+  uint8_t photo = 0;          // he took one on this trip
   uint16_t kid_day[KIDS] = {};  // the day of his life each egg was laid, from 1
   uint16_t lesson = 0;        // the date of the last one
   uint16_t date_day = 0;      // and of the last time out together
@@ -64,6 +64,8 @@ void play(Game &g, Hobby h);
 void playing(Game &g, float dt);
 bool pastime(Game &g, const Input &in);              // he picks one himself
 int knack(const Game &g, Hobby h);                   // 0..2, how good he is at it
+bool flies(const Game &g);                           // this trip is by plane, not by boat
+bool in_town(const Game &g);                         // he is there: time for a photo
 void run_errand(Game &g, float dt);
 float star_time(int i);                              // when the plane is where the star is,
 float star_height(int i);                            // and how high that is

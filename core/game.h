@@ -9,11 +9,12 @@ constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED
 constexpr float DOOR_TIME = .8f;
 constexpr float JETTY = 655;  // where the boat waits
 constexpr float POND = 514;   // where he sits to fish
+constexpr int CITY = 5;       // the first one: a place he flies to
 constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places: reef, volcano, jungle, ice
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Paint, Garden, Kite, Guitar, Stars, Fly, Space, Count };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
@@ -74,7 +75,8 @@ struct Game {
   uint8_t place = NOWHERE;    // where he is sailing, or was last
   bool early = false;         // called back
   uint16_t finds = 0;         // a bit for each
-  uint8_t card = 0;           // the postcard to show: find + 1
+  uint8_t card = 0;           // the postcard to show: find + 1, or FINDS + city + 1
+  float snap = 0;             // the flash of his camera
   int8_t trait[3] = {};       // bold, lively, curious: -100 .. 100
   uint8_t habit[int(Act::Count)] = {};  // 0 .. 100, what petting taught him
   uint8_t form = 0;           // grown: 1 explorer, 2 homebody

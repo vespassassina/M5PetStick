@@ -36,6 +36,7 @@ Life whole_life(Life l) {  // nothing in it can hurt
   for (int i = 0; i < l.pasts; i++) if (known(l.past[i]) == NOBODY) l.past[i] = 0;
   l.kids = std::min<uint8_t>(l.kids, KIDS);
   for (int i = 0; i < l.kids; i++) if (known(l.kid[i]) == NOBODY) l.kid[i] = 0;
+  l.photo = l.photo != 0;
   return l;
 }
 }  // namespace
@@ -94,10 +95,11 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
       n.trip = sane(all.trip, 0, 7200, 0);
       n.span = sane(all.span, n.trip, 7200, n.trip);
       n.finds = all.finds & ((1 << FINDS) - 1);
-      n.place = all.place < NOWHERE ? all.place : NOWHERE;
-      for (int i = 0; i < 2; i++) n.way[i] = all.way[i] % NOWHERE;
+      const bool air = in[0] >= 6 && all.way[0] >= CITY;  // both by plane or both by boat
+      for (int i = 0; i < 2; i++) n.way[i] = air ? CITY + (all.way[i] + CITIES * 8 - CITY) % CITIES : all.way[i] % NOWHERE;
+      n.place = all.place < CITY + CITIES && (all.place > NOWHERE) == air ? all.place : NOWHERE;
       n.early = all.early && n.trip > 0;
-      n.card = all.card <= FINDS ? all.card : 0;
+      n.card = all.card <= FINDS + (in[0] >= 6 ? CITIES : 0) ? all.card : 0;
     }
     if (in[0] >= 5) {
       for (int i = 0; i < 3; i++) n.trait[i] = std::max<int>(-100, std::min<int>(100, whole.trait[i]));

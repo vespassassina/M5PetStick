@@ -60,7 +60,7 @@ The life, spec in [specs/life.md](specs/life.md):
   - [x] Six hobbies and flying (S8.5, S8.6)
 
 - [ ] **Sprint 9: the world and love.**
-  - [ ] Eight cities, postcards, souvenirs (S9.1 to S9.3)
+  - [x] Eight cities, postcards, souvenirs (S9.1 to S9.3)
   - [ ] Dates, a wedding, children (S9.4 to S9.6)
 
 ## Later

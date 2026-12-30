@@ -38,6 +38,11 @@ void fun_icon(Canvas &c, Go what, int x, int y) {
       line(c, x - 6, y + 2, x + 5, y - 6, 4, C(0x8fb8ff)); c.rect(x + 6, y - 7, 3, 5, WHITE);
       line(c, x - 1, y + 1, x - 5, y + 7, 1, WHITE); line(c, x, y + 1, x + 4, y + 7, 1, WHITE);
       break;
+    case Go::Trip:  // a suitcase
+      c.rect(x - 3, y - 7, 7, 2, DARK); c.rect(x - 3, y - 7, 1, 4, DARK); c.rect(x + 3, y - 7, 1, 4, DARK);
+      c.rect(x - 8, y - 4, 17, 11, C(0xc9793f)); c.rect(x - 5, y - 4, 2, 11, DARK); c.rect(x + 4, y - 4, 2, 11, DARK);
+      c.rect(x - 1, y - 1, 3, 3, YELLOW); c.rect(x - 8, y + 6, 17, 1, DARK);
+      break;
     case Go::Fly:
       c.oval(x, y, 8, 3, RED); c.rect(x - 9, y - 5, 3, 5, RED);
       c.rect(x - 4, y - 5, 9, 2, WHITE); c.rect(x - 2, y - 3, 1, 4, WHITE); c.rect(x + 2, y - 3, 1, 4, WHITE);

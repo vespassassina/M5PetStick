@@ -158,4 +158,15 @@ int main() {
     for (float t : {.3f, 1.8f, 6.f, 17.f, 30.6f, 33.2f}) { lad(9, 14, PLANE); g.scene = Scene::Fly; g.scene_t = t; g.height = t < 1 ? 0 : t < 2 ? .3f : t < 30 ? .3f + t * .02f : t < 31 ? .5f : 0; g.climb = t < 1 || t > 32 ? 0 : t < 10 ? .4f : -.3f; g.right = int(t / 2); shot(g, i, next("fly").c_str()); }
   }
   for (const Input &i : {day, night}) for (float t : {.5f, 3.4f, 4.5f, 6.f, 8.4f}) { g = who(4 * COATS, 40, SHIP); g.scene = Scene::Space; g.scene_t = t; g.l.pasts = 2; g.l.past[0] = 0; g.l.past[1] = 5; shot(g, i, next("space").c_str()); }
+  n = 700;
+  for (const Input &i : {day, night}) {
+    auto lad = [&](int k) { g = who(k, 14, PLANE); g.span = 600; g.way[0] = CITY; g.way[1] = CITY + 1; g.t = 2.3f; g.asleep = false; };
+    for (int k = 0; k < CITIES; k++) { lad(k * COATS + k % 3); g.place = CITY + k; g.trip = 330; g.l.photo = k & 1; shot(g, i, next("city").c_str()); }
+    for (int k = 0; k < CITIES; k += 2) { lad(9); g.way[0] = CITY + k; g.way[1] = CITY + k + 1; g.trip = 580; shot(g, i, next("air").c_str()); }
+    lad(9); g.place = CITY + 1; g.trip = 500; shot(g, i, next("air").c_str()); g.trip = 430; shot(g, i, next("air").c_str()); g.trip = 40; g.asleep = i.hour == night.hour; shot(g, i, next("air").c_str());
+    lad(9); g.place = CITY; g.trip = 330; g.snap = .3f; shot(g, i, next("air").c_str());
+    for (int k = 0; k < CITIES; k++) { lad(9); g.card = FINDS + k + 1; g.l.photo = k & 1; if (i.hour == day.hour) shot(g, i, next("post").c_str()); }
+    for (int d : {8, 14, 40}) { lad(9); g.life = d * 86400; g.inside = true; g.x = SHELF + 40; g.l.cities = d > 8 ? 255 : 5; shot(g, i, next("souvenirs").c_str()); }
+    lad(9); g.going = true; g.tools = 3; g.pick = Go::Trip; shot(g, i, next("suitcase").c_str());
+  }
 }

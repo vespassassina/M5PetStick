@@ -60,6 +60,18 @@ void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st);  // s
 void pasts(Canvas &c, const Game &g, int cam);     // those in space, as stars
 void scene(Canvas &c, const Game &g, const Input &in);
 
+void envelope(Canvas &c, int x, int y);
+void zed(Canvas &c, int x, int y);
+void falling(Canvas &c, const Game &g, const Input &in, int px);
+void beside_him(Canvas &c, const Game &g, const Input &in, int x, int y);
+
+// world.cpp
+void landmark(Canvas &c, int city, int x, int y, int high, bool n, float t);  // stands on y
+void souvenir(Canvas &c, int city, int x, int y);
+void ground(Canvas &c, int city, bool n);  // what the city stands on
+void abroad(Canvas &c, const Game &g, const Input &in);
+void which_way(Canvas &c, const Game &g, bool n);
+
 // play.cpp
 void fun_icon(Canvas &c, Go what, int x, int y);
 void kite(Canvas &c, int x, int y, int r, float t);

@@ -21,6 +21,7 @@ bool can(const Game &g, const Input &in, Go what) {
     case Go::Paint: case Go::Guitar: return s >= Pupil;
     case Go::Stars: return s >= Teen && dark(in);
     case Go::Fly: return s >= Grown;
+    case Go::Trip: return s >= Teen;
     case Go::Space: return g.l.ship;
     default: return false;
   }
@@ -109,6 +110,10 @@ static void fly(Game &g, const Input &in, float dt, bool b) {
       say(g, Sound::Egg);
     }
 }
+
+// Trips by plane
+bool flies(const Game &g) { return g.way[0] > NOWHERE; }
+bool in_town(const Game &g) { return g.trip > 0 && !g.early && g.place > NOWHERE && g.trip < g.span * .7f && g.trip > g.span * .3f; }
 
 // Friends
 bool dark(const Input &in) { return in.hour * 60 < in.rise - 30 || in.hour * 60 > in.set + 30 || in.hour >= 19; }

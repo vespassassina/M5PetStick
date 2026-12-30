@@ -396,7 +396,7 @@ static void sea() {
   srand(5);
   for (int k = 0; k < 3000; k++) {
     pack(island(), 9, b); for (int i = 48; i < int(SAVE_SIZE); i++) b[i] = rand(); if (!unpack(b, sizeof b, r, w)) continue;
-    CHECK(r.trip >= 0 && r.trip <= 7200 && r.card <= FINDS && r.place <= NOWHERE && r.way[0] < 4 && r.way[1] < 4 && r.finds < 1 << FINDS);
+    CHECK(r.trip >= 0 && r.trip <= 7200 && r.card <= FINDS + CITIES && r.place < CITY + CITIES && r.way[0] < CITY + CITIES && r.way[1] < CITY + CITIES && r.way[0] != NOWHERE && r.way[1] != NOWHERE && (r.way[0] > NOWHERE) == (r.way[1] > NOWHERE) && (r.place == NOWHERE || (r.place > NOWHERE) == flies(r)) && r.finds < 1 << FINDS);
     CHECK(r.form <= 2 && r.trophies < 16); for (auto v : r.habit) CHECK(v <= 100); for (auto v : r.trait) CHECK(v >= -100);
     pic(r); elapse(r, 8000, 12); CHECK(r.trip == 0); pic(r);
   }
@@ -781,6 +781,38 @@ static void flying() {  // S8.6
   for (float off : {0.f, .3f}) { g = start; g.scene_t = star_time(2) - .1f; g.height = star_height(2) + (star_height(2) > .5f ? -off : off); g.climb = 0; run(g, i, .1f); CHECK((g.got >> 2 & 1) == (off == 0)); }  // flown past is not caught
   g = start; g.l.hobby[int(Hobby::Fly)] = 250; run(g, i, 40); CHECK(g.scene == Scene::None && g.l.hobby[int(Hobby::Fly)] == 250);
 }
+static Game aloft(int city, float days = 8) {  // half way, at the city he chose
+  const Input i = day(14); Game g = schooled(days, i); g.x = g.goal = PLANE - 5; walk_in(g, Go::Trip, i); CHECK(g.trip > 0 && flies(g));
+  g.way[0] = CITY + city; g.way[1] = CITY + (city + 1) % CITIES; run(g, i, 5); press(g, false, i); CHECK(g.place == CITY + city);
+  while (!in_town(g)) update(g, i, .5f);
+  return g;
+}
+static void trips() {  // S9.1 to S9.3
+  const Input i = day(14); const float days[] = {.5f, 2, 4, 8, 20, 40};
+  for (int s = 0; s < 6; s++) CHECK(in_row(schooled(days[s], i), Go::Trip, i) == (s >= Teen));
+  Game g = schooled(8, i); g.finds = 0xfff; g.x = g.goal = PLANE - 5; walk_in(g, Go::Trip, i); CHECK(g.trip > 595 && g.span == 600 && g.x > PLANE - 2 && g.moments & 1 << int(Moment::Sailed));  // the first is short
+  run(g, i, 5); CHECK(asking(g) && g.way[0] >= CITY && g.way[1] >= CITY && g.way[0] < CITY + CITIES && g.way[1] < CITY + CITIES && g.way[0] != g.way[1]);
+  { Game d = g; tap(d, i); CHECK(d.place == g.way[1] && !in_town(d)); Game n = g; run(n, i, 200); CHECK(n.place == n.way[0] || n.place == n.way[1]); CHECK(in_town(n)); }  // nobody answers: he still gets there
+  for (int c = 0; c < CITIES; c++) {
+    g = aloft(c); CHECK(g.l.photo == 0); Game no = g; press(g, true, i); CHECK(g.l.photo == 1 && g.snap > 0 && g.heart == 0);
+    g.trip = 2; run(g, i, 3); CHECK(g.trip == 0 && g.x == PLANE && !g.inside && g.card == FINDS + c + 1 && g.l.cities == 1 << c && g.finds == 0 && g.trips == 1 && g.moments & 1 << int(Moment::Found));
+    no.trip = 2; run(no, i, 3); CHECK(no.l.cities == 1 << c && no.l.photo == 0);
+    uint8_t b[SAVE_SIZE]; int64_t w; Game r; pack(g, 7, b); CHECK(unpack(b, sizeof b, r, w) && r.card == g.card && r.l.photo == 1 && r.l.cities == g.l.cities);
+    press(g, true, i); CHECK(g.card == 0);
+  }
+  g = aloft(3); Game n = g; press(n, true, at(23)); CHECK(n.l.photo == 0 && n.snap == 0);  // he sleeps
+  g.trip = g.span * .1f; CHECK(!in_town(g)); press(g, true, i); CHECK(g.l.photo == 0 && g.heart > 0);  // on the way he waves
+  g = aloft(3); tap(g, i); CHECK(g.tools > 0); press(g, true, i); CHECK(g.early && !in_town(g)); while (g.trip > 0) update(g, i, .05f); CHECK(g.trip == 0 && g.card == 0 && g.l.cities == 0 && g.x == PLANE);  // home early: nothing
+  uint8_t b[SAVE_SIZE]; int64_t w; Game r; g = aloft(5); pack(g, 7, b); CHECK(unpack(b, sizeof b, r, w) && r.place == g.place && r.way[0] == g.way[0] && r.way[1] == g.way[1] && in_town(r));
+  elapse(r, 9000, 14); CHECK(r.trip == 0 && r.card == FINDS + 6 && r.l.cities == 32);
+  g = schooled(8, i); int seen = 0;  // the new ones first: eight trips, eight cities, a ninth harms nothing
+  for (int k = 0; k < 9; k++) {
+    g.hunger = g.energy = g.fun = g.love = 30; g.visitor = 9e3; g.card = 0; g.goal = g.x = PLANE - 5; g.inside = false; walk_in(g, Go::Trip, i); CHECK(k == 0 ? g.span == 600 : g.span > 1300 && g.span <= 7200);
+    elapse(g, 7300, 14); CHECK(g.trip == 0 && g.card > FINDS && g.card <= FINDS + CITIES); seen |= 1 << (g.card - FINDS - 1); CHECK(g.l.cities == seen);
+    int m = 0; for (int c = 0; c < CITIES; c++) m += seen >> c & 1; CHECK(m == std::min(k + 1, CITIES));
+  }
+  Input st = i; st.sky = Sky::Storm; g = schooled(8, i); go(g, Go::Trip, st); CHECK(g.refuse > 0 && g.errand == Go::None);
+}
 static void looks() {
   int gold = 0, seen = 0; for (int k = 0; k < 600; k++) { Game g; g.rng = 1 + k * 7919; lay(g); CHECK(g.eggs == SPECIES); for (int i = 0; i < SPECIES; i++) { CHECK(g.nest[i] / COATS == i); gold += g.nest[i] % COATS == GOLDEN; seen |= 1 << g.nest[i] % COATS; } }
   CHECK(seen == 15 && gold > 300 && gold < 500);
@@ -806,8 +838,14 @@ static void scenery() {  // each new thing can be seen, by day and by night, and
     q = g; q.hobby = Hobby::Kite; q.hobby_t = 6; Input t = i, u = i; t.tilt = .8f; u.tilt = -.8f; CHECK(pic(q, t) != pic(q, u));
     r = q; q.hunger = 95; CHECK(!differ(q, r));  // he asks for nothing while he plays
     q = g; q.x = GARDEN; r = q; r.l.hobby[int(Hobby::Garden)] = 1; CHECK(differ(q, r)); q = r; q.l.hobby[int(Hobby::Garden)] = 200; CHECK(differ(q, r));
-    q = g; q.x = q.goal = PLANE; r = q; r.life = 9 * 86400; q.life = 20 * 86400; if (hour != 22) for (Game *a : {&q, &r}) { int red = 0; for (uint16_t v : pic(*a, i)) red += v == draw::C(0xe8483b); CHECK((red > 100) == (a == &q)); }
+    q = g; q.x = q.goal = PLANE; r = q; r.life = 5 * 86400; q.life = 9 * 86400; if (hour != 22) for (Game *a : {&q, &r}) { int red = 0; for (uint16_t v : pic(*a, i)) red += v == draw::C(0xe8483b); CHECK((red > 100) == (a == &q)); }
     for (float x : {90.f, 340.f, 430.f}) { q = g; q.inside = true; q.x = q.goal = x; r = q; r.l.paints = 4; CHECK(differ(q, r)); if (x > 400) { q.l.paints = 3; CHECK(differ(q, r)); q.l.paints = 2; r.l.paints = 3; CHECK(differ(q, r)); } }
+    q = g; q.span = 600; q.trip = 330; q.place = q.way[0] = CITY; q.way[1] = CITY + 1;  // abroad: each city, the photo, the way there and home
+    for (int k = 1; k < CITIES; k++) { r = q; r.place = CITY + k; CHECK(differ(q, r)); }
+    r = q; r.l.photo = 1; CHECK(differ(q, r) == (hour == 12)); r.snap = .6f; CHECK(differ(q, r));
+    q.trip = 500; r = q; r.trip = 440; CHECK(differ(q, r)); r.place = CITY + 1; q.trip = 440; CHECK(differ(q, r)); q.trip = 60; r = q; r.trip = 20; CHECK(differ(q, r));
+    q.trip = 580; q.place = NOWHERE; q.way[0] = CITY; q.way[1] = CITY + 1; r = q; r.way[1] = CITY + 2; CHECK(differ(q, r)); r = q; r.way[0] = CITY + 2; CHECK(differ(q, r));
+    for (int k = 0; k < CITIES; k++) { q = g; q.card = FINDS + k + 1; r = q; r.l.photo = 1; CHECK(differ(q, r)); q = g; q.inside = true; q.x = q.goal = 330; r = q; r.l.cities = 1 << k; CHECK(differ(q, r)); }
     q = g; q.scene = Scene::Fly; q.scene_t = 5; q.height = .5f; r = q; r.height = .7f; CHECK(differ(q, r)); r = q; r.got = 0xFFFFF; CHECK(differ(q, r)); r = q; r.right = 7; CHECK(differ(q, r)); r = q; r.scene_t = 31; CHECK(differ(q, r));
   }
   std::vector<std::vector<uint16_t>> icons;  // every place to go has its own picture
@@ -836,6 +874,6 @@ int main() {
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
-  stages(); school(); ship(); company(); parties(); hobbies(); flying(); looks(); scenery(); save6();
+  stages(); school(); ship(); company(); parties(); hobbies(); flying(); trips(); looks(); scenery(); save6();
   puts("all tests passed");
 }

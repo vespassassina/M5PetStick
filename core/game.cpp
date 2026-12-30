@@ -115,18 +115,22 @@ void inner::put(Game &g, bool inside, float x) {  // he is there now, no walking
 
 bool asking(const Game &g) { return g.trip > 0 && g.place == NOWHERE && !g.early && g.span - g.trip > 4; }
 
-static void sail(Game &g) {
-  int order[NOWHERE] = {0, 1, 2, 3}, n = 0;
-  for (int i = NOWHERE - 1; i > 0; i--) std::swap(order[i], order[int(rnd(g) * (i + .99f))]);
+static void sail(Game &g, bool air) {
+  int order[] = {0, 1, 2, 3, 4, 5, 6, 7}, n = 0;
+  static_assert(CITIES == 8 && NOWHERE == 4);
+  auto done = [&](int p) { return air ? g.l.cities >> p & 1 : (g.finds >> p * 3 & 7) == 7; };
+  const bool first = air ? !g.l.cities : !g.finds;
+  for (int i = (air ? CITIES : NOWHERE) - 1; i > 0; i--) std::swap(order[i], order[int(rnd(g) * (i + .99f))]);
   for (int full : {0, 1})  // first the places with something new
-    for (int p : order)
-      if (((g.finds >> p * 3 & 7) == 7) == full && n < 2) g.way[n++] = p;
+    for (int i = 0; i < (air ? CITIES : NOWHERE); i++)
+      if (done(order[i]) == full && n < 2) g.way[n++] = uint8_t(order[i] + (air ? CITY : 0));
   static constexpr float FAST[] = {1, .9f, .75f};
-  g.trip = g.span = g.finds ? (30 + rnd(g) * 90) * 60 * FAST[skill(g.trips)] : 600;  // the first one is short
+  g.trip = g.span = !first ? (30 + rnd(g) * 90) * 60 * FAST[skill(g.trips)] : 600;  // the first one is short
   g.place = NOWHERE;
   g.errand = Go::None;
   pack_up(g);
   g.early = false;
+  g.l.photo = 0;
   g.doing = g.tools = g.taught = 0;
   g.guest = 0;
   g.fade = DOOR_TIME / 2;
@@ -137,7 +141,7 @@ static void sail(Game &g) {
 static void land(Game &g) {
   g.trip = 0;
   g.asleep = g.nap = false;
-  put(g, false, JETTY);
+  put(g, false, flies(g) ? PLANE : JETTY);
   g.dir = -1;
   g.fade = DOOR_TIME / 2;
   g.tools = 0;
@@ -145,6 +149,13 @@ static void land(Game &g) {
   note(g, Moment::Returned);
   if (!g.early) {
     note(g, Moment::Found);
+    count(g.trips);
+    g.fun = std::min(g.fun, 10.f);
+  }
+  if (!g.early && flies(g)) {  // one thing from each city, and a card every time
+    g.l.cities |= 1 << (g.place - CITY);
+    g.card = uint8_t(FINDS + g.place - CITY + 1);
+  } else if (!g.early) {
     int from[FINDS], n = 0;
     for (int here : {1, 0}) {  // new from there, else new from anywhere, else one he has
       for (int i = 0; i < FINDS && !(n && !here); i++)
@@ -153,15 +164,16 @@ static void land(Game &g) {
     const int find = n ? from[int(rnd(g) * (n - .01f))] : g.place * 3 + int(rnd(g) * 2.99f);
     g.finds |= 1 << find;
     g.card = find + 1;
-    count(g.trips);
-    g.fun = std::min(g.fun, 10.f);
   }
   g.early = false;
 }
 
 static bool sail_on(Game &g, float s) {  // true when he is back
   g.trip -= s;
-  if (g.place == NOWHERE && !g.early && g.trip <= g.span / 4) g.place = g.way[rnd(g) < .5f];  // you did not say
+  if (g.place == NOWHERE && !g.early && g.trip <= g.span * (flies(g) ? .75f : .25f)) {
+    const bool seen = flies(g) && g.l.cities >> (g.way[1] - CITY) & 1;  // the new one, if only one is
+    g.place = g.way[!seen && rnd(g) < .5f];
+  }  // you did not say
   if (g.trip > 0) return false;
   land(g);
   return true;
@@ -410,7 +422,8 @@ static void act(Game &g, const Input &in, float dt) {
     g.doing = 0;
     if (in.sky == Sky::Storm && outdoors(g, g.errand)) { g.errand = Go::None; g.refuse = 1.4f; say(g, Sound::No); }
     else if (g.errand == Go::Door) reach(g, !g.inside, 0, 45, dt);
-    else if (g.errand == Go::Boat) { if (reach(g, false, JETTY, 45, dt)) sail(g); }
+    else if (g.errand == Go::Boat) { if (reach(g, false, JETTY, 45, dt)) sail(g, false); }
+    else if (g.errand == Go::Trip) { if (reach(g, false, PLANE, 45, dt)) sail(g, true); }
     else if (g.errand != Go::Fish) run_errand(g, dt);
     else if (reach(g, false, POND, 45, dt)) {
       g.errand = Go::None;
@@ -560,6 +573,11 @@ static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, b
     g.trip = std::min(g.trip, 15.f);
   } else if (a && in.mail && !was) {
     open_mail(g);
+  } else if (a && !night && in_town(g)) {
+    g.snap = .6f;
+    g.l.photo = 1;
+    g.touched = true;
+    say(g, Sound::Gift);
   } else if (a || b) {  // he waves
     if (night) g.smile = 2;
     else { g.heart = 1.5f; say(g, Sound::Happy); }
@@ -577,7 +595,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (night) g.nap = false;
   else g.goodnight = false;
   if (g.trip > 0) {
-    for (float *v : {&g.heart, &g.smile, &g.tools, &g.talk, &g.fade, &g.greet, &g.cheer}) *v = std::max(0.f, *v - dt);
+    for (float *v : {&g.heart, &g.smile, &g.tools, &g.talk, &g.fade, &g.greet, &g.cheer, &g.snap}) *v = std::max(0.f, *v - dt);
     return sea_update(g, in, dt, night, a, b, c);
   }
   if (scene_update(g, in, dt, a, b, c)) return;

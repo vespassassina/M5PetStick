@@ -1,5 +1,7 @@
 # Decisions
 
+- 2026-12-30: From teen he flies to eight cities: Paris, Rome, New York, London, Tokyo, Cairo, Rio, Sydney. A trip is the boat trip with another map, so it saves and catches up the same way. The first is ten minutes, the rest half an hour to two hours. The middle of the trip is spent in town; press by day and he takes a photo. He brings a postcard and a souvenir for a cabinet of eight. If nobody answers the question on the way, he picks a city he has not seen. The plane is parked on the island from teen, not from grown.
+
 - 2026-12-30: Hobbies, parties and the plane are drawn in core/play.cpp, apart from the island and the house. During a hobby he asks for nothing. Fireworks only on New Year's Eve, outside, at night, so they stay special.
 - 2026-12-30: Friends, parties, hobbies and flying live in core/life.cpp. A party
   is 20 s and never cancels what he was sent to do: the errand waits. Friends are

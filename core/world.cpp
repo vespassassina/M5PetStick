@@ -1,0 +1,247 @@
+#include "draw.h"
+// The world he flies to: eight cities, what he brings home, and the way there.
+namespace draw {
+namespace {
+struct Plan {  // drawn 100 high and stood on x, y at any size; up is up
+  Canvas &c;
+  int x, y;
+  float k;
+  int at(float v) const { return int(std::lround(v * k)); }
+  void box(float l, float b, float w, float h, uint16_t col) const {
+    const int x0 = at(l), x1 = std::max(x0 + 1, at(l + w)), y0 = at(b), y1 = std::max(y0 + 1, at(b + h));
+    c.rect(x + x0, y - y1, x1 - x0, y1 - y0, col);
+  }
+  void disc(float cx, float cy, float rx, float ry, uint16_t col) const { c.oval(x + at(cx), y - at(cy), std::max(1, at(rx)), std::max(1, at(ry)), col); }
+  template <class F> void rise(float b, float h, uint16_t col, F half, float mid = 0) const {  // row by row, half as wide as half says
+    const int n = std::max(1, at(h));
+    for (int i = 0; i < n; i++) { const float f = (i + .5f) / n; const int w = int(std::lround(half(f) * k)); c.rect(x + at(mid) - w, y - at(b) - i - 1, w * 2 + 1, 1, col); }
+  }
+};
+float cone(float w, float f) { return w * (1 - f); }
+
+void paris(const Plan &p, bool n, float t) {
+  const uint16_t iron = n ? C(0xb98a3a) : C(0x8a6242), dark = n ? C(0x7a5a2c) : C(0x6a4a34), gap = n ? C(0x1b2140) : C(0xbfe6f7);
+  auto leg = [](float f) { return 2 + 30 * std::pow(1 - f, 2.6f); };
+  p.rise(0, 92, iron, leg);
+  p.rise(0, 24, gap, [](float f) { return 17 * std::sqrt(1 - f * f); });
+  p.rise(32, 16, gap, [](float f) { return 5 * (1 - f * .5f); });
+  p.box(-22, 26, 44, 5, dark); p.box(-13, 49, 26, 4, dark); p.box(-5, 88, 10, 4, dark);
+  p.box(-1, 92, 2, 10, dark);
+  if (n) for (int i = 0; i < 9; i++) if ((int(t * 5) + i) % 3 == 0) p.disc((i * 7 % 5 - 2) * (9 - i) * .9f, 6 + i * 10, 1.5f, 1.5f, C(0xfff3b0));
+}
+void rome(const Plan &p, bool n, float) {
+  const uint16_t wall = n ? C(0x8a6a4a) : C(0xe3bf8c), edge = n ? C(0x6a4e38) : C(0xc49a66), hole = n ? C(0xf0b04a) : C(0x7a5236);
+  p.box(-54, 0, 108, 36, wall);
+  p.box(-54, 36, 76, 18, wall);
+  for (int i = 0; i < 4; i++) p.box(22, 36, 16 - i * 4, 4 + i * 4.5f, wall);  // time took a bite
+  for (float b : {0.f, 17.f, 35.f, 52.f}) p.box(-55, b, b < 34 ? 110 : 77, 2.5f, edge);
+  for (int r = 0; r < 3; r++) for (int i = 0; i < 9; i++) {
+    const float cx = -48 + i * 12;
+    if (r == 2 && cx > 18) continue;
+    const int w = std::max(1, p.at(3)), h = p.at(8);  // an arch
+    p.c.rect(p.x + p.at(cx) - w, p.y - p.at(r * 17.5f + 3) - h, w * 2 + 1, h, hole);
+    p.disc(cx, r * 17.5f + 11, 3, 3, hole);
+  }
+}
+void newyork(const Plan &p, bool n, float t) {
+  const uint16_t far = n ? C(0x2b355c) : C(0x9fb4cc), lit = n ? C(0xffd98a) : C(0xc4d4e4);
+  static constexpr int TALL[] = {34, 52, 40, 66, 30, 0, 0, 0, 44, 60, 38, 50, 28};
+  for (int i = 0; i < 13; i++) if (TALL[i]) {
+    p.box(-66 + i * 10, 0, 9, TALL[i], far);
+    for (int j = 6; j < TALL[i] - 4; j += 9) p.box(-64 + i * 10 + (i * 5 + j) % 4, j, 2, 3, lit);
+  }
+  p.box(-32, 66, 1, 10, far);
+  const uint16_t green = n ? C(0x4f9a82) : C(0x7fc4a8), deep = n ? C(0x367060) : C(0x5a9f86), stone = n ? C(0x6f6a62) : C(0xcbbfa6);
+  p.box(-17, 0, 34, 7, stone); p.box(-12, 7, 24, 20, stone); p.box(-14, 25, 28, 3, n ? C(0x56524c) : C(0xa89c84));
+  p.rise(28, 38, green, [](float f) { return 11 - 4 * f; });
+  for (float s : {-6.f, -1.f, 4.f}) p.box(s, 29, 1.5f, 28, deep);
+  p.box(-11, 48, 7, 11, deep);  // the book
+  for (int i = 0; i < 7; i++) p.box(5 + i * .9f, 60 + i * 4, 4, 5, green);  // the arm
+  p.disc(0, 71, 5, 6, green);
+  for (int i = -2; i <= 2; i++) p.box(i * 3.2f - 1, 76, 1.6f, 7 - std::abs(i), green);
+  p.box(8, 87, 7, 3, C(0xd8a830)); p.disc(11.5f, 93, 3, 4 + (int(t * 6) & 1), C(0xffc23b));
+}
+void london(const Plan &p, bool n, float) {
+  const uint16_t wall = n ? C(0x9a7440) : C(0xd9b46a), edge = n ? C(0x6f522e) : C(0xb08a48), roof = n ? C(0x2c3a4a) : C(0x5a6f80), pane = n ? C(0xffd98a) : C(0x7a5f36);
+  p.box(8, 0, 58, 26, wall); p.box(8, 24, 58, 3, edge);
+  for (int i = 0; i < 6; i++) { p.box(20 + i * 8, 5, 3, 14, pane); p.rise(27, 7, edge, [](float f) { return cone(1.8f, f); }, 14 + i * 9); }
+  p.box(-12, 0, 24, 58, wall);
+  for (float s : {-8.f, -3.f, 2.f, 7.f}) p.box(s, 6, 1.6f, 46, edge);
+  p.box(-14, 56, 28, 22, wall); p.box(-14, 55, 28, 2, edge); p.box(-14, 77, 28, 2.5f, edge);
+  p.disc(0, 67, 9, 9, edge); p.disc(0, 67, 7.6f, 7.6f, n ? C(0xfff3c4) : WHITE);
+  p.box(-.8f, 67, 1.6f, 6, INK); p.box(0, 66, 5, 1.6f, INK);
+  p.rise(79, 20, roof, [](float f) { return cone(13, f); }); p.box(-.6f, 97, 1.2f, 6, C(0xd8a830));
+}
+void tokyo(const Plan &p, bool n, float t) {
+  p.rise(0, 62, n ? C(0x33406e) : C(0x7f9fc8), [](float f) { return 4 + 46 * std::pow(1 - f, 1.4f); }, -28);
+  p.rise(44, 18, n ? C(0xa9b4d0) : WHITE, [](float f) { return 4 + 46 * std::pow(1 - (.71f + f * .29f), 1.4f); }, -28);
+  const uint16_t wall = n ? C(0x8a3a30) : C(0xd8503c), roof = n ? C(0x24344a) : C(0x3f5a70), cream = n ? C(0xffd98a) : C(0xfff0d0);
+  for (int i = 0; i < 4; i++) {
+    const float b = i * 20, w = 17 - i * 2.4f;
+    p.box(14 - w, b, w * 2, 12, wall); p.box(14 - w + 3, b + 2, w * 2 - 6, 6, cream); p.box(13, b, 2, 12, wall);
+    p.rise(b + 11, 9, roof, [&](float f) { return (w + 9) * (1 - f) + (w - 3) * f; }, 14);
+    p.box(14 - w - 11, b + 12, 4, 3, roof); p.box(14 + w + 7, b + 12, 4, 3, roof);
+  }
+  p.box(13.2f, 80, 1.8f, 18, C(0xd8a830)); for (int i = 0; i < 3; i++) p.box(11.5f, 83 + i * 4, 5, 1.5f, C(0xd8a830));
+  const uint16_t pink = n ? C(0xa8708e) : C(0xffb7d0);
+  p.box(-46, 0, 3, 18, n ? C(0x3a2a24) : C(0x6a4632));
+  for (int i = 0; i < 5; i++) p.disc(-45 + (i * 13 % 23 - 11), 19 + i * 7 % 11, 8, 6, i & 1 ? pink : n ? C(0x8a5a76) : C(0xff9fc0));
+  for (int i = 0; i < 4; i++) { const float f = std::fmod(t * .2f + i * .27f, 1.f); p.box(-52 + i * 8 + f * 22, 20 * (1 - f), 1.5f, 1.5f, pink); }
+}
+void cairo(const Plan &p, bool n, float) {
+  const uint16_t lit = n ? C(0x9a7c4a) : C(0xf0cc7c), shade = n ? C(0x6a5434) : C(0xc89a50);
+  auto pyramid = [&](float mid, float w, float h) {
+    p.rise(0, h, shade, [&](float f) { return cone(w, f); }, mid);
+    const int m = std::max(1, p.at(h));
+    for (int i = 0; i < m; i++) { const float f = (i + .5f) / m; const int l = int(std::lround(cone(w, f) * p.k)); p.c.rect(p.x + p.at(mid) - l, p.y - i - 1, l + int(l * .35f) + 1, 1, i % 4 ? lit : n ? C(0x8a6e42) : C(0xe0b868)); }
+  };
+  pyramid(38, 32, 40);
+  pyramid(-14, 54, 72);
+  const uint16_t cat = n ? C(0x7c6038) : C(0xdca858), dark = n ? C(0x4a3a24) : C(0x9a7038);  // the sphinx
+  p.box(12, 0, 46, 5, cat); p.box(30, 5, 26, 9, cat); p.box(28, 5, 9, 22, cat);
+  p.rise(12, 18, dark, [](float f) { return 10 - f * 4; }, 30); p.box(25, 13, 10, 14, cat);
+  p.box(26, 21, 2, 2, INK); p.box(31, 21, 2, 2, INK); p.box(27, 16, 5, 1.5f, dark);
+}
+void rio(const Plan &p, bool n, float) {
+  const uint16_t hill = n ? C(0x24503a) : C(0x4f9f58), deep = n ? C(0x1c4030) : C(0x3f8448), stone = n ? C(0xb9c0cc) : C(0xf4f0e6), dim = n ? C(0x868ea0) : C(0xcfc8b8);
+  p.rise(0, 34, deep, [](float f) { return 26 * std::sqrt(1 - f * f); }, 44);
+  p.rise(0, 48, hill, [](float f) { return 7 + 50 * std::pow(1 - f, 1.7f); }, -6);
+  for (int i = 0; i < 9; i++) p.disc(-42 + i * 9, 3 + (i * 7) % 9, 5, 4, i & 1 ? deep : hill);
+  p.box(-11, 47, 10, 6, dim);
+  p.rise(53, 32, stone, [](float f) { return 5.5f - f * 1.5f; }, -6);
+  p.box(-34, 78, 56, 5.5f, stone); p.box(-32, 74, 18, 4, dim); p.box(2, 74, 18, 4, dim);  // arms wide open
+  p.box(-7, 54, 1.5f, 22, dim); p.disc(-6, 91, 4, 5, stone);
+}
+void sydney(const Plan &p, bool n, float) {
+  const uint16_t steel = n ? C(0x3a4560) : C(0x7d8ca4), sail = n ? C(0xc4c9dc) : C(0xfffaf0), rim = n ? C(0x8a90a8) : C(0xd0cbbf), base = n ? C(0x6a5048) : C(0xc79a80);
+  for (int i = -60; i <= 60; i += 1) { const float h = 58 - i * i * .013f; p.box(i, h, 1.4f, 4, steel); if (i % 10 == 0) p.box(i, 18, 1.4f, h - 18, steel); }
+  p.box(-66, 16, 132, 4, steel);
+  p.box(-56, 0, 104, 9, base); p.box(-60, 0, 112, 4, n ? C(0x4f3c36) : C(0xa87c64));
+  auto shell = [&](float l, float w, float h, int dir) {  // a quarter of an egg, standing
+    const int m = std::max(1, p.at(h));
+    for (int i = 0; i < m; i++) {
+      const float f = (i + .5f) / m, reach = w * std::sqrt(1 - f * f), lean = w * .45f * f;
+      const float a = dir > 0 ? l + lean : l - lean - reach * (1 - f * .3f), len = reach * (1 - f * .3f);
+      const int x0 = p.at(a), x1 = std::max(x0 + 1, p.at(a + len)), y = p.y - p.at(9) - i - 1;
+      p.c.rect(p.x + x0, y, x1 - x0, 1, sail);
+      p.c.rect(p.x + (dir > 0 ? x0 : x1 - 1), y, 1, 1, rim);
+    }
+  };
+  shell(-46, 26, 24, 1); shell(-32, 32, 36, 1); shell(-14, 38, 48, 1); shell(46, 22, 26, -1);
+}
+}  // namespace
+
+void landmark(Canvas &c, int city, int x, int y, int high, bool n, float t) {
+  static constexpr void (*ALL[CITIES])(const Plan &, bool, float) = {paris, rome, newyork, london, tokyo, cairo, rio, sydney};
+  ALL[city % CITIES]({c, x, y, high / 100.f}, n, t);
+}
+
+void souvenir(Canvas &c, int city, int x, int y) {  // 13x13, stands on y
+  const uint16_t gold = C(0xe0a92e), pale = C(0xffd76a);
+  switch (city) {
+    case 0:  // a little tower
+      for (int i = 0; i < 12; i++) { const int w = i < 3 ? 5 - i / 2 : i < 7 ? 2 : i < 10 ? 1 : 0; c.rect(x - w, y - 1 - i, w * 2 + 1, 1, gold); }
+      c.rect(x - 2, y - 2, 5, 2, C(0x8a6242)); c.rect(x - 4, y - 5, 9, 1, pale);
+      break;
+    case 1:  // a helmet with a red brush
+      c.oval(x, y - 6, 5, 4, gold); c.rect(x - 5, y - 6, 4, 6, gold); c.rect(x + 2, y - 6, 4, 6, gold); c.rect(x - 1, y - 6, 3, 6, INK); c.rect(x - 4, y - 6, 9, 1, pale);
+      c.rect(x - 4, y - 12, 9, 2, RED); c.rect(x - 6, y - 11, 3, 4, RED);
+      break;
+    case 2:  // a taxi
+      c.rect(x - 7, y - 6, 15, 4, YELLOW); c.rect(x - 4, y - 10, 9, 4, YELLOW); c.rect(x - 3, y - 9, 3, 3, C(0x8fd3f4)); c.rect(x + 1, y - 9, 3, 3, C(0x8fd3f4)); c.rect(x - 1, y - 12, 3, 2, WHITE);
+      for (int i = 0; i < 7; i++) c.rect(x - 6 + i * 2, y - 4, 1, 1, INK);
+      for (int s : {-4, 4}) c.oval(x + s, y - 2, 2, 2, INK);
+      break;
+    case 3:  // a red bus
+      c.rect(x - 7, y - 13, 15, 11, RED);
+      for (int j : {-12, -7}) for (int i = 0; i < 4; i++) c.rect(x - 6 + i * 4, y + j, 2, 3, C(0xfff3d6));
+      for (int s : {-4, 4}) c.oval(x + s, y - 2, 2, 2, INK);
+      break;
+    case 4:  // a cat that waves
+      c.oval(x, y - 3, 4, 3, WHITE); c.oval(x, y - 8, 4, 3, WHITE); c.rect(x - 4, y - 12, 2, 3, WHITE); c.rect(x + 3, y - 12, 2, 3, WHITE);
+      c.rect(x + 5, y - 11, 2, 5, WHITE); c.rect(x - 2, y - 9, 1, 2, INK); c.rect(x + 2, y - 9, 1, 2, INK); c.rect(x - 3, y - 5, 7, 1, RED); c.rect(x - 1, y - 4, 3, 3, gold);
+      break;
+    case 5:  // a pyramid of gold
+      for (int i = 0; i < 10; i++) { const int w = (10 - i) * 7 / 10; c.rect(x - w, y - 1 - i, w * 2 + 1, 1, gold); c.rect(x - w, y - 1 - i, w + 1, 1, pale); }
+      break;
+    case 6:  // a toucan
+      c.oval(x - 2, y - 5, 3, 5, INK); c.oval(x - 1, y - 9, 3, 3, INK); c.rect(x - 1, y - 8, 3, 4, WHITE); c.rect(x + 2, y - 11, 6, 3, C(0xff9a35)); c.rect(x + 6, y - 9, 2, 2, INK); c.rect(x, y - 11, 1, 1, WHITE); c.rect(x - 3, y - 1, 5, 1, gold);
+      break;
+    default:  // a koala
+      for (int s : {-1, 1}) { c.oval(x + s * 5, y - 10, 2, 2, C(0x8f96a6)); c.rect(x + s * 5, y - 10, 1, 1, BLUSH); }
+      c.oval(x, y - 3, 4, 3, C(0x8f96a6)); c.oval(x, y - 8, 4, 4, C(0xa6adbc)); c.rect(x - 1, y - 8, 3, 3, INK); c.rect(x - 3, y - 9, 1, 2, INK); c.rect(x + 3, y - 9, 1, 2, INK); c.oval(x, y - 2, 2, 2, C(0xd4d8e2));
+  }
+}
+
+void ground(Canvas &c, int city, bool n) {
+  static constexpr uint32_t DAY[CITIES] = {0x86c765, 0xe8d3ae, 0x5fb3d8, 0xb9bfca, 0x9ccf7a, 0xf2d791, 0x55b4d8, 0x3f9fd0}, NIGHT[CITIES] = {0x24452f, 0x4a3f38, 0x16345c, 0x343a50, 0x2a4a38, 0x5a4a34, 0x16345c, 0x10305c};
+  auto col = [&](uint32_t v) { return C(v); };
+  if (!n) { c.rect(0, 0, W, 74, C(0x8fd3f4)); c.oval(60, 27, 8, 8, YELLOW); }
+  c.rect(0, 74, W, 26, col(n ? NIGHT[city] : DAY[city]));
+  c.rect(0, 100, W, H - 100, n ? C(0x3b405c) : C(0xe6dcc6));  // the pavement
+  c.rect(0, 100, W, 2, n ? C(0x4c5272) : C(0xfff6e2));
+  for (int i = 0; i < 9; i++) c.rect(12 + i * 28, 102, 1, H - 102, n ? C(0x323750) : C(0xd4c8ae));
+  c.rect(0, 117, W, 1, n ? C(0x323750) : C(0xd4c8ae));
+}
+
+namespace {
+void camera(Canvas &c, int x, int y) {
+  c.rect(x - 8, y - 4, 17, 11, INK); c.rect(x - 4, y - 7, 8, 3, INK); c.rect(x - 7, y - 2, 15, 2, C(0x8b93a6));
+  c.oval(x, y + 1, 4, 4, C(0xc9cfdc)); c.oval(x, y + 1, 2, 2, C(0x3f7fd0)); c.rect(x + 5, y - 3, 2, 2, YELLOW);
+}
+void town(Canvas &c, const Game &g, const Input &in, Light o) {
+  const int city = g.place - CITY;
+  constexpr int px = 58, py = 104;
+  ground(c, city, o.n);
+  c.y1 = 74; sky(c, g, in, 0, o.n, o.dusk); c.y1 = H;
+  landmark(c, city, 158, 98, 88, o.n, g.t);
+  creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, g.snap > 0 ? 0 : 1, g.smile > 0 || g.snap > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal, stage(g));
+  dress(c, kin(g), px, py, stage(g), false, g.form);
+  beside_him(c, g, in, px - 32, 118);
+  if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
+  falling(c, g, in, -100);
+  if (g.heart > 0) heart(c, px, py - 26 - int((1.5f - g.heart) * 8));
+  else if (in.mail && g.asleep && in.claude != Claude::Waiting) envelope(c, px + 30, 74);
+  else if (in.mail && !g.asleep) { bubble(c, px + 16, 54, 26, 22); envelope(c, px + 28, 65); }
+  else if (!g.asleep && !o.n && !g.l.photo && g.snap <= 0) { bubble(c, px + 16, 54, 26, 22); camera(c, px + 28, 65); }
+  if (g.snap > .45f) c.rect(0, 0, W, H, WHITE);
+  else if (g.snap > 0) { c.rect(0, 0, W, 7, WHITE); c.rect(0, H - 7, W, 7, WHITE); c.rect(0, 0, 7, H, WHITE); c.rect(W - 7, 0, 7, H, WHITE); }
+}
+}  // namespace
+
+void abroad(Canvas &c, const Game &g, const Input &in) {  // there, and the way there and back: always forward
+  const Light o = light(in);
+  if (in_town(g)) return town(c, g, in, o);
+  const bool ask = asking(g);
+  const float gone = g.span > 0 ? 1 - g.trip / g.span : 1;
+  const bool back = g.early || gone > .5f;
+  const float near = std::clamp(back ? 1 - g.trip / (g.span * .3f) : gone / .3f, 0.f, 1.f);  // to where he is going
+  sky(c, g, in, int(g.t * 6), o.n, o.dusk, 120);
+  c.rect(0, 74, W, H - 74, o.n ? C(0x10305c) : C(0x2a9fd6));
+  for (int i = 0; i < 26; i++) c.rect(((i * 71 - int(g.t * (6 + i * 17 % 40))) % 260 + 260) % 260 - 10, 80 + i * 17 % 54, 5 + i % 3 * 3, 1, o.n ? C(0x2b5288) : C(0x7fd0ee));
+  if (back && near > .1f) {
+    const int s = 6 + int(near * 22);
+    c.oval(204, 77, s, std::max(1, s / 6), o.n ? C(0x2a5238) : C(0x69b84a));
+    c.rect(204 - s / 3, 76 - s / 3, std::max(1, s / 2), s / 3, o.n ? C(0x4f3926) : C(0xf0dcb8));
+    for (int i = 0; i < s / 3; i++) c.rect(202 - s / 3 + i, 76 - s / 3 - i, std::max(1, s / 2 + 4 - i * 2), 1, o.n ? C(0x57241c) : C(0xb5452f));
+  } else if (!back && g.place > NOWHERE) {
+    const int s = 10 + int(near * 32);
+    c.oval(196, 77, s, 3, o.n ? C(0x2a5238) : C(0x69b84a));
+    landmark(c, g.place - CITY, 196, 77, s, o.n, g.t);
+  }
+  for (int i = 0; i < 4; i++) {
+    const int x = 280 - int(g.t * (14 + i * 5) + i * 83) % 330, y = (i & 1 ? 104 : 18) + i * 23 % 17;
+    c.oval(x, y, 20, 6, o.n ? C(0x39415e) : WHITE); c.oval(x + 9, y - 5, 11, 7, o.n ? C(0x39415e) : WHITE);
+  }
+  const int px = 92, py = 72 + int(std::lround(3 * std::sin(g.t * 1.3f)));
+  for (int i = 0; i < 6; i++) c.rect(px - 34 - i * 10 - int(g.t * 40) % 10, py - 11, 5, 2, o.n ? C(0x8f9bc8) : WHITE);
+  plane(c, px, py, .06f * std::cos(g.t * 1.3f), kin(g), g.t, true, stage(g));
+  beside_him(c, g, in, px - 44, py + 2);
+  if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 34 - i * 8 - int(g.t * 2) % 4);
+  falling(c, g, in, -100);
+  if (g.heart > 0) heart(c, px, py - 44 - int((1.5f - g.heart) * 8));
+  else if (in.mail && g.asleep && in.claude != Claude::Waiting) envelope(c, px - 34, 40);
+  else if (in.mail && !ask) { bubble(c, px + 18, 14, 26, 22); envelope(c, px + 30, 25); }
+  if (ask) which_way(c, g, o.n);
+}
+}  // namespace draw
