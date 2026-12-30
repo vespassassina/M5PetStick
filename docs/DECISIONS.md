@@ -1,5 +1,13 @@
 # Decisions
 
+- 2026-12-30: A brain (Sprint 14): `server/src/director.rs` + `HubMsg::Act` in
+  `core/hub.h/.cpp` let an optional AI model react inside a strict fixed list
+  (`do`, `emote`, `say`, `sfx`). Off by default; API keys live in `ai.json`
+  (`0600`, out of backups and pages); per-pet and global daily cost limits stop
+  calls when reached and show `"At daily limit"` in System → Brain. The stick
+  re-validates every directive and drops it whenever asleep, away, or busy.
+  Tested against a mock provider; not tried against a live provider yet.
+
 - 2026-12-30: The village (Sprint 16): `core/street.h/.cpp` implements three
   deterministic classmates (derived from pet `id`, so they stay identical across
   school, village, and restarts with no save format bump), a scrollable 600 px

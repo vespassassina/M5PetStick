@@ -79,7 +79,7 @@ The shop, spec in [specs/shop.md](specs/shop.md). Proposed, not started, needs a
 The server, spec in [specs/server.md](specs/server.md), and the village, the world and the games, spec in [specs/games.md](specs/games.md). Proposed, not started, need a yes. The numbers are names, the order is yours:
 
 - [x] **Sprint 13: Hub and blog.** Server in Docker, on docker2: a Hub with all your pets, each in a home of his own, pictures, days, slideshow, Claude passed through, and System with history, settings, backup. No AI. Live on docker2; a real stick found it on the network and paired (2026-12-30).
-- [ ] **Sprint 14: a brain.** AI answers what you do, inside a fixed list. Off by default, cost and limit shown.
+- [x] **Sprint 14: a brain.** AI answers what you do, inside a fixed list. Off by default, cost and limit shown. Not tried against a live provider yet.
 - [ ] **Sprint 15: the maker.** Ask for a toy, clothes or furniture, see it, give it. Needs Sprint 10.
 - [x] **Sprint 16: the village.** Classmates, café, stalls, people. Not tried on a stick yet.
 - [ ] **Sprint 17: games and wheels.** Three small games, skateboard, bicycle, electric scooter.
