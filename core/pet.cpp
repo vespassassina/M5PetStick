@@ -195,6 +195,89 @@ void mortar(Canvas &c, int x, int y) {
   c.rect(x + 10, y, 3, 3, YELLOW);
 }
 
+void shell_icon(Canvas &c, int x, int y) {  // scallop shell coin
+  c.oval(x, y - 1, 7, 5, C(0xffc99e));
+  c.oval(x, y - 1, 5, 4, C(0xffe4cc));
+  c.rect(x - 4, y + 3, 9, 2, C(0xe69c73));
+  for (int dx : {-3, 0, 3}) c.rect(x + dx, y - 4, 1, 7, C(0xe69c73));
+}
+
+void wear_item(Canvas &c, int id, int x, int y, int st) {
+  if (st == Baby) y += 2;
+  switch (id) {
+    case 0:  // Beanie
+      c.oval(x, y - 11, 9, 5, C(0x3f88d6));
+      c.rect(x - 9, y - 10, 19, 3, C(0x2a64a8));
+      c.oval(x, y - 16, 3, 2, WHITE);
+      break;
+    case 1:  // Cap
+      c.oval(x, y - 11, 9, 4, RED);
+      c.rect(x - 9, y - 10, 22, 2, C(0x9e2a2b));
+      c.rect(x - 2, y - 13, 4, 2, WHITE);
+      break;
+    case 2:  // Straw hat
+      c.oval(x, y - 12, 8, 4, C(0xf0d27a));
+      c.rect(x - 8, y - 11, 17, 2, RED);
+      c.rect(x - 14, y - 9, 29, 2, C(0xe6c360));
+      break;
+    case 3:  // Flower
+      c.oval(x + 6, y - 13, 3, 3, C(0xff77a8));
+      c.oval(x + 10, y - 11, 3, 3, C(0xff77a8));
+      c.oval(x + 6, y - 9, 3, 3, C(0xff77a8));
+      c.oval(x + 2, y - 11, 3, 3, C(0xff77a8));
+      c.oval(x + 6, y - 11, 2, 2, YELLOW);
+      break;
+    case 4:  // Bow
+      c.oval(x - 5, y - 13, 4, 3, C(0xff5c8a));
+      c.oval(x + 5, y - 13, 4, 3, C(0xff5c8a));
+      c.rect(x - 2, y - 14, 5, 3, RED);
+      break;
+    case 5:  // Party hat
+      for (int i = 0; i < 11; i++) c.rect(x - i / 2, y - 20 + i, i + 1, 1, i % 3 == 0 ? YELLOW : C(0x9b5de5));
+      c.oval(x, y - 21, 2, 2, WHITE);
+      break;
+    case 6:  // Top hat
+      c.rect(x - 7, y - 20, 15, 11, C(0x23273a));
+      c.rect(x - 7, y - 12, 15, 2, RED);
+      c.rect(x - 12, y - 10, 25, 2, C(0x23273a));
+      break;
+    case 7:  // Crown
+      c.rect(x - 8, y - 14, 17, 5, YELLOW);
+      for (int dx : {-8, -1, 6}) c.rect(x + dx, y - 18, 3, 4, YELLOW);
+      c.rect(x - 1, y - 13, 3, 2, RED);
+      c.rect(x - 6, y - 13, 2, 2, C(0x4cc9f0));
+      c.rect(x + 5, y - 13, 2, 2, C(0x4cc9f0));
+      break;
+    case 8:  // Round glasses
+      for (int dx : {-5, 5}) { c.oval(x + dx, y - 3, 4, 4, INK); c.oval(x + dx, y - 3, 3, 3, C(0xc8f0ff)); }
+      c.rect(x - 1, y - 4, 3, 1, INK);
+      break;
+    case 9:  // Sunglasses
+      for (int dx : {-5, 5}) c.rect(x + dx - 4, y - 6, 8, 5, INK);
+      c.rect(x - 1, y - 5, 3, 1, INK);
+      for (int dx : {-7, 3}) c.rect(x + dx, y - 5, 2, 1, WHITE);
+      break;
+    case 10:  // Red scarf
+      c.rect(x - 10, y + 5, 21, 3, RED);
+      c.rect(x + 5, y + 8, 4, 6, RED);
+      c.rect(x + 5, y + 12, 4, 1, YELLOW);
+      break;
+    case 11:  // Bow tie
+      c.rect(x - 5, y + 5, 4, 4, C(0x2b59c3));
+      c.rect(x + 2, y + 5, 4, 4, C(0x2b59c3));
+      c.rect(x - 1, y + 6, 3, 2, YELLOW);
+      break;
+  }
+}
+
+void wear_all(Canvas &c, const Game &g, int x, int y, bool bed) {
+  if (bed) return;  // nightcap wins in bed
+  for (int s = 0; s < shop::Slots; s++) {
+    const uint8_t id = g.shop.worn[s];
+    if (id != shop::NONE && id < shop::ITEMS) wear_item(c, id, x, y, stage(g));
+  }
+}
+
 void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form, bool cool) {
   const Look l = look(k);
   if (st == Baby) y += 2;

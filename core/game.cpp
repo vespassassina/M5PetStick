@@ -116,7 +116,8 @@ static void look_up(Game &g, float room) {  // he lets go of what he is at, and 
   g.dance = g.greet = g.hug = g.cheer = g.doing = g.hobby_t = g.refuse = g.toy_t = g.pet_t = 0;
   if (!g.feast) g.party = 0;
 }
-static void eat(Game &g, Apple &a) {
+static void eat(Game &g, const Input &in, Apple &a) {
+  const bool wanted = g.hunger >= 20;
   const int like = taste(g, Tool::Apple, a.kind);
   tree::feed(g, tree::Feed(int(tree::Feed::Apple) + a.kind));
   a = {};
@@ -126,6 +127,7 @@ static void eat(Game &g, Apple &a) {
   if (g.hunger < 20) g.full += 50;
   add(g.hunger, -30);
   count(g.fed);
+  if (wanted) shop::earn(g, in, shop::Care);
   g.touched = true;
   if (g.full <= 80) return say(g, Sound::Eat);
   g.full = 0;
@@ -204,9 +206,12 @@ static void land(Game &g) {
     tree::feed(g, flies(g) ? tree::Feed::City : tree::Feed::Boat);
     count(g.trips);
     g.fun = std::min(g.fun, 10.f);
+    Input dummy{}; dummy.dated = false;
+    shop::earn(g, dummy, shop::Trip);
   }
   if (!g.early && flies(g)) {  // one thing from each city, and a card every time
     g.l.cities |= 1 << (g.place - CITY);
+    if (g.l.cities == ((1 << CITIES) - 1)) shop::earn_once(g, shop::AllCities, 50);
     g.card = uint8_t(FINDS + g.place - CITY + 1);
   } else if (!g.early) {
     int from[FINDS], n = 0;
@@ -216,6 +221,7 @@ static void land(Game &g) {
     }
     const int find = n ? from[int(rnd(g) * (n - .01f))] : g.place * 3 + int(rnd(g) * 2.99f);
     g.finds |= 1 << find;
+    if (g.finds == ((1 << FINDS) - 1)) shop::earn_once(g, shop::AllFinds, 50);
     g.card = find + 1;
   }
   g.early = false;
@@ -319,7 +325,7 @@ static void wander(Game &g, float centre, float range, float speed, float pause,
   g.goal = std::clamp(centre + (rnd(g) * 2 - 1) * range, lo(g.inside), hi(g.inside));
 }
 
-static void use(Game &g) {
+static void use(Game &g, const Input &in) {
   const int item = g.item[int(g.tool)], like = taste(g, g.tool, item);
   switch (g.tool) {
     case Tool::Apple:
@@ -341,6 +347,7 @@ static void use(Game &g) {
       g.touched = true;
       if (like < 0) { say(g, Sound::No); react(g, Event::Meh); break; }
       g.heart = like ? 2.5f : 1.5f;
+      if (g.love >= 20) shop::earn(g, in, shop::Care);
       add(g.love, like ? -40 : -25);
       teach(g, like);
       say(g, Sound::Happy);
@@ -404,6 +411,8 @@ static void land_fish(Game &g) {
   g.heart = 1.2f;
   count(g.caught);
   tree::feed(g, tree::Feed::Fish);
+  Input dummy{}; dummy.dated = false;
+  shop::earn(g, dummy, shop::Fish, first ? 10 : 0);
   add(g.hunger, -10);
   add(g.fun, -15);
   if (first) g.shoot = .8f;  // he wants a picture of that
@@ -552,6 +561,7 @@ static void act(Game &g, const Input &in, float dt) {
       g.heart = 1.2f;
       add(g.fun, -30);
       count(g.fetched);
+      shop::earn(g, in, shop::Fetch);
       say(g, Sound::Happy);
       react(g, Event::Fetched);
       g.touched = true;
@@ -563,7 +573,7 @@ static void act(Game &g, const Input &in, float dt) {
     if (tasty(g, ap) && (ap.thrown || ap.y >= GROUND) && (!food || std::fabs(ap.x - g.x) < std::fabs(food->x - g.x))) food = &ap;
   if (food) {
     g.doing = g.hobby_t = 0;
-    if (walk(g, food->x, food->thrown ? 70 : g.hunger > 75 ? 18 : 28, dt) && food->y >= GROUND) eat(g, *food);
+    if (walk(g, food->x, food->thrown ? 70 : g.hunger > 75 ? 18 : 28, dt) && food->y >= GROUND) eat(g, in, *food);
     return;
   }
   if (g.toy_t > 0) { g.front = true; g.goal = g.x; return; }  // busy with a toy
@@ -695,10 +705,14 @@ static void letters(Game &g, const Input &in, bool quiet) {  // he tells you onc
   if (in.unread <= g.heard) g.heard = in.unread;
   else if (!quiet && g.sound == Sound::None && g.talk <= 0) { g.heard = in.unread; say(g, Sound::Mail); }
 }
-static void colleague(Game &g, const Input &in, bool quiet) {  // Claude, on your computer
+static void colleague(Game &g, const Input &in, bool quiet, float dt = 0) {  // Claude, on your computer
   g.work = false;
+  if (in.claude == Claude::Working) g.claude_work_t += dt;
   if (in.claude == g.claude) return;
   const bool ask = in.claude == Claude::Waiting, done = in.claude == Claude::Done;
+  if (g.claude == Claude::Waiting && in.claude != Claude::Waiting) shop::earn(g, in, shop::ClaudeWait);
+  if (done && g.claude_work_t >= 30.f) { shop::earn(g, in, shop::ClaudeDone); g.claude_work_t = 0; }
+  else if (done || in.claude == Claude::Off || in.claude == Claude::Idle) g.claude_work_t = 0;
   if ((ask || done) && !quiet) {
     if (g.sound != Sound::None || g.talk > 0) return;  // in a moment
     if (done) g.cheer = 2;
@@ -860,11 +874,16 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.asleep) goodbye(g);
   const bool leaves = g.guest > 0 && g.guest <= dt;
   if (leaves) goodbye(g);
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t, &g.toy_t, &g.pet_t, &g.sweep}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t, &g.toy_t, &g.pet_t, &g.sweep, &g.shell_pop, &g.undo_t}) *v = std::max(0.f, *v - dt);
+  if (in.steps > 0) {
+    g.step_acc = uint16_t(std::min(60000, int(g.step_acc) + in.steps));
+    while (g.step_acc >= 1000) { g.step_acc -= 1000; shop::earn(g, in, shop::Steps); }
+  }
+  if (!night && !g.asleep) shop::earn(g, in, shop::Hello);  // first hello of the day (5 shells, once/day)
   if (leaves) { g.heart = 1.5f; if (!night) say(g, Sound::Happy); }
   g.full = std::max(0.f, g.full - .4f * dt);
   letters(g, in, g.asleep || night || g.nap);
-  colleague(g, in, g.asleep || night || g.nap);
+  colleague(g, in, g.asleep || night || g.nap, dt);
   g.moving = g.front = false;
 
   if (g.party > 0 && g.feast && b) {
@@ -896,7 +915,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
       g.sub = !g.sub;
       g.back = false;
       g.sweep = SWEEP;
-    } else use(g);
+    } else use(g, in);
     g.tools = 3;
   }
   if (in.shake && g.emote_t <= 0 && !g.asleep) react(g, Event::Shaken);

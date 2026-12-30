@@ -28,6 +28,14 @@ void go_icon(Canvas &c, Go what, int x, int y) {
       c.rect(x - 3, y + 6, 7, 1, YELLOW);
       c.rect(x - 1, y + 5, 3, 2, YELLOW);
       break;
+    case Go::Shop:
+      shell_icon(c, x, y);
+      break;
+    case Go::Wardrobe:  // a coat hanger
+      c.rect(x - 1, y - 6, 2, 3, WOOD); c.rect(x, y - 7, 2, 1, WOOD);
+      for (int i = 0; i < 7; i++) { c.rect(x - i, y - 3 + i / 2, 2, 1, WOOD); c.rect(x + i - 1, y - 3 + i / 2, 2, 1, WOOD); }
+      c.rect(x - 7, y + 1, 15, 2, WOOD);
+      break;
     default: fun_icon(c, what, x, y); break;
   }
 }
@@ -158,9 +166,60 @@ static void space(Canvas &c, const Game &g, const Input &in) {
   if (up > 0 && up < 1.5f) for (int i = 0; i < 10; i++) c.oval(W / 2 - 60 + i * 13, 112 + i % 3 * 4, 9 + int(up * 6), 6 + int(up * 3), C(0xe6ebf5));
 }
 
+static void shop_draw(Canvas &c, const Game &g, const Input &in) {
+  // Striped beach stall backdrop
+  c.rect(0, 0, W, H, C(0x7ac3ef));
+  for (int x = 0; x < W; x += 24) c.rect(x, 0, 12, 22, RED), c.rect(x + 12, 0, 12, 22, WHITE);
+  c.rect(0, 22, W, 3, WOOD);
+  c.rect(0, 96, W, H - 96, C(0xf2d791));
+  // Balance at top right
+  c.rect(164, 28, 70, 20, NAVY);
+  shell_icon(c, 176, 38);
+  number(c, g.shop.shells, 4, 188, 33, 2, YELLOW);
+  int items[shop::SHELF];
+  const int n = shop::shelf(g, in, items);
+  const int id = n > 0 ? items[g.shop_idx % n] : -1;
+  const bool open = id >= 0 && shop::unlocked(g, id);
+  const bool afford = id >= 0 && open && g.shop.shells >= shop::item(id).price;
+  // Pet tries it on live!
+  const int px = 110, py = 84;
+  creature(c, kin(g), px, py, false, false, false, g.t, 0, g.refuse > 0 ? Face::No : Face::Smile, stage(g));
+  dress(c, kin(g), px, py, stage(g), false, g.form);
+  wear_all(c, g, px, py, false);
+  if (id >= 0 && open) wear_item(c, id, px, py, stage(g));
+  // Price plate at bottom
+  c.rect(64, 108, 112, 22, NAVY);
+  if (id >= 0) {
+    shell_icon(c, 82, 119);
+    number(c, shop::item(id).price, 3, 98, 114, 2, !open ? C(0x7c88ad) : afford ? C(0x69d84a) : C(0x9fb0c8));
+    if (!open) c.rect(152, 114, 10, 10, C(0x7c88ad));  // lock mark
+  }
+}
+
+static void wardrobe_draw(Canvas &c, const Game &g) {
+  c.rect(0, 0, W, H, C(0x4a3423));
+  c.rect(18, 14, 204, 106, C(0x7a5436));
+  c.rect(24, 20, 192, 94, C(0xf5e3c0));
+  int owned[shop::ITEMS], n = 0;
+  for (int i = 0; i < shop::ITEMS; i++) if (shop::owns(g, i)) owned[n++] = i;
+  const int id = n > 0 ? owned[g.shop_idx % n] : -1;
+  const bool worn = id >= 0 && g.shop.worn[shop::item(id).slot] == uint8_t(id);
+  const int px = 120, py = 82;
+  creature(c, kin(g), px, py, false, false, false, g.t, 0, Face::Smile, stage(g));
+  dress(c, kin(g), px, py, stage(g), false, g.form);
+  wear_all(c, g, px, py, false);
+  if (id >= 0) {
+    c.rect(86, 104, 68, 22, worn ? YELLOW : NAVY);
+    c.rect(88, 106, 64, 18, NAVY);
+    wear_item(c, id, 120, 122, Grown);
+  }
+}
+
 void scene(Canvas &c, const Game &g, const Input &in) {
   if (g.scene == Scene::School) school(c, g);
   else if (g.scene == Scene::Fly) flight(c, g, in);
+  else if (g.scene == Scene::Shop) shop_draw(c, g, in);
+  else if (g.scene == Scene::Wardrobe) wardrobe_draw(c, g);
   else space(c, g, in);
 }
 }  // namespace draw

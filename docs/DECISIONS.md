@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-30: Shells and wardrobe (Sprint 10): `core/shop.h/.cpp` holds the
+  shell economy (10 daily-capped sources + one-time milestones, 0..9999 clamp,
+  strict forward-day midnight reset so setting the clock back never pays twice),
+  12 wearable items (hats, glasses, scarves), the beach stall (`Scene::Shop`,
+  live preview + 10 s undo) and indoor wardrobe (`Scene::Wardrobe`). Save format
+  V11 (808 bytes) adds `shop::State` (32 bytes); V1 to V10 saves load and grant
+  up to 200 retroactive shells once. Shells and wardrobe stay across generations
+  when he leaves for space. Open questions take the spec defaults. Not tried on
+  a stick yet.
+
 - 2026-12-30: Pets can be renamed from the Hub (pet Settings tab); the custom
   name is stored per generation in `kv` so stick reconnects never overwrite it.
   Notifications and Telegram replies append a deep link to the pet's page (or

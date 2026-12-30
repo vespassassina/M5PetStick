@@ -6,18 +6,20 @@
 #include "song.h"
 #include "tree.h"
 #include "journey.h"
+#include "shop.h"
 constexpr int W = 240, H = 135, WORLD = 720, MAX_APPLES = 4;
 constexpr int ROOM = 480;  // indoors, and where he stands there
 constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED = 430, HUT = 286;  // HUT: the door from outside
 constexpr float DOOR_TIME = .8f;
 constexpr float JETTY = 655;  // where the boat waits
+constexpr float STALL = 612;  // the beach shell stall
 constexpr float POND = 514;   // where he sits to fish
 constexpr int CITY = 5;       // the first one: a place he flies to
 constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places: reef, volcano, jungle, ice
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail, Album };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Count };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Shop, Wardrobe, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 // Small shows when all is well. The first four are for you: he knows you are there.
 enum class Aside : uint8_t { None, Wave, Knock, Breath, Peek, Butterfly, Sneeze, Dizzy, Camera, Selfie };
@@ -32,7 +34,7 @@ enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, We
 enum class Emote : uint8_t { None, Shades, Love, Star, Laugh, Wow, Angry, Tear, Sweat, Music, Question, Idea, Stuffed, Count };
 constexpr int SAYS = 16, EVENTS = 16;  // letters he can say at once; kinds of Event, see emote.h
 constexpr float COOL = 3.5f;           // seconds with the glasses on
-enum class Scene : uint8_t { None, School, Space, Fly };
+enum class Scene : uint8_t { None, School, Space, Fly, Shop, Wardrobe };
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Outside {                // the weather and the time where he is
   bool known = false, weather = false;  // sky and air are right; show them
@@ -168,6 +170,10 @@ struct Game {
   journey::Trip journey;
   journey::Album trip_album;
   float glow_t = 0;   // seconds left of post-trip tan or red nose
+  shop::State shop;
+  float shell_pop = 0, undo_t = 0, claude_work_t = 0;
+  uint8_t shell_gain = 0, shop_idx = 0;
+  uint16_t step_acc = 0;
   uint8_t sky_was = 255;  // the weather he last saw
   bool solo = false;  // fishing by himself: nothing gets away
   uint32_t id = 0;  // the pet's own number; 0 until he hatched

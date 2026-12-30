@@ -19,7 +19,8 @@ uint16_t today(const Game &g, const Input &in) {
 static bool knows(const Game &g, Go what) {  // grown into it, whatever the day
   const int s = stage(g);
   switch (what) {
-    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: return true;
+    case Go::Door: case Go::Boat: case Go::Dance: case Go::Fish: case Go::Party: case Go::Shop: return true;
+    case Go::Wardrobe: return g.shop.owned != 0;
     case Go::School: return s == Pupil || s == Teen;
     case Go::Date: return g.l.sweet != NOBODY && !g.l.wed && g.l.dates < DATES;
     case Go::Garden: case Go::Kite: return s >= Toddler;
@@ -38,6 +39,7 @@ bool can(const Game &g, const Input &in, Go what) {
     case Go::Date: return g.l.date_day != today(g, in) && g.guest <= 0;
     case Go::Stars: return dark(in);
     case Go::Holiday: return journey::can_start(g, in);
+    case Go::Wardrobe: return g.inside && g.shop.owned != 0;
     default: return true;
   }
 }
@@ -91,6 +93,7 @@ static void school(Game &g, const Input &in, float dt, bool b, bool c) {
   if (!b && !c && !own) return;
   g.good = own ? rnd(g) < .7f : (b ? g.top : g.bottom) == answer(g);
   g.right += g.good;
+  if (g.good) shop::earn(g, in, shop::School);
   g.told = 2;
   say(g, g.good ? Sound::Gift : Sound::Chat);
 }
@@ -116,6 +119,7 @@ static void fly(Game &g, const Input &in, float dt, bool b) {
     uint8_t &n = g.l.hobby[int(Hobby::Fly)];
     n += n < 250;
     tree::feed(g, tree::Feed::Fly);
+    shop::earn(g, in, shop::Hobby);
     add(g.fun, -25);
     g.touched = true;
     end_scene(g);
@@ -391,6 +395,8 @@ void run_errand(Game &g, float dt) {
     case Go::Kite: if (reach(g, false, MEADOW, 45, dt)) play(g, Hobby::Kite); break;
     case Go::Stars: if (reach(g, false, SCOPE, 45, dt)) play(g, Hobby::Stars); break;
     case Go::Fly: if (reach(g, false, PLANE, 45, dt)) begin_scene(g, Scene::Fly); break;
+    case Go::Shop: if (reach(g, false, STALL, 45, dt)) begin_scene(g, Scene::Shop); break;
+    case Go::Wardrobe: if (reach(g, true, BED - 36, 45, dt)) begin_scene(g, Scene::Wardrobe); break;
     default: g.errand = Go::None;
   }
 }
@@ -404,19 +410,45 @@ void begin_scene(Game &g, Scene s) {
   g.scene = s;
   g.scene_t = g.told = 0;
   g.sum = g.right = 0;
+  g.shop_idx = 0;
   if (s == Scene::School) ask(g);
 }
 void end_scene(Game &g) {
   g.boards = 0;
   if (g.scene == Scene::None) return;
-  put(g, false, g.scene == Scene::School ? SCHOOL : g.scene == Scene::Fly ? PLANE : SHIP);
+  const bool in_house = g.scene == Scene::Wardrobe;
+  const float pos = g.scene == Scene::School ? SCHOOL : g.scene == Scene::Fly ? PLANE : g.scene == Scene::Shop ? STALL : g.scene == Scene::Wardrobe ? BED - 36 : SHIP;
+  put(g, in_house, pos);
   g.scene = Scene::None;
   g.fade = DOOR_TIME / 2;
 }
 
+static void stall_scene(Game &g, const Input &in, bool a, bool b, bool c) {
+  int items[shop::SHELF];
+  const int n = shop::shelf(g, in, items);
+  if (c || n == 0) return end_scene(g);
+  if (g.shop_idx >= n) g.shop_idx = 0;
+  if (b) { g.shop_idx = uint8_t((g.shop_idx + 1) % n); say(g, Sound::Chat); }
+  else if (a) {
+    if (shop::buy(g, items[g.shop_idx])) { g.heart = 1.5f; say(g, Sound::Gift); }
+    else { g.refuse = .8f; say(g, Sound::No); }
+  }
+}
+
+static void wardrobe_scene(Game &g, bool a, bool b, bool c) {
+  int owned[shop::ITEMS], n = 0;
+  for (int i = 0; i < shop::ITEMS; i++) if (shop::owns(g, i)) owned[n++] = i;
+  if (c || n == 0) return end_scene(g);
+  if (g.shop_idx >= n) g.shop_idx = 0;
+  if (b) { g.shop_idx = uint8_t((g.shop_idx + 1) % n); say(g, Sound::Chat); }
+  else if (a) {
+    if (shop::wear_toggle(g, owned[g.shop_idx])) { g.smile = 1.2f; say(g, Sound::Happy); }
+  }
+}
+
 bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   if (g.scene == Scene::None && g.boards == 0) return false;
-  for (float *v : {&g.heart, &g.smile, &g.talk, &g.fade, &g.greet, &g.cheer}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.heart, &g.smile, &g.talk, &g.fade, &g.greet, &g.cheer, &g.refuse, &g.shell_pop, &g.undo_t}) *v = std::max(0.f, *v - dt);
   if (pet_night(in.hour)) { end_scene(g); return false; }  // bedtime
   if (g.boards > 0) {  // in the ship: it goes when you say so
     g.front = true;
@@ -428,6 +460,8 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   }
   if (g.scene == Scene::School) school(g, in, dt, b, c);
   else if (g.scene == Scene::Fly) fly(g, in, dt, b);
+  else if (g.scene == Scene::Shop) stall_scene(g, in, a, b, c);
+  else if (g.scene == Scene::Wardrobe) wardrobe_scene(g, a, b, c);
   else space(g, dt, b, c);
   return true;
 }
@@ -464,6 +498,7 @@ void leave(Game &g) {
   n.finds = g.finds;
   n.heard = g.heard;
   n.claude = g.claude;
+  n.shop = g.shop;  // SH6: shells and wardrobe stay for the next pet
   n.l.house = uint8_t(home_level(g));
   n.l.caps = g.l.caps;
   n.l.cities = g.l.cities;

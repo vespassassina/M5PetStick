@@ -296,4 +296,16 @@ int main() {
     g.journey.elapsed = 24 * 3600 + 14 * 3600;  // day 1, 23:00 night hotel sleep
     shot(g, night, (std::string("trip-") + slug + "-night").c_str());
   }
+  // Sprint 10: shells, stall, wardrobe, and wearing hats (SH4)
+  {
+    g = at(1, 360); g.shop.shells = 120; g.shop.owned = (1ull << 7) | (1ull << 9) | (1ull << 10);
+    g.shop.worn[shop::Head] = 7; g.shop.worn[shop::Face] = 9; g.shop.worn[shop::Neck] = 10;
+    g.shell_pop = 1.5f;
+    shot(g, day, "shop-worn-day");
+    shot(g, night, "shop-worn-night");
+    g.scene = Scene::Shop; g.shop_idx = 0;
+    shot(g, day, "shop-stall");
+    g.scene = Scene::Wardrobe; g.shop_idx = 0;
+    shot(g, day, "shop-wardrobe");
+  }
 }

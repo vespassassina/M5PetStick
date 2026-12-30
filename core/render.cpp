@@ -1049,6 +1049,7 @@ void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
   const Face face = g.smile > 0 || g.cheer > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal;
   creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, ask ? 0 : dir, face, stage(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
+  wear_all(c, g, px, py, false);
   beside_him(c, g, in, px + dir * 30, py + 14);
   boat(c, px, py + 7, 32, dir, skill(g.trips));
   for (int i = 0; i < 6; i++) c.rect(px - 32 + i * 12 - int(g.t * 6 * dir) % 6, 113 + i % 2, 7, 1, WHITE);  // foam
@@ -1178,6 +1179,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.rect(px + g.dir * 3 + (i % 2 ? 1 : -1) * int(k * (4 + i * 2)), py + 4 - int(6 * k * (1 - k) * 2) + int(8 * k), 2, 2, i % 3 ? C(0xf0d8a0) : RED);
   }
   dress(c, kin(g), px, py - (g.moving ? int(g.t * 8) % 2 : 0), stage(g), bed, g.form, cool);
+  wear_all(c, g, px, py - (g.moving ? int(g.t * 8) % 2 : 0), bed);
   if (cool) shades(c, px, py - 3 + 2 * (stage(g) == Baby), COOL - g.emote_t);
   if (bed) blanket(c, g, mid, dark);
   if (feasts && stage(g) == Grown && g.l.stars >= 10 && !g.wedding) mortar(c, px, py - 11);  // he finished school
@@ -1335,6 +1337,11 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
     if (g.tools == 0 && !(g.card && !away) && !asking(g) && !journey::asking_choice(g)) {
       if (away || !g.inside) air(c, g, in);
       line_mark(c, in);
+    }
+    if (g.shell_pop > 0) {  // shell coin flies to top-right corner for 2s
+      c.rect(172, 6, 62, 18, NAVY);
+      shell_icon(c, 183, 15);
+      number(c, g.shop.shells, 4, 194, 10, 2, YELLOW);
     }
     return flat(c, in);
   }
