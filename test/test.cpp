@@ -1978,6 +1978,20 @@ static void caves_10000() {  // Sprint 19: GA6 (10,000 caves from 10,000 numbers
   update(g, day, 0.05f); update(g, exit_c, 0.05f);
   CHECK(g.scene == Scene::None && std::fabs(g.hunger - 40.f) < 0.1f && std::fabs(g.energy - 65.f) < 0.1f);
 }
+static void ai_place() {  // Sprint 20: AI place goes through cave::solvable() check and renders with custom theme
+  Game g = island();
+  HubMsg m;
+  const char *msg = R"({"type":"place","seed":777,"wall":15839,"floor":6480,"acc":65535,"by":1,"name":"Crystal Cavern"})";
+  CHECK(read_hub(msg, strlen(msg), m) && m.kind == HubMsg::Place && m.place_seed == 777 && m.place_by == 1);
+  CHECK(apply_place(g, m) && g.scene == Scene::Cave && cave::solvable(g.cave.map));
+  CHECK(g.cave.map.wall_col == 15839 && g.cave.map.floor_col == 6480 && !strcmp(g.custom_place.name, "Crystal Cavern"));
+  pic(g);
+  // Reject invalid seed (0) or invalid transport (by > 1)
+  const char *bad_seed = R"({"type":"place","seed":0,"wall":100,"floor":50,"acc":200,"by":0,"name":"Nowhere"})";
+  CHECK(!read_hub(bad_seed, strlen(bad_seed), m));
+  const char *bad_by = R"({"type":"place","seed":5,"wall":100,"floor":50,"acc":200,"by":9,"name":"Nowhere"})";
+  CHECK(!read_hub(bad_by, strlen(bad_by), m));
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1988,6 +2002,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place();
   puts("all tests passed");
 }

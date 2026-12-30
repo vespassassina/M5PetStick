@@ -54,6 +54,7 @@ Map generate(uint32_t seed);          // always returns a solvable 5..9 room cav
 uint32_t daily_seed(const Game &g, const Input &in);
 
 void enter(Game &g, uint32_t seed);
+void enter_custom(Game &g, uint32_t seed, uint16_t wall, uint16_t floor, uint16_t acc);  // Sprint 20: AI place
 bool update(Game &g, const Input &in, float dt, bool a, bool b, bool c);
 
 }  // namespace cave

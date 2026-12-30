@@ -78,6 +78,7 @@ struct Input {
 };
 struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; uint8_t kind = 0; };  // kind: which food; in: it lies indoors; thrown: by you, so he goes for it
 struct MadeThing { uint8_t kind = 0, w = 0, h = 0; uint8_t px[24 * 24] = {}; };  // Sprint 15: custom hat/toy/furniture from Maker
+struct CustomPlace { uint32_t seed = 0; uint16_t wall = 0, floor = 0, accent = 0; uint8_t by = 0; char name[25] = {}; };  // Sprint 20: AI place
 struct Ball { float x, y, vx, vy, home; bool on, held; };
 // Five numbers, drawn when the egg opens; each makes one part of him and his world his own.
 // They come from his number (Game::id), so nothing more is saved. Without one all is as it was.
@@ -201,6 +202,7 @@ struct Game {
   float gift_t = 0;               // seconds until he opens the gift box
   MadeThing made;                 // Sprint 15: active Maker item (persisted in NVS "made")
   bool made_dirty = false;
+  CustomPlace custom_place;       // Sprint 20: latest AI place (persisted in NVS "cplace")
   place::State walk;              // Sprint 18: walking in Paris, Rome, Pisa
   cave::State cave;               // Sprint 19: daily procedural cave
   uint16_t place_finds = 0;       // 3 bits per walkable place (saved in V12)

@@ -1,5 +1,14 @@
 # Decisions
 
+- 2026-12-31: Places by AI (Sprint 20): extended `server/src/maker.rs` with the
+  4th Maker kind (`Place`, max 8 per pet in `made_places`) generating 3 themed
+  destinations (plane or boat, 32-bit cave seed, RGB565 wall/floor/accent
+  palette) and pushing `{"type":"place",...}` to the stick. Added `HubMsg::Place`
+  and `apply_place()` in `core/hub.h/.cpp`, `cave::enter_custom()` in
+  `core/cave.h/.cpp` (every AI place runs through the same `cave::solvable()`
+  BFS check so AI can never send an unfair map), and `"cplace"` NVS persistence
+  in `main/main.cpp`. Not tried on a stick yet.
+
 - 2026-12-31: Caves (Sprint 19): added `core/cave.h/.cpp` for daily top-down
   procedural caves (5–9 rooms, 15×8 tile grids, keys, locked doors, pushable
   blocks, jumping critters that send him to the last door without losing, and a

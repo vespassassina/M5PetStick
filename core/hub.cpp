@@ -168,8 +168,8 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
 bool read_hub(const char *p, size_t len, HubMsg &m) {
   m = HubMsg{};
   char type[8] = {}, act_s[12] = {}, sfx_s[12] = {};
-  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false;
-  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0;
+  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false, has_seed = false;
+  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0, pseed = 0, pwall = 0, pfloor = 0, pacc = 0, pby = 0;
   const bool ok = each(p, len, [&](const char *k, Scan &s) {
     if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
     if (!strcmp(k, "seq")) return has_seq = whole(s, seq);
@@ -179,6 +179,12 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     if (!strcmp(k, "k")) { if (!whole(s, mk) || mk > 3) return false; m.made_k = uint8_t(mk); return true; }
     if (!strcmp(k, "w")) { if (!whole(s, mw) || mw > 24) return false; m.made_w = uint8_t(mw); return true; }
     if (!strcmp(k, "h")) { if (!whole(s, mh) || mh > 24) return false; m.made_h = uint8_t(mh); return true; }
+    if (!strcmp(k, "seed")) { if (!whole(s, pseed)) return false; m.place_seed = pseed; has_seed = true; return true; }
+    if (!strcmp(k, "wall")) { if (!whole(s, pwall)) return false; m.place_wall = uint16_t(pwall); return true; }
+    if (!strcmp(k, "floor")) { if (!whole(s, pfloor)) return false; m.place_floor = uint16_t(pfloor); return true; }
+    if (!strcmp(k, "acc")) { if (!whole(s, pacc)) return false; m.place_acc = uint16_t(pacc); return true; }
+    if (!strcmp(k, "by")) { if (!whole(s, pby) || pby > 1) { bad_act = true; return false; } m.place_by = uint8_t(pby); return true; }
+    if (!strcmp(k, "name")) return s.text(m.place_name, sizeof m.place_name, cut);
     if (!strcmp(k, "px")) {
       if (!s.eat('"')) return false;
       size_t c = 0;
@@ -239,8 +245,26 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     m.kind = HubMsg::Act;
   } else if (!strcmp(type, "made") && has_px && m.made_k >= 1 && m.made_k <= 3 && m.made_w >= 4 && m.made_w <= 24 && m.made_h >= 4 && m.made_h <= 24) {
     m.kind = HubMsg::Made;
+  } else if (!strcmp(type, "place") && has_seed && m.place_seed != 0) {
+    m.kind = HubMsg::Place;
   }
   return m.kind != HubMsg::Other;
+}
+
+bool apply_place(Game &g, const HubMsg &m) {
+  if (m.kind != HubMsg::Place || m.place_seed == 0) return false;
+  g.custom_place.seed = m.place_seed;
+  g.custom_place.wall = m.place_wall;
+  g.custom_place.floor = m.place_floor;
+  g.custom_place.accent = m.place_acc;
+  g.custom_place.by = m.place_by;
+  strncpy(g.custom_place.name, m.place_name, sizeof(g.custom_place.name) - 1);
+  g.custom_place.name[sizeof(g.custom_place.name) - 1] = 0;
+  // Launch immediately if awake and free on the island; cave::enter_custom guarantees solvability
+  if (g.screen == Screen::Island && !g.asleep && !g.nap && g.trip <= 0 && !journey::active(g) && g.scene == Scene::None) {
+    cave::enter_custom(g, g.custom_place.seed, g.custom_place.wall, g.custom_place.floor, g.custom_place.accent);
+  }
+  return true;
 }
 
 bool apply_made(Game &g, const HubMsg &m) {
