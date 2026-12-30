@@ -1,0 +1,502 @@
+//! Everything behind the cog: all of it needs the password.
+
+use crate::agent;
+use crate::app::{hex, random, App, HomeRow};
+use crate::html::{esc, icon, icon_link, page};
+use crate::pages::dot;
+use crate::store::{now, Home, Res};
+use axum::body::Body;
+use axum::extract::{Form, FromRequestParts, Path, Query, State};
+use axum::http::{header, request::Parts, HeaderMap, StatusCode};
+use axum::response::{Html, IntoResponse, Redirect, Response};
+use futures_util::stream;
+use std::collections::HashMap;
+use tokio::io::AsyncReadExt;
+
+type Fields = Form<HashMap<String, String>>;
+
+pub(crate) fn session(h: &HeaderMap) -> Option<&str> {
+    h.get(header::COOKIE)?.to_str().ok()?.split(';').find_map(|c| c.trim().strip_prefix("s="))
+}
+
+/// In a handler's arguments, this is the lock on the door.
+pub struct Admin;
+
+impl FromRequestParts<App> for Admin {
+    type Rejection = Redirect;
+
+    async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, Redirect> {
+        match session(&parts.headers) {
+            Some(s) if app.logged_in(s) => Ok(Admin),
+            _ => Err(Redirect::to("/login")),
+        }
+    }
+}
+
+fn button(word: &str, class: &str) -> String {
+    format!(r#"<button class="btn btn-{class}">{word}</button>"#)
+}
+
+fn hidden(name: &str, value: &str) -> String {
+    format!(r#"<input type="hidden" name="{name}" value="{}">"#, esc(value))
+}
+
+fn form(action: &str, inside: &str) -> String {
+    format!(r#"<form method="post" action="{}" class="row">{inside}</form>"#, esc(action))
+}
+
+fn field(label: &str, name: &str, kind: &str, more: &str) -> String {
+    format!(r#"<label class="field"><span class="label">{label}</span><input class="input" type="{kind}" name="{name}" {more}></label>"#)
+}
+
+fn choice(label: &str, name: &str, now: i64, options: &[(i64, &str)]) -> String {
+    let mut s = format!(r#"<label class="field"><span class="label">{label}</span><select class="input" name="{name}">"#);
+    for (v, word) in options {
+        let sel = if *v == now { " selected" } else { "" };
+        s.push_str(&format!(r#"<option value="{v}"{sel}>{word}</option>"#));
+    }
+    s + "</select></label>"
+}
+
+fn alert(kind: &str, words: &str) -> String {
+    format!(r#"<div class="alert alert-{kind}">{}</div>"#, esc(words))
+}
+
+fn tabs(base: &str, here: &str, all: &[(&str, &str, &str)]) -> String {
+    let mut s = String::from(r#"<div class="tabs">"#);
+    for (key, href, word) in all {
+        let mark = if *key == here { " aria-current=\"page\"" } else { "" };
+        s.push_str(&format!(r#"<a class="btn btn-ghost" href="{base}{href}"{mark}>{word}</a>"#));
+    }
+    s + "</div>"
+}
+
+fn shared(here: &str, body: &str) -> Html<String> {
+    let t = tabs("/system", here, &[("homes", "", "Homes"), ("basics", "/basics", "Basics"), ("server", "/server", "Server")]);
+    let out = form("/logout", &format!(r#"<button class="btn btn-ghost" title="Lock" aria-label="Lock">{}</button>"#, icon("out")));
+    page("System", &out, &(t + body))
+}
+
+fn when(app: &App, at: i64) -> String {
+    app.local(at).format("%Y-%m-%d %H:%M").to_string()
+}
+
+// ---- the door ----
+
+pub async fn login_page(State(app): State<App>, Query(q): Query<HashMap<String, String>>) -> Html<String> {
+    let first = !app.has_password();
+    let (label, auto, word) = if first {
+        ("Choose a password (8 or more)", r#"autocomplete="new-password" minlength="8""#, "Set")
+    } else {
+        ("Password", r#"autocomplete="current-password""#, "Open")
+    };
+    let wrong = if q.contains_key("wrong") { alert("danger", "Not that. After ten tries, wait a minute.") } else { String::new() };
+    page(
+        "System",
+        "",
+        &format!(
+            r#"{wrong}<form method="post" action="/login" class="form">{}{}</form>"#,
+            field(label, "password", "password", &format!("required autofocus {auto}")),
+            button(word, "primary"),
+        ),
+    )
+}
+
+pub async fn login(State(app): State<App>, Form(f): Fields) -> Response {
+    let password = f.get("password").map(String::as_str).unwrap_or("");
+    match app.login(password) {
+        Some(s) => {
+            let cookie = format!("s={s}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000");
+            ([(header::SET_COOKIE, cookie)], Redirect::to("/system")).into_response()
+        }
+        None => Redirect::to("/login?wrong=1").into_response(),
+    }
+}
+
+pub async fn logout(State(app): State<App>, h: HeaderMap) -> Redirect {
+    if let Some(s) = session(&h) {
+        app.logout(s);
+    }
+    Redirect::to("/")
+}
+
+// ---- pairing ----
+
+fn code_card(app: &App, home: Option<i64>) -> String {
+    match app.new_code(home) {
+        Ok(c) => format!(
+            r#"<div class="card"><p>Type this in the stick's setup page, with this server's address. Good for 10 minutes, once.</p><div class="code" data-code>{c}</div></div>"#
+        ),
+        Err(e) => alert("danger", &e.to_string()),
+    }
+}
+
+pub async fn add(_: Admin) -> Html<String> {
+    page("Add a pet", "", &form("/add", &button("Make a code", "primary")))
+}
+
+pub async fn add_code(_: Admin, State(app): State<App>) -> Html<String> {
+    page("Add a pet", "", &code_card(&app, None))
+}
+
+// ---- shared ----
+
+pub async fn homes(_: Admin, State(app): State<App>) -> Html<String> {
+    let mut rows = String::new();
+    for h in app.homes().unwrap_or_default() {
+        let badge = |w: &str| format!(r#"<span class="badge">{w}</span>"#);
+        let state = if h.aside { badge("put aside") } else if h.hidden { badge("hidden") } else { String::new() };
+        rows.push_str(&format!(
+            r#"<tr><td>{}</td><td><a href="/h/{slug}">{slug}</a></td><td>{state}</td><td>{}</td></tr>"#,
+            dot(&app, &h),
+            if h.seen > 0 { when(&app, h.seen) } else { String::new() },
+            slug = h.slug,
+        ));
+    }
+    shared(
+        "homes",
+        &format!(
+            r#"<div class="scroll"><table class="table">{rows}</table></div><div class="row">{}</div>"#,
+            icon_link("/add", "plus", "Add a pet")
+        ),
+    )
+}
+
+fn basics_page(app: &App, said: &str) -> Html<String> {
+    let linked = match agent::address(app) {
+        Some(url) => {
+            let (tone, word) = if agent::connected(app) { ("success", "connected") } else { ("warning", "not reachable") };
+            format!(
+                r#"<div class="row"><span class="badge badge-{tone}">{word}</span><span>{}</span>{}</div>"#,
+                esc(&url),
+                form("/system/basics", &format!(r#"<input type="hidden" name="forget" value="1">{}"#, button("Forget", "secondary")))
+            )
+        }
+        None => String::new(),
+    };
+    let body = format!(
+        r#"{said}<h2 title="AgentChan or Claude: what it says reaches the homes you tick">Agent</h2>{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form><h2>Password</h2><form method="post" action="/system/basics" class="form">{}{}</form>"#,
+        field("Address", "agent", "text", r#"required autocomplete="off""#),
+        field("Pairing code", "code", "text", r#"required autocomplete="off""#),
+        button("Pair", "primary"),
+        field("New password", "password", "password", r#"required minlength="8" autocomplete="new-password""#),
+        button("Change", "secondary"),
+    );
+    shared("basics", &body)
+}
+
+pub async fn basics(_: Admin, State(app): State<App>) -> Html<String> {
+    basics_page(&app, "")
+}
+
+pub async fn set_basics(_: Admin, State(app): State<App>, Form(f): Fields) -> Response {
+    let get = |k: &str| f.get(k).map(String::as_str).unwrap_or("");
+    if f.contains_key("forget") {
+        agent::forget(&app);
+        return basics_page(&app, "").into_response();
+    }
+    if f.contains_key("agent") {
+        let said = match agent::pair(&app, get("agent"), get("code")).await {
+            Ok(()) => String::new(),
+            Err(e) => alert("danger", &e.to_string()),
+        };
+        return basics_page(&app, &said).into_response();
+    }
+    match app.set_password(get("password")) {
+        // every session ends with the old password, this one too
+        Ok(()) => Redirect::to("/login").into_response(),
+        Err(e) => basics_page(&app, &alert("danger", &e.to_string())).into_response(),
+    }
+}
+
+fn size(p: &std::path::Path) -> u64 {
+    let Ok(dir) = std::fs::read_dir(p) else { return 0 };
+    dir.flatten().map(|e| e.metadata().map_or(0, |m| if m.is_dir() { size(&e.path()) } else { m.len() })).sum()
+}
+
+fn lines(app: &App, log: Vec<(i64, String)>) -> String {
+    let rows: String =
+        log.iter().rev().map(|(at, l)| format!("<tr><td>{}</td><td>{}</td></tr>", when(app, *at), esc(l))).collect();
+    format!(r#"<div class="scroll"><table class="table">{rows}</table></div>"#)
+}
+
+pub async fn server(_: Admin, State(app): State<App>) -> Html<String> {
+    let body = format!(
+        r#"<div class="card"><table class="table"><tr><th>Version</th><td>{}</td></tr><tr><th>Disk used</th><td>{:.1} MB</td></tr><tr><th>Clock</th><td>{}</td></tr></table></div>
+<div class="row"><a class="btn btn-secondary" href="/system/full-backup">{} Full backup</a></div>{}"#,
+        env!("CARGO_PKG_VERSION"),
+        size(app.dir()) as f64 / 1e6,
+        app.local(now()).format("%Y-%m-%d %H:%M %Z"),
+        icon("down"),
+        lines(&app, app.log_lines()),
+    );
+    shared("server", &body)
+}
+
+pub async fn order(_: Admin, State(app): State<App>, Form(f): Fields) -> StatusCode {
+    let ids: Vec<i64> = f.get("ids").map_or("", |s| s).split(',').filter_map(|s| s.parse().ok()).collect();
+    match app.set_order(&ids) {
+        Ok(()) => StatusCode::NO_CONTENT,
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+fn download(name: &str, kind: &str, body: Vec<u8>) -> Response {
+    let disposition = format!("attachment; filename=\"{name}\"");
+    ([(header::CONTENT_TYPE, kind.to_string()), (header::CONTENT_DISPOSITION, disposition)], body).into_response()
+}
+
+/// The full backup as a stream. The file is unlinked at once and goes when it is read.
+async fn packed(app: App) -> Res<Body> {
+    let file = tokio::task::spawn_blocking(move || -> Res<std::fs::File> {
+        let tmp = app.dir().join(format!("download-{}.tar", hex(&random::<6>()?)));
+        let out = app.full_backup(&tmp).and_then(|()| Ok(std::fs::File::open(&tmp)?));
+        let _ = std::fs::remove_file(&tmp);
+        out
+    })
+    .await??;
+    let chunks = stream::unfold(tokio::fs::File::from_std(file), |mut f| async {
+        let mut buf = vec![0; 64 * 1024];
+        match f.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok(buf), f))
+            }
+            Err(e) => Some((Err(e), f)),
+        }
+    });
+    Ok(Body::from_stream(chunks))
+}
+
+pub async fn full_backup(_: Admin, State(app): State<App>) -> Response {
+    let day = app.local(now()).format("%Y-%m-%d");
+    match packed(app.clone()).await {
+        Ok(b) => {
+            let disposition = format!("attachment; filename=\"petstick-{day}.tar\"");
+            ([(header::CONTENT_TYPE, "application/x-tar".to_string()), (header::CONTENT_DISPOSITION, disposition)], b).into_response()
+        }
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, shared("server", &alert("danger", &e.to_string()))).into_response(),
+    }
+}
+
+// ---- one home ----
+
+const HOME_TABS: [(&str, &str, &str); 6] = [
+    ("pets", "", "Pets"),
+    ("history", "?tab=history", "History"),
+    ("settings", "?tab=settings", "Settings"),
+    ("stick", "?tab=stick", "Stick"),
+    ("backup", "?tab=backup", "Backup"),
+    ("log", "?tab=log", "Log"),
+];
+
+fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<String> {
+    let base = format!("/h/{}", h.slug);
+    let pet = home.pet()?;
+    let state = pet.as_ref().map(|p| p.state.clone()).unwrap_or_default();
+    let number = |k: &str, or: i64| state[k].as_i64().unwrap_or(or);
+    Ok(match tab {
+        "history" => {
+            let mut rows = String::new();
+            let mut day = String::new();
+            for n in home.history(find, 300)? {
+                let at = app.local(n.at);
+                let d = at.format("%Y-%m-%d").to_string();
+                if d != day {
+                    rows.push_str(&format!(r#"<tr><th colspan="3">{d}</th></tr>"#));
+                    day = d;
+                }
+                let words = if n.line.is_empty() { &n.place } else { &n.line };
+                rows.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td></tr>", at.format("%H:%M"), esc(&n.what), esc(words)));
+            }
+            format!(
+                r#"<form class="row" action="{base}"><input type="hidden" name="tab" value="history"><input class="input" type="search" name="find" value="{}" aria-label="Search" placeholder="Search"></form><div class="scroll"><table class="table">{rows}</table></div>"#,
+                esc(find)
+            )
+        }
+        "settings" => {
+            let waiting = if home.get("set")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
+            format!(
+                r#"{waiting}<form method="post" action="{base}/settings" class="form">{}{}{}{}{}</form>
+<form method="post" action="{base}/flags" class="form card">{}{}{}</form>"#,
+                choice("Brightness", "bright", number("bright", 2), &[(1, "Low"), (2, "Middle"), (3, "High")]),
+                choice("Sound", "sound", number("sound", 1), &[(1, "On"), (0, "Off")]),
+                choice("Sleeps after", "sleep", number("sleep", 60), &[(30, "30 s"), (60, "1 min"), (120, "2 min")]),
+                choice("Listens for Claude", "claude", number("claude", 0), &[(1, "Yes"), (0, "No")]),
+                button("Send to him", "primary"),
+                choice("On the Hub", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
+                choice("Gets the agent's messages", "claude", h.claude as i64, &[(1, "Yes"), (0, "No")]),
+                button("Keep", "secondary"),
+            )
+        }
+        "stick" => {
+            let seen = if h.seen > 0 { when(app, h.seen) } else { "never".into() };
+            format!(
+                r#"<div class="card"><table class="table"><tr><th>Now</th><td>{}</td></tr><tr><th>Last seen</th><td>{seen}</td></tr><tr><th>Battery</th><td>{} %</td></tr><tr><th>Firmware</th><td>{}</td></tr></table></div>{}"#,
+                dot(app, h),
+                state["battery"].as_i64().map_or("?".into(), |b| b.to_string()),
+                esc(state["fw"].as_str().unwrap_or("?")),
+                form(&format!("{base}/pair"), &button("Pair a new stick in his place", "secondary")),
+            )
+        }
+        "backup" => {
+            let mut rows = String::new();
+            for s in home.saves()? {
+                let put = format!(
+                    r#"<details><summary class="btn btn-ghost">Put back</summary>{}</details>"#,
+                    form(&format!("{base}/restore"), &(hidden("save", &s.id.to_string()) + &button("Yes, put him back to this", "danger")))
+                );
+                rows.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{put}</td></tr>", when(app, s.at), esc(&s.why)));
+            }
+            let waiting = if home.get("restore")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
+            format!(r#"{waiting}<div class="scroll"><table class="table">{rows}</table></div>"#)
+        }
+        "log" => lines(app, home.log_lines()?),
+        _ => {
+            let mut rows = String::new();
+            for p in home.pets()? {
+                rows.push_str(&format!(
+                    r#"<tr><td>{}</td><td>{}</td><td class="whole">{} – {}</td><td>{}</td></tr>"#,
+                    esc(&p.name),
+                    esc(&p.stage),
+                    app.local(p.first).format("%Y-%m-%d"),
+                    app.local(p.last).format("%Y-%m-%d"),
+                    icon_link(&format!("{base}/export/{}", p.gen), "down", "Export"),
+                ));
+            }
+            let mut pictures = String::new();
+            for p in home.pictures(None)? {
+                let id = p.id.to_string();
+                let (op, eye, word) = if p.hidden { ("show", "eye-off", "Show") } else { ("hide", "eye", "Hide") };
+                let act = |op: &str, i: &str, word: &str| {
+                    form(
+                        &format!("{base}/picture"),
+                        &format!(
+                            r#"{}{}<button class="btn btn-ghost" title="{word}" aria-label="{word}">{}</button>"#,
+                            hidden("id", &id),
+                            hidden("do", op),
+                            icon(i)
+                        ),
+                    )
+                };
+                pictures.push_str(&format!(
+                    r#"<div class="card"><img class="picture" src="/p/{}/pic/{id}.png" alt="{}" loading="lazy"><div class="row">{}<details><summary class="btn btn-ghost" title="Delete" aria-label="Delete">{}</summary>{}</details></div></div>"#,
+                    h.slug,
+                    esc(&p.line),
+                    act(op, eye, word),
+                    icon("trash"),
+                    act("delete", "trash", "Delete for good"),
+                ));
+            }
+            let aside = if h.aside {
+                format!(
+                    r#"{}<form method="post" action="{base}/delete" class="form card">{}{}</form>"#,
+                    form(&format!("{base}/aside"), &(hidden("aside", "0") + &button("Bring him back", "primary"))),
+                    field("Delete for good: type his name", "name", "text", &format!(r#"required placeholder="{}""#, h.slug)),
+                    button("Delete", "danger"),
+                )
+            } else {
+                form(&format!("{base}/aside"), &(hidden("aside", "1") + &button("Put aside", "secondary")))
+            };
+            format!(r#"<div class="scroll"><table class="table">{rows}</table></div><div class="cards">{pictures}</div>{aside}"#)
+        }
+    })
+}
+
+fn home_page(app: &App, h: &HomeRow, tab: &str, find: &str, above: &str) -> Response {
+    let base = format!("/h/{}", h.slug);
+    let body = app.home(h.id).and_then(|home| home_tab(app, h, &home, tab, find));
+    let body = body.unwrap_or_else(|e| alert("danger", &format!("{e}. Restore it from a full backup.")));
+    let nav = icon_link(&format!("/p/{}", h.slug), "eye", "His page") + &icon_link("/system", "cog", "System");
+    page(&h.slug, &nav, &(tabs(&base, tab, &HOME_TABS) + above + &body)).into_response()
+}
+
+fn missing() -> Response {
+    (StatusCode::NOT_FOUND, page("Nobody here", "", "")).into_response()
+}
+
+pub async fn home(_: Admin, State(app): State<App>, Path(slug): Path<String>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let Some(h) = app.by_slug(&slug) else { return missing() };
+    let get = |k: &str| q.get(k).map_or("", |s| s);
+    let tab = if q.contains_key("tab") { get("tab") } else { "pets" };
+    home_page(&app, &h, tab, get("find"), "")
+}
+
+pub async fn export(_: Admin, State(app): State<App>, Path((slug, gen)): Path<(String, i64)>) -> Response {
+    let Some(h) = app.by_slug(&slug) else { return missing() };
+    let out = (|| -> Res<Option<serde_json::Value>> {
+        let home = app.home(h.id)?;
+        let Some(p) = home.pets()?.into_iter().find(|p| p.gen == gen) else { return Ok(None) };
+        let days: Vec<_> = home
+            .history("", 100_000)?
+            .into_iter()
+            .filter(|n| n.gen == gen)
+            .map(|n| serde_json::json!({ "at": n.at, "what": n.what, "line": n.line, "place": n.place }))
+            .collect();
+        Ok(Some(serde_json::json!({ "name": p.name, "stage": p.stage, "first": p.first, "last": p.last, "state": p.state, "history": days })))
+    })();
+    match out {
+        Ok(Some(v)) => download(&format!("{}-{gen}.json", h.slug), "application/json", v.to_string().into_bytes()),
+        _ => missing(),
+    }
+}
+
+pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(String, String)>, Form(f): Fields) -> Response {
+    let Some(h) = app.by_slug(&slug) else { return missing() };
+    let get = |k: &str| f.get(k).map_or("", |s| s);
+    let num = |k: &str| get(k).parse::<i64>().ok();
+    let back = |tab: &str| if tab == "pets" { format!("/h/{slug}") } else { format!("/h/{slug}?tab={tab}") };
+    let done: Res<String> = (|| {
+        Ok(match action.as_str() {
+            "settings" => {
+                let mut change = serde_json::Map::new();
+                for (k, ok) in [("bright", &[1, 2, 3][..]), ("sound", &[0, 1]), ("sleep", &[30, 60, 120]), ("claude", &[0, 1])] {
+                    if let Some(v) = num(k).filter(|v| ok.contains(v)) {
+                        change.insert(k.into(), v.into());
+                    }
+                }
+                app.change_setting(h.id, change.into())?;
+                back("settings")
+            }
+            "flags" => {
+                app.set_flags(h.id, num("hidden") == Some(1), num("claude") == Some(1))?;
+                back("settings")
+            }
+            "restore" => {
+                app.restore(h.id, num("save").ok_or("which save?")?)?;
+                app.log(&format!("{slug}: a save is to be put back"));
+                back("backup")
+            }
+            "aside" => {
+                app.set_aside(h.id, num("aside") == Some(1))?;
+                app.log(&format!("{slug}: {}", if num("aside") == Some(1) { "put aside" } else { "brought back" }));
+                back("pets")
+            }
+            "delete" => {
+                app.delete_home(h.id, get("name"))?;
+                app.log(&format!("{slug}: deleted for good"));
+                "/system".into()
+            }
+            "picture" => {
+                let home = app.home(h.id)?;
+                let id = num("id").ok_or("which picture?")?;
+                match get("do") {
+                    "hide" => home.hide_picture(id, true)?,
+                    "show" => home.hide_picture(id, false)?,
+                    "delete" => home.delete_picture(id)?,
+                    _ => return Err("hide, show or delete".into()),
+                }
+                back("pets")
+            }
+            _ => return Err("no such thing to do".into()),
+        })
+    })();
+    if action == "pair" {
+        return home_page(&app, &h, "stick", "", &code_card(&app, Some(h.id)));
+    }
+    match done {
+        Ok(to) => Redirect::to(&to).into_response(),
+        Err(e) => home_page(&app, &h, "pets", "", &alert("danger", &e.to_string())),
+    }
+}

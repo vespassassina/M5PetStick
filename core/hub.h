@@ -1,0 +1,41 @@
+#pragma once
+#include "game.h"
+#include "photo.h"
+#include "save.h"
+#include "web.h"
+#include <cstddef>
+#include <cstdint>
+// What the stick tells the server, and what it hears back. See docs/specs/server.md.
+// Nothing of this is said before the server says it is a Hub, so AgentChan never hears it.
+
+enum class Tale : uint8_t { Petted, Fed, Played, Stuffed, Refused, Shaken, Woke, Friend, Place, Count };
+constexpr int TALES = 48;
+constexpr long TALE_EVERY = 5 * 60;  // seconds: the same kind again
+
+struct Entry { uint32_t n, at; uint8_t kind, place; char line[SAYS + 1]; };  // at: rtc seconds, 0 unknown
+struct Diary { uint8_t version = 1, count = 0; uint32_t next = 1; Entry e[TALES] = {}; };  // waits for the server, oldest first
+bool valid(const Diary &d);
+struct Tells { bool seen = false, asleep = false, away = false, company = false; uint32_t last[int(Tale::Count)] = {}; };
+
+// Reads and clears g.news and notes what changed. now: rtc seconds. true: the diary grew.
+bool diary_watch(Diary &d, Tells &t, Game &g, uint32_t now);
+void diary_got(Diary &d, uint32_t n);
+int news_json(const Diary &d, uint32_t now, char *out, size_t cap);  // the oldest one, 0: none or no room
+
+struct Stick { int battery; const char *fw; const Settings *s; long cfg_age; };  // cfg_age: below 0, not changed here
+int pet_json(const Game &g, const Stick &k, char *out, size_t cap);  // 0: there is no one yet
+
+struct HubMsg {
+  enum Kind : uint8_t { Other, Hello, WantSave, WantShot, Got, Have, Set, Load } kind = Other;
+  uint32_t n = 0;                                       // seq or n
+  int bright = -1, sound = -1, sleep = -1, claude = -1;  // -1: not sent
+  uint8_t data[SAVE_SIZE] = {};
+  size_t len = 0;
+};
+bool read_hub(const char *p, size_t len, HubMsg &m);  // false: not one of the server's
+bool apply_set(const HubMsg &m, Settings &s);         // true: something changed
+
+constexpr size_t CHUNK = 1024, CHUNK_HEAD = 9;
+int shot_json(const Shot &s, char *out, size_t cap);
+size_t shot_chunk(uint32_t seq, uint32_t offset, const uint8_t *data, size_t n, uint8_t *out);  // out: CHUNK_HEAD + n
+int save_json(const uint8_t *save, size_t n, char *out, size_t cap);

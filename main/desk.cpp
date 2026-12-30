@@ -42,11 +42,12 @@ Paired desk_pair(Brain &b, const char *code) {
   return ok ? Paired::Yes : status == 400 || status == 429 ? Paired::Code : Paired::Gone;
 }
 
-static bool send(esp_transport_handle_t ws, const char *text, int len) {
-  static char out[400];  // the library scrambles it in place: a constant, in flash, would crash
+static bool send(esp_transport_handle_t ws, const char *text, int len, bool binary = false) {
+  static char out[TELL_MAX];  // the library scrambles it in place: a constant, in flash, would crash
   if (len > int(sizeof out)) return false;
   memcpy(out, text, len);
-  return esp_transport_ws_send_raw(ws, ws_transport_opcodes_t(WS_TRANSPORT_OPCODES_TEXT | WS_TRANSPORT_OPCODES_FIN), out, len, 2000) == len;
+  const int op = binary ? WS_TRANSPORT_OPCODES_BINARY : WS_TRANSPORT_OPCODES_TEXT;
+  return esp_transport_ws_send_raw(ws, ws_transport_opcodes_t(op | WS_TRANSPORT_OPCODES_FIN), out, len, 2000) == len;
 }
 
 // Only the start of a message is kept, however long it is: it holds more than fits on the stick.
@@ -59,9 +60,12 @@ static Ended talk(esp_transport_handle_t ws, const Line &l) {
   int64_t heard = esp_timer_get_time();
   for (;;) {
     if (l.leave()) return Ended::Left;
-    char out[160];
-    while (const int n = l.tell(out, sizeof out)) {
-      if (!send(ws, out, n)) return Ended::Cut;
+    static char out[TELL_MAX];
+    for (int k = 0; k < 16; k++) {  // a few at a time: a picture must not stop the listening
+      bool binary = false;
+      const int n = l.tell(out, sizeof out, binary);
+      if (!n) break;
+      if (!send(ws, out, n, binary)) return Ended::Cut;
       l.told();
     }
     const int ready = esp_transport_poll_read(ws, 200);
@@ -77,7 +81,9 @@ static Ended talk(esp_transport_handle_t ws, const Line &l) {
     if (got < esp_transport_ws_get_read_payload_len(ws)) continue;
     got = 0;
     if (!esp_transport_ws_get_fin_flag(ws)) continue;
-    const Frame f = read_frame(buf, have, m, have == KEEP);
+    const bool cut = have == KEEP;
+    const Frame f = read_frame(buf, have, m, cut);
+    if (f == Frame::Other && !cut) l.hear(buf, have);
     have = 0;
     if (f == Frame::Ping) {
       if (!send(ws, "{\"type\":\"pong\"}", 15)) return Ended::Cut;

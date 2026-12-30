@@ -14,6 +14,8 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "game.h"
+#include "hub.h"
+#include "esp_app_desc.h"
 #include "net.h"
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -226,10 +228,57 @@ static void read_tune() {
 
 // ---- network
 
+// ---- the Hub: what he tells it, once a second, and what it asks for
+static Diary diary;
+static Tells tells;
+static long cfg_at = -1;  // seconds since the start: when the settings were changed here, on his own page
+
+static void hub_tick() {
+  static HubMsg m;
+  static int64_t at = -SEC;
+  while (net_hub(m)) {
+    if (m.kind == HubMsg::Got) {
+      diary_got(diary, m.n);
+      set_blob("diary", &diary, sizeof diary);
+    } else if (m.kind == HubMsg::Set) {
+      if (apply_set(m, S)) {
+        set_blob("cfg", &S, sizeof S);
+        net_settings(S);
+      }
+      cfg_at = -1;  // the page's word is the last one now
+      net_hub_say("{\"type\":\"was_set\"}");
+    } else if (m.kind == HubMsg::WantSave) {
+      static uint8_t b[SAVE_SIZE];
+      static char out[320];
+      pack(g, rtc_read(), b);
+      if (save_json(b, sizeof b, out, sizeof out)) net_hub_say(out);
+    } else if (m.kind == HubMsg::Load) {
+      static Game was;
+      was = g;
+      int64_t when = 0;
+      const bool ok = unpack(m.data, m.len, g, when);
+      if (ok) {
+        save();
+        tells = Tells{};
+      } else g = was;
+      net_hub_say(ok ? "{\"type\":\"loaded\",\"ok\":true}" : "{\"type\":\"loaded\",\"ok\":false}");
+    }
+  }
+  if (now - at < SEC) return;
+  at = now;
+  const uint32_t t = uint32_t(rtc_read());
+  if (diary_watch(diary, tells, g, t)) set_blob("diary", &diary, sizeof diary);
+  static char out[360];
+  if (pet_json(g, {in.battery, esp_app_get_description()->version, &S, -1}, out, sizeof out)) net_hub_pet(out, cfg_at);
+  const int n = news_json(diary, t, out, 240);
+  net_hub_news(n ? diary.e[0].n : 0, out);
+}
+
 static void read_news(int64_t &dark_since) {
   News n;
   if (!net_news(n)) return;
   if (n.settings && valid(n.s) && memcmp(&n.s, &S, sizeof S)) {
+    if (n.s.bright != S.bright || n.s.sound != S.sound || n.s.sleep != S.sleep || n.s.claude != S.claude) cfg_at = long(now / SEC);
     S = n.s;
     set_blob("cfg", &S, sizeof S);
   }
@@ -348,6 +397,9 @@ extern "C" void app_main() {
   static Box stored;
   len = sizeof stored;
   if (get_blob("mail", &stored, len) && len == sizeof stored && valid(stored)) box = stored;
+  static Diary kept_diary;
+  len = sizeof kept_diary;
+  if (get_blob("diary", &kept_diary, len) && len == sizeof kept_diary && valid(kept_diary)) diary = kept_diary;
   roll_init();
   read_clock();
   ESP_LOGI(TAG, "clock %04d-%02d-%02d %02d:%02d", in.now.y, in.now.mo, in.now.d, in.now.h, in.now.mi);
@@ -385,6 +437,7 @@ extern "C" void app_main() {
         looked = now;
         read_clock();
         tell();
+        hub_tick();
         const int64_t t = rtc_read(), gone = t && dark_since ? t - dark_since : 0;
         call = on_usb && g.screen == Screen::Island && (news || (in.claude == Claude::Waiting && !shown) || (g.trip > 0 && gone >= g.trip)) && !pet_night(in.hour) && (!g.nap || gone > 3600);
       }
@@ -484,6 +537,7 @@ extern "C" void app_main() {
     in.photos = roll_count();
     update(g, in, dt);
     tell();
+    hub_tick();
     if (before == Screen::Setup && in.link == Link::Busy) off = false;  // it is joining your network
     if (off && (g.screen == Screen::Clock || g.screen == Screen::Setup || g.screen == Screen::Mail || g.screen == Screen::Album)) g.screen = Screen::Island;
     if (g.screen == Screen::Setup && before != Screen::Setup) {

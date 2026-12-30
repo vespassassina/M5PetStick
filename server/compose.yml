@@ -1,0 +1,17 @@
+# PetStick's server. The data folder must belong to user 1000: mkdir data backups && chown 1000:1000 data backups
+services:
+  petstick:
+    image: ${PETSTICK_IMAGE:-petstick:latest}
+    container_name: petstick
+    restart: unless-stopped
+    ports: ["${PETSTICK_PORT:-8095}:8095"]
+    environment:
+      TZ: ${TZ:-Europe/Rome}
+    volumes:
+      - ./data:/data
+      # One full backup a night, seven kept. Put this folder on another disk.
+      - ${PETSTICK_BACKUPS:-./backups}:/backups
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

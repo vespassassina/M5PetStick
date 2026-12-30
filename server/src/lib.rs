@@ -1,0 +1,37 @@
+pub mod agent;
+mod app;
+mod html;
+mod link;
+mod pages;
+mod store;
+mod system;
+
+pub use app::{App, HomeRow};
+pub use store::{now, Home, Res};
+
+use axum::routing::{get, post};
+use axum::Router;
+
+pub fn router(app: App) -> Router {
+    Router::new()
+        .route("/api/desk/pair", post(link::pair))
+        .route("/ws/desk", get(link::desk))
+        .route("/health", get(|| async { "ok" }))
+        .route("/", get(pages::hub))
+        .route("/style.css", get(html::style))
+        .route("/p/{slug}", get(pages::blog))
+        .route("/p/{slug}/show", get(pages::show))
+        .route("/p/{slug}/pic/{file}", get(pages::picture))
+        .route("/login", get(system::login_page).post(system::login))
+        .route("/logout", post(system::logout))
+        .route("/add", get(system::add).post(system::add_code))
+        .route("/system", get(system::homes))
+        .route("/system/basics", get(system::basics).post(system::set_basics))
+        .route("/system/server", get(system::server))
+        .route("/system/order", post(system::order))
+        .route("/system/full-backup", get(system::full_backup))
+        .route("/h/{slug}", get(system::home))
+        .route("/h/{slug}/export/{gen}", get(system::export))
+        .route("/h/{slug}/{action}", post(system::act))
+        .with_state(app)
+}

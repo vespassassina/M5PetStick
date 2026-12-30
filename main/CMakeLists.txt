@@ -1,7 +1,7 @@
-idf_component_register(SRCS "main.cpp" "board.cpp" "net.cpp" "desk.cpp" "claude.cpp" "roll.cpp" "../core/game.cpp" "../core/life.cpp" "../core/render.cpp" "../core/pet.cpp" "../core/scenes.cpp" "../core/world.cpp" "../core/play.cpp" "../core/family.cpp" "../core/moments.cpp" "../core/emote.cpp" "../core/photo.cpp" "../core/clock.cpp"
+idf_component_register(SRCS "main.cpp" "board.cpp" "net.cpp" "desk.cpp" "claude.cpp" "roll.cpp" "../core/game.cpp" "../core/life.cpp" "../core/render.cpp" "../core/pet.cpp" "../core/scenes.cpp" "../core/world.cpp" "../core/play.cpp" "../core/family.cpp" "../core/moments.cpp" "../core/emote.cpp" "../core/hub.cpp" "../core/photo.cpp" "../core/clock.cpp"
                             "../core/save.cpp" "../core/sense.cpp" "../core/web.cpp" "../core/qr.cpp" "../core/voice.cpp" "../core/song.cpp" "../core/brain.cpp" "../core/claude.cpp"
                        INCLUDE_DIRS "../core"
                        EMBED_TXTFILES "page.html" "../design/tokens.css" "../design/base.css"
                        REQUIRES esp_lcd esp_driver_gpio esp_driver_spi esp_driver_i2c esp_driver_ledc esp_driver_uart nvs_flash
                                 esp_timer esp_partition esp_adc esp_hw_support esp_wifi esp_netif esp_event esp_http_server esp_http_client
-                                esp-tls tcp_transport mbedtls lwip bt)
+                                esp-tls tcp_transport mbedtls lwip bt esp_app_format)

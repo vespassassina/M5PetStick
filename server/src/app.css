@@ -1,0 +1,32 @@
+/* The server's own pages, on top of the theme. Tokens only. */
+.bar { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.bar h4 { flex: 1; }
+.bar nav, .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+main { max-width: 60rem; margin: 0 auto; padding: var(--space-4); display: grid; gap: var(--space-5); }
+.icon { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-4); }
+.cards > * { display: grid; gap: var(--space-3); align-content: start; color: var(--text); text-decoration: none; }
+.cards a.card:hover { box-shadow: var(--elev-md); }
+.picture { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; image-rendering: pixelated; border-radius: var(--radius-md); background: var(--surface-active); }
+.nothing { display: grid; place-items: center; color: var(--text-subtle); font-size: var(--fs-4xl); }
+.dot { display: inline-block; width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full); background: var(--border-strong); }
+.dot-here { background: var(--success); }
+.dot-away { background: var(--warning); }
+.feed { display: grid; gap: var(--space-5); max-width: 36rem; margin: 0 auto; width: 100%; }
+.feed .card { display: grid; gap: var(--space-2); }
+.hidden-one { opacity: 0.55; }
+.tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.tabs a { text-decoration: none; }
+.tabs a[aria-current] { background: var(--accent-subtle); color: var(--accent-text); }
+.form { display: grid; gap: var(--space-4); max-width: 24rem; }
+select.input { appearance: auto; }
+.code { font-family: var(--font-mono); font-size: var(--fs-4xl); line-height: var(--lh-4xl); letter-spacing: 0.1em; user-select: all; }
+.scroll { overflow-x: auto; }
+[draggable="true"] { cursor: grab; }
+.show { position: fixed; inset: 0; background: var(--bg); display: grid; place-items: center; overflow: hidden; }
+.show figure { margin: 0; width: min(100vw, 170vh); display: grid; gap: var(--space-3); text-align: center; }
+.show img { width: 100%; image-rendering: pixelated; animation: pan 8s linear infinite alternate; }
+.show .over { position: fixed; top: var(--space-3); right: var(--space-3); }
+@keyframes pan { from { transform: scale(1); } to { transform: scale(1.08) translateX(2%); } }
+@media (prefers-reduced-motion: reduce) { .show img { animation: none; } }
+.whole { white-space: nowrap; }

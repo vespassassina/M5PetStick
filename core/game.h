@@ -142,6 +142,7 @@ struct Game {
   float boards = 0;           // seconds he sits in the ship, waiting for you
   bool wasA = false, wasB = false, wasC = false;
   uint32_t rng = 12345;
+  uint32_t id = 0;  // the pet's own number; 0 until he hatched
   Apple apples[MAX_APPLES] = {};
   Ball ball = {};
   Clock clock;                // being set, on Screen::Clock
@@ -151,6 +152,7 @@ struct Game {
   bool clock_set = false;
   bool mail_read = false;     // the oldest one, to the end
   uint8_t moments = 0;        // a bit for each Moment
+  uint16_t news = 0;          // a bit for each Event, for the diary
   // For the device to set
   bool invited = false;       // the robot wants to come: when he has time
   Sound sound = Sound::None;

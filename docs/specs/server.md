@@ -1,6 +1,6 @@
 # The pet server
 
-Proposed 2026-12-30. Nothing here is built. What I assumed is marked **(A)**.
+Proposed 2026-12-30. Sprint 13 (Hub, link, blog, slideshow, System, agent pass-through) is built; the rest is not. What I assumed is marked **(A)**.
 
 ## What for
 He gets a page of his own, with his pictures and his days. He can have a brain that surprises you. You can make him a toy, a hat or a place by asking for it.

@@ -453,25 +453,137 @@ static bool take(Frame what, const Mail &m) {
   l.m = m;
   return xQueueSend(letters, &l, pdMS_TO_TICKS(1000));
 }
-static int telling;
-static uint32_t telling_at;
-static int next_moment(char *out, size_t cap) {
+
+static int wait_s;  // before the next call
+
+// ---- the Hub
+// Behind the lock, from the loop
+static char pet_text[400], news_text[240];
+static uint32_t pet_ver, news_n;
+static long pet_cfg_at = -1;
+static QueueHandle_t says, heard;
+struct Say { char json[320]; };
+// The network task's own: what this line has had
+enum class Told : uint8_t { Moment, Say, Pet, News, Shot, Chunk };
+static Told telling;
+static bool hub;  // it said so
+static int telling_moment;
+static uint32_t telling_at, pet_sent, news_sent, shot_done;
+static int64_t news_at, shot_at, look_at;
+static Shot shot;  // the picture on its way
+static int shot_in = -1;
+static bool sending;  // it was asked for
+static size_t shot_off, shot_step;
+
+static void up() {
+  wait_s = 0;
+  hub = sending = false;
+  pet_sent = news_sent = shot_done = 0;
+  news_at = shot_at = look_at = 0;
+  shot_in = -1;
+}
+// The oldest picture the server has not said it has.
+static void next_shot() {
+  static Shot all[SHOTS];
+  const int n = roll_list(all);
+  shot_in = -1;
+  for (int i = 0; i < n; i++)
+    if (good(all[i]) && all[i].seq > shot_done && (shot_in < 0 || all[i].seq < shot.seq)) { shot_in = i; shot = all[i]; }
+}
+static int tell_shot(char *out, size_t cap, bool &binary) {
+  const int64_t t = esp_timer_get_time();
+  if (sending) {
+    static uint8_t piece[CHUNK];
+    static Shot all[SHOTS];
+    shot_step = std::min(CHUNK, size_t(SHOT_BYTES) - shot_off);
+    const bool read = roll_read(shot_in, int(shot_off), piece, int(shot_step));
+    if (!read || !roll_list(all) || all[shot_in].seq != shot.seq || cap < CHUNK_HEAD + CHUNK) {  // a newer one took its place
+      sending = false;
+      shot_in = -1;
+      return 0;
+    }
+    binary = true;
+    telling = Told::Chunk;
+    return int(shot_chunk(shot.seq, uint32_t(shot_off), piece, shot_step, (uint8_t *)out));
+  }
+  if (shot_in >= 0) {  // announced: wait for want or have
+    if (t - shot_at < 60 * 1000000LL) return 0;
+  } else {
+    if (t < look_at) return 0;
+    look_at = t + 3 * 1000000LL;
+    next_shot();
+    if (shot_in < 0) return 0;
+  }
+  telling = Told::Shot;
+  return shot_json(shot, out, cap);
+}
+static int tell_line(char *out, size_t cap, bool &binary) {
   for (int i = 0; i < int(Moment::Count); i++)
     if (const uint32_t at = moments[i]) {
-      telling = i;
+      telling = Told::Moment;
+      telling_moment = i;
       telling_at = at;
       return event_json(i, uptime() - at, out, cap);
     }
-  return 0;
+  if (!hub) return 0;  // AgentChan hears no more than this
+  static Say s;
+  if (xQueuePeek(says, &s, 0)) {
+    telling = Told::Say;
+    return int(strlcpy(out, s.json, cap));
+  }
+  {
+    Hold h;
+    const size_t len = strlen(pet_text);
+    if (len && pet_ver != pet_sent) {
+      telling = Told::Pet;
+      telling_at = pet_ver;
+      if (pet_cfg_at < 0) return int(strlcpy(out, pet_text, cap));
+      return snprintf(out, cap, "%.*s,\"cfg_age\":%lu}", int(len - 1), pet_text, (unsigned long)(uptime() - uint32_t(pet_cfg_at)));
+    }
+    if (news_n && (news_n != news_sent || esp_timer_get_time() - news_at > 60 * 1000000LL)) {
+      telling = Told::News;
+      telling_at = news_n;
+      return int(strlcpy(out, news_text, cap));
+    }
+  }
+  return tell_shot(out, cap, binary);
 }
-static void told() { moments[telling].compare_exchange_strong(telling_at, 0); }  // unless it happened again meanwhile
-static int wait_s;
+static void told() {
+  static Say s;
+  switch (telling) {
+    case Told::Moment: moments[telling_moment].compare_exchange_strong(telling_at, 0); break;  // unless it happened again meanwhile
+    case Told::Say: xQueueReceive(says, &s, 0); break;
+    case Told::Pet: pet_sent = telling_at; break;
+    case Told::News: news_sent = telling_at; news_at = esp_timer_get_time(); break;
+    case Told::Shot: shot_at = esp_timer_get_time(); break;
+    case Told::Chunk:
+      shot_off += shot_step;
+      if (shot_off >= size_t(SHOT_BYTES)) { sending = false; shot_at = esp_timer_get_time(); }  // now: have
+      break;
+  }
+}
+static void hear(const char *p, size_t len) {
+  static HubMsg m;
+  if (!read_hub(p, len, m)) return;
+  if (m.kind == HubMsg::Hello) hub = true;
+  else if (!hub) return;
+  else if (m.kind == HubMsg::WantShot) {
+    if (shot_in >= 0 && m.n == shot.seq) { sending = true; shot_off = 0; }
+  } else if (m.kind == HubMsg::Have) {
+    if (shot_in >= 0 && m.n == shot.seq) {
+      shot_done = shot.seq;
+      shot_in = -1;
+      sending = false;
+      look_at = 0;
+    }
+  } else xQueueSend(heard, &m, pdMS_TO_TICKS(1000));
+}
 static void keep_line() {  // until it is cut or something else is to be done
   Settings s;
   Brain b;
   { Hold h; s = cur; b = brain; }
   Ended e = Ended::Cut;
-  if (join(s, true) == Step::Ok) e = desk_talk(b, {leave, take, next_moment, told, [] { wait_s = 0; }});
+  if (join(s, true) == Step::Ok) e = desk_talk(b, {leave, take, tell_line, told, up, hear});
   if (e == Ended::Refused) refused = true;
   wait_s = e == Ended::Left ? 0 : back_off(wait_s);
   call_at = esp_timer_get_time() + wait_s * 1000000LL;
@@ -534,6 +646,8 @@ void net_start(const Settings &s, const Brain &b, const char *song) {
   orders = xQueueCreate(8, sizeof(Order));
   lock = xSemaphoreCreateMutex();
   letters = xQueueCreate(2, sizeof(Letter));
+  says = xQueueCreate(3, sizeof(Say));
+  heard = xQueueCreate(4, sizeof(HubMsg));
   for (auto quiet : {"wifi", "wifi_init", "httpd_uri", "httpd_txrx", "httpd_parse"}) esp_log_level_set(quiet, ESP_LOG_ERROR);
   esp_log_level_set("transport_ws", ESP_LOG_NONE);  // its errors print the request, token and all
   configASSERT(xTaskCreatePinnedToCore(net_task, "net", 10240, nullptr, 1, nullptr, 1) == pdPASS);
@@ -557,6 +671,27 @@ void net_stay(bool on) {
   stay = on;
 }
 void net_moment(Moment m) { moments[int(m)] = std::max<uint32_t>(uptime(), 1); }
+void net_hub_pet(const char *json, long cfg_at) {
+  Hold h;
+  pet_cfg_at = cfg_at;
+  if (!strcmp(json, pet_text) || strlen(json) >= sizeof pet_text) return;
+  strcpy(pet_text, json);
+  pet_ver++;
+}
+void net_hub_news(uint32_t n, const char *json) {
+  Hold h;
+  news_n = strlen(json) < sizeof news_text ? n : 0;
+  if (news_n) strcpy(news_text, json);
+}
+void net_hub_say(const char *json) {
+  static Say s;  // the loop's
+  if (strlcpy(s.json, json, sizeof s.json) < sizeof s.json) xQueueSend(says, &s, 0);
+}
+bool net_hub(HubMsg &m) { return xQueueReceive(heard, &m, 0); }
+void net_settings(const Settings &s) {
+  Hold h;
+  cur = s;
+}
 Frame net_mail(Mail &m) {
   static Letter l;
   if (!xQueueReceive(letters, &l, 0)) return Frame::Other;

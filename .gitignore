@@ -6,3 +6,5 @@ test/t
 sim/sim
 .DS_Store
 backup/
+server/target/
+scripts/deploy.env

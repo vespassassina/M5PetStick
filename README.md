@@ -153,6 +153,31 @@ He sits at a laptop while the Claude desktop app works, and puts up a sign when 
 2. Claude app: Help, Troubleshooting, Enable Developer Mode. Then Developer, Open Hardware Buddy, Connect.
 3. Type the code the stick shows.
 
+## The Hub
+
+Your pets on a page at home: the Hub with all of them, a blog for each with his pictures and days, a slideshow, and System for history, settings and backups. It is optional. The stick is whole without it.
+
+It needs a machine with Docker.
+
+```bash
+cd server
+cargo build --release          # for a Linux host: cargo zigbuild --release --target x86_64-unknown-linux-musl
+```
+
+`scripts/deploy.sh` builds the image, pushes it to your registry and starts it with `server/compose.yml` on port 8095. Its settings are listed at its top.
+
+Then:
+
+1. Open `http://<your host>:8095`. Open System and type a password. **The first one typed is the password**, so do it at once.
+2. On the Hub, add a pet. You get a code.
+3. On the stick's setup page, type `<your host>:8095` in the AgentChan field and the code under Desk code.
+
+If you use AgentChan too, pair the Hub with it in System, Basics: its messages reach the stick through the Hub.
+
+**Backups.** One full backup a night goes to `server/backups`, and seven are kept. Put that folder on another disk (`PETSTICK_BACKUPS`). Channel keys are not in them.
+
+It speaks plain HTTP. Keep it at home.
+
 ## Install
 
 You need an M5StickC Plus2, a USB-C cable and [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/). There is no ready-made binary.
@@ -176,11 +201,13 @@ Update the same way. **Do not run `erase-flash`**: the pet, the pictures and the
 | `test/run.sh` | Tests, on the computer, in seconds |
 | `sim/run.sh` | Draws every scene into `sim/out/` |
 | `python3 sim/page.py` | The setup page at http://localhost:8765 |
+| `cd server && cargo test` | The server's tests |
 
 | | |
 |---|---|
 | `core/` | The pet and all drawing. Plain C++, no hardware |
 | `main/` | The stick: screen, buttons, sound, Wi-Fi, flash |
+| `server/` | The Hub, in Rust |
 | `docs/` | [Spec](docs/SPEC.md), [design](docs/DESIGN.md), [plan](docs/PLAN.md), [decisions](docs/DECISIONS.md) |
 
 ## Credits and licence

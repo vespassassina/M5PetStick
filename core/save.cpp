@@ -18,7 +18,8 @@ struct V3 {  // V2 and his home; the first 28 bytes are the same
 struct V4 { V3 base; float trip, span; uint16_t finds; uint8_t place, way[2], early, card, trophies; };  // V3 and the sea
 struct V5 { V4 base; int8_t trait[3]; uint8_t form, habit[int(Act::Count)]; uint16_t cooked, caught, trips; };  // V4 and who he became
 struct V6 { V5 base; Life life; };  // V5 and the rest of his life
-static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == SAVE_SIZE && std::is_trivially_copyable<V6>::value, "save layout");
+struct V7 { V6 base; uint32_t id, spare; };  // V6 and his own number
+static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == 136 && sizeof(V7) == SAVE_SIZE && std::is_trivially_copyable<V7>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
 Kin known(Kin k) { return k < SPECIES * COATS ? k : NOBODY; }
 Life whole_life(Life l) {  // nothing in it can hurt
@@ -45,13 +46,14 @@ Life whole_life(Life l) {  // nothing in it can hurt
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V6 s = {{{{6, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+  V6 s = {{{{7, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
           g.fed, g.fetched, g.petted, g.kept, g.seen},
           g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, g.trophies},
           {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips}, g.l};
   memcpy(s.base.habit, g.habit, sizeof s.base.habit);
   s.life.nobody = g.screen == Screen::Eggs || g.screen == Screen::Hatch;
-  memcpy(out, &s, sizeof s);
+  const V7 v = {s, g.id, 0};
+  memcpy(out, &v, sizeof v);
 }
 
 template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 to 6
@@ -80,9 +82,11 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6))) {
-    V6 full = {};
-    memcpy(&full, in, len);
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7))) {
+    V7 v = {};
+    memcpy(&v, in, len);
+    n.id = v.id;
+    const V6 &full = v.base;
     const V5 &whole = full.base;
     const V4 &all = whole.base;
     const V3 &s = all.base;
@@ -113,7 +117,7 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
       n.caught = whole.caught;
       n.trips = whole.trips;
     }
-    if (in[0] == 6) {
+    if (in[0] >= 6) {
       n.l = whole_life(full.life);
       if (n.l.nobody) { n.screen = Screen::Eggs; n.trip = n.span = 0; n.card = 0; }
     }

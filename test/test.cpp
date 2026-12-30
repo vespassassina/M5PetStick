@@ -5,6 +5,7 @@
 #include "../core/game.h"
 #include "../core/draw.h"
 #include "../core/emote.h"
+#include "../core/hub.h"
 #include "../core/save.h"
 #include "../core/qr.h"
 #include "../core/sense.h"
@@ -153,8 +154,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 7; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 6;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 8; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 7;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -525,7 +526,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 6 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 7 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -1076,7 +1077,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(13), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 6 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 7 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 40 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1129,6 +1130,64 @@ static void camera() {  // close when you touch him, the island when you do not
   for (float x : {30.f, 360.f, 700.f}) for (float z : {.1f, .5f, 1.f}) { g = island(); g.x = g.goal = x; g.zoom = z; pic(g); for (bool in : {true, false}) { g.inside = in; pic(g); } }
 }
 
+static void hub() {  // Sprint 13: what the server hears
+  static Diary d; static Tells t; d = {}; t = {};
+  Game g = island(); g.news = 0; char out[600];
+  CHECK(!diary_watch(d, t, g, 1000) && d.count == 0 && news_json(d, 1000, out, sizeof out) == 0);
+  react(g, Event::Petted); CHECK(diary_watch(d, t, g, 1000) && g.news == 0 && d.count == 1);
+  react(g, Event::Petted); CHECK(!diary_watch(d, t, g, 1100));               // not again so soon
+  react(g, Event::Petted); CHECK(diary_watch(d, t, g, 1400) && d.count == 2);
+  react(g, Event::Hello); react(g, Event::Bumped); CHECK(!diary_watch(d, t, g, 1500));
+  CHECK(news_json(d, 1600, out, sizeof out) > 0);
+  CHECK(strstr(out, "\"type\":\"news\",\"n\":1,\"what\":\"petted\"") && strstr(out, "\"ago\":600") && !strstr(out, "\"at\""));
+  CHECK(news_json(d, 1600, out, 10) == 0);
+  diary_got(d, 99); CHECK(d.count == 2); diary_got(d, 1); CHECK(d.count == 1 && d.e[0].n == 2);
+  g.asleep = true; diary_watch(d, t, g, 2000); g.asleep = false; CHECK(diary_watch(d, t, g, 2001) && d.e[d.count - 1].kind == uint8_t(Tale::Woke));
+  g.guest = 60; g.who = NOBODY; CHECK(diary_watch(d, t, g, 3000) && d.e[d.count - 1].kind == uint8_t(Tale::Friend));
+  g.trip = 100; g.place = CITY + 1; diary_watch(d, t, g, 4000); g.trip = 0; CHECK(diary_watch(d, t, g, 4001));
+  news_json(Diary{1, 1, 9, {d.e[d.count - 1]}}, 4001, out, sizeof out); CHECK(strstr(out, "\"what\":\"place\"") && strstr(out, "\"place\":\"rome\""));
+  CHECK(valid(d)); for (int k = 0; k < 60; k++) { react(g, Event::Petted); diary_watch(d, t, g, 10000 + k * 400); }
+  CHECK(d.count == TALES && valid(d) && d.e[d.count - 1].n == d.next - 1);
+  auto kept = [&](Tale k) { for (int i = 0; i < d.count; i++) if (d.e[i].kind == uint8_t(k)) return true; return false; };
+  CHECK(kept(Tale::Woke) && kept(Tale::Friend) && kept(Tale::Place));  // a day off: the cuddles make room, not the news
+  Diary bad = d; bad.count = TALES + 1; CHECK(!valid(bad)); bad = d; memset(bad.e[0].line, 'x', sizeof bad.e[0].line); CHECK(!valid(bad));
+
+  Settings s; const Stick k{83, "1.1.0", &s, -1};
+  g = island(); g.species = 2; CHECK(pet_json(g, k, out, sizeof out) > 0);
+  CHECK(strstr(out, "\"type\":\"pet\",\"gen\":0,\"name\":\"Bubble\",\"stage\":\"baby\"") && strstr(out, "\"battery\":83") && strstr(out, "\"doing\":\"out\""));
+  CHECK(strstr(out, "\"bright\":2,\"sound\":1,\"sleep\":60,\"claude\":0") && !strstr(out, "cfg_age"));
+  CHECK(pet_json(g, {83, "1.1.0", &s, 7}, out, sizeof out) > 0 && strstr(out, "\"cfg_age\":7"));
+  CHECK(pet_json(g, k, out, 20) == 0);
+  g.screen = Screen::Eggs; CHECK(pet_json(g, k, out, sizeof out) == 0);
+
+  HubMsg m; auto hear = [&](const char *j) { return read_hub(j, strlen(j), m); };
+  CHECK(hear("{\"type\":\"hub\",\"v\":1}") && m.kind == HubMsg::Hello);
+  CHECK(hear("{\"type\":\"want\",\"save\":1}") && m.kind == HubMsg::WantSave);
+  CHECK(hear("{\"type\":\"want\",\"seq\":70000}") && m.kind == HubMsg::WantShot && m.n == 70000);
+  CHECK(hear("{\"type\":\"have\",\"seq\":3}") && m.kind == HubMsg::Have && m.n == 3);
+  CHECK(hear("{\"type\":\"got\",\"n\":12}") && m.kind == HubMsg::Got && m.n == 12);
+  CHECK(hear("{\"type\":\"set\",\"bright\":3,\"sleep\":30}") && m.kind == HubMsg::Set && m.bright == 3 && m.sleep == 30 && m.sound == -1);
+  CHECK(apply_set(m, s) && s.bright == 3 && s.sleep == 30 && s.sound == 1 && !apply_set(m, s));
+  CHECK(hear("{\"type\":\"set\",\"bright\":9,\"sleep\":7,\"sound\":5}") && !apply_set(m, s) && s.bright == 3 && s.sleep == 30);
+  CHECK(!hear("{\"type\":\"hello\",\"v\":1}") && !hear("{\"type\":\"ping\"}") && !hear("nonsense") && !hear("{\"type\":\"load\",\"data\":\"abc\"}"));
+  uint8_t save[SAVE_SIZE]; pack(g, 5, save);
+  CHECK(save_json(save, SAVE_SIZE, out, 100) == 0 && save_json(save, SAVE_SIZE, out, sizeof out) > 0);
+  std::string load = out; load.replace(load.find("save"), 4, "load");
+  CHECK(hear(load.c_str()) && m.kind == HubMsg::Load && m.len == SAVE_SIZE && !memcmp(m.data, save, SAVE_SIZE));
+
+  Shot sh{}; sh.seq = 5; sh.year = 2026; sh.month = 12; sh.day = 30; sh.hour = 14; sh.minute = 3; sh.who = 1; sh.sum = 4000000000u;
+  CHECK(shot_json(sh, out, sizeof out) > 0 && strstr(out, "\"type\":\"shot\",\"seq\":5,\"sum\":4000000000,\"year\":2026,\"month\":12,\"day\":30,\"hour\":14,\"minute\":3,\"who\":1"));
+  const uint8_t px[3] = {7, 8, 9}; uint8_t chunk[CHUNK_HEAD + 3];
+  CHECK(shot_chunk(0x01020304, 1024, px, 3, chunk) == 12 && chunk[0] == 'P' && chunk[1] == 4 && chunk[4] == 1 && chunk[5] == 0 && chunk[6] == 4 && chunk[11] == 9);
+}
+static void pet_ids() {  // save 7: each pet his own number
+  Game g = island(), r; int64_t w; uint8_t b[SAVE_SIZE];
+  pack(g, 1, b); uint8_t old[136]; memcpy(old, b, 136); old[0] = 6;
+  CHECK(unpack(old, 136, r, w) && r.id == 0);  // from before: he gets one as he goes on
+  run(r, {}, 1); CHECK(r.id != 0);
+  const uint32_t id = r.id; pack(r, 2, b); Game q; CHECK(unpack(b, SAVE_SIZE, q, w) && q.id == id);
+  run(q, {}, 1); CHECK(q.id == id);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); mail(); visit();
@@ -1136,5 +1195,6 @@ int main() {
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
+  hub(); pet_ids();
   puts("all tests passed");
 }

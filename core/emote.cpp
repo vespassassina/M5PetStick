@@ -33,6 +33,7 @@ bool idle(const Game &g) {
          g.party <= 0 && g.dance <= 0 && g.aside == Aside::None && !g.work;
 }
 void react(Game &g, Event e) {
+  g.news |= uint16_t(1u << int(e));
   const Lines &a = ALL[int(e)];
   uint8_t &k = g.line_of[int(e)];
   k = uint8_t((k + 1 + int(g.t * 20) % (a.n - 1)) % a.n);  // the clock is his dice: the game's own stay as they fall

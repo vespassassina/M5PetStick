@@ -1,5 +1,23 @@
 # Decisions
 
+- 2026-12-30: Fixes from the Sprint 13 review. The save goes to version 7 and
+  carries a pet id, so two pets with one name stay two. Older saves load; older
+  firmware refuses a version 7 save, so do not go back. A restore is sent to the
+  stick at most once: a lost one is pressed again, a doubled one would undo a
+  day. A full diary drops the oldest of the commonest kind, so rare days last.
+  The server writes one full backup a night and keeps seven. A hidden picture
+  is served to the owner only.
+
+- 2026-12-30: Sprint 13 built. The server is one static Rust program in an empty
+  image, read-only, not root. Libraries, all for one job each: axum and tokio
+  (web and sockets), tokio-tungstenite (the line to the agent), reqwest with
+  rustls (pairing with the agent), rusqlite with SQLite inside (one file per
+  home, and its own backup), argon2 (the password), sha2, getrandom, serde,
+  serde_json, chrono and chrono-tz (local days), png (his pictures), tar (full
+  backup), futures-util. No template engine: pages are written by hand. The
+  agent's pass (agent.json) stays out of backups, like any key: after a restore
+  you pair the agent again. The first password typed becomes the password.
+
 - 2026-12-30: Proposed: he can reach you, and you him, through channels copied
   from AgentChan (Diego asked for Telegram, phone, browser, email, WhatsApp,
   Discord and more). Telegram goes first: it is free, carries pictures, and

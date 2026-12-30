@@ -1,0 +1,214 @@
+#include "hub.h"
+#include "emote.h"
+#include "json.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
+namespace {
+const char *const NAMES[SPECIES] = {"Pip", "Ember", "Bubble", "Clover", "Plum", "Pebble", "Buzz", "Mochi"};
+const char *const STAGES[] = {"baby", "toddler", "pupil", "teen", "grown", "elder"};
+const char *const WHAT[int(Tale::Count)] = {"petted", "fed", "played", "stuffed", "refused", "shaken", "woke", "friend", "place"};
+const char *const PLAIN[int(Tale::Count)] = {"a cuddle", "something to eat", "playtime", "too full", "no thanks", "all shaken", "good morning", "a friend came", "home again"};
+const char *const WILDS[] = {"reef", "volcano", "jungle", "ice"};
+const char *const TOWNS[CITIES] = {"paris", "rome", "newyork", "london", "tokyo", "cairo", "rio", "sydney"};
+
+const char *place_name(uint8_t p) {
+  if (p < NOWHERE) return WILDS[p];
+  if (p >= CITY && p < CITY + CITIES) return TOWNS[p - CITY];
+  return "";
+}
+
+// Full: the oldest of the commonest kind goes, so a day of cuddles does not push out a trip.
+void thin(Diary &d) {
+  int many[int(Tale::Count)] = {}, most = 0;
+  for (int i = 0; i < d.count; i++) most = std::max(most, ++many[d.e[i].kind]);
+  for (int i = 0; i < d.count; i++)
+    if (many[d.e[i].kind] == most) return diary_got(d, d.e[i].n);
+}
+
+bool note(Diary &d, Tells &t, Tale k, uint32_t now, const char *line, uint8_t place = NOWHERE) {
+  uint32_t &last = t.last[int(k)];
+  if (last && now + 1 - last < uint32_t(TALE_EVERY)) return false;
+  last = now + 1;
+  if (d.count == TALES) thin(d);
+  Entry &e = d.e[d.count++];
+  e = {d.next++, now, uint8_t(k), place, {}};
+  snprintf(e.line, sizeof e.line, "%s", line && *line ? line : PLAIN[int(k)]);
+  return true;
+}
+
+// Adds to a buffer; false once it does not fit.
+struct Out {
+  char *p;
+  size_t cap, n = 0;
+  bool ok = true;
+  template <class... A> void add(const char *f, A... a) {
+    if (!ok) return;
+    const int k = snprintf(p + n, cap - n, f, a...);
+    if (k < 0 || size_t(k) >= cap - n) ok = false;
+    else n += size_t(k);
+  }
+  void text(const char *s) {
+    if (ok && json_text(s, p + n, cap - n)) n += strlen(p + n);
+    else ok = false;
+  }
+  int done() const { return ok ? int(n) : 0; }
+};
+
+bool whole(Scan &s, uint32_t &out) {
+  s.space();
+  if (s.p == s.end || !isdigit((unsigned char)*s.p)) return false;
+  uint64_t v = 0;
+  for (; s.p < s.end && isdigit((unsigned char)*s.p); s.p++) if (v <= 0xFFFFFFFFu) v = v * 10 + unsigned(*s.p - '0');
+  if (v > 0xFFFFFFFFu) return false;
+  out = uint32_t(v);
+  return true;
+}
+
+int nibble(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+}  // namespace
+
+bool valid(const Diary &d) {
+  if (d.version != 1 || d.count > TALES) return false;
+  for (int i = 0; i < d.count; i++) if (d.e[i].kind >= uint8_t(Tale::Count) || !memchr(d.e[i].line, 0, sizeof d.e[i].line)) return false;
+  return true;
+}
+
+bool diary_watch(Diary &d, Tells &t, Game &g, uint32_t now) {
+  bool grew = false;
+  const uint16_t bits = g.news;
+  g.news = 0;
+  auto had = [&](Event e) -> bool { return bits >> int(e) & 1; };
+  const struct { Tale k; bool yes; } FROM[] = {
+      {Tale::Petted, had(Event::Petted)}, {Tale::Fed, had(Event::Fed) || had(Event::Snack)}, {Tale::Played, had(Event::Toy) || had(Event::Fetched)},
+      {Tale::Stuffed, had(Event::Stuffed)}, {Tale::Refused, had(Event::Refused)}, {Tale::Shaken, had(Event::Shaken)}};
+  for (const auto &f : FROM) if (f.yes) grew |= note(d, t, f.k, now, g.says);
+
+  const bool away = g.trip > 0, company = g.guest > 0;
+  if (t.seen) {
+    char line[SAYS + 1];
+    if (t.asleep && !g.asleep) grew |= note(d, t, Tale::Woke, now, nullptr);
+    if (!t.company && company) {
+      if (g.who == NOBODY) snprintf(line, sizeof line, "the robot came");
+      else snprintf(line, sizeof line, "%s came", NAMES[g.who / COATS % SPECIES]);
+      grew |= note(d, t, Tale::Friend, now, line);
+    }
+    if (t.away && !away && !g.early && *place_name(g.place)) {
+      snprintf(line, sizeof line, "back from %s", place_name(g.place));
+      grew |= note(d, t, Tale::Place, now, line, g.place);
+    }
+  }
+  t.seen = true;
+  t.asleep = g.asleep;
+  t.away = away;
+  t.company = company;
+  return grew;
+}
+
+void diary_got(Diary &d, uint32_t n) {
+  for (int i = 0; i < d.count; i++)
+    if (d.e[i].n == n) {
+      memmove(d.e + i, d.e + i + 1, sizeof(Entry) * size_t(d.count - i - 1));
+      d.count--;
+      return;
+    }
+}
+
+int news_json(const Diary &d, uint32_t now, char *out, size_t cap) {
+  if (!d.count) return 0;
+  const Entry &e = d.e[0];
+  Out o{out, cap};
+  o.add("{\"type\":\"news\",\"n\":%lu,\"what\":\"%s\",\"line\":", (unsigned long)e.n, WHAT[e.kind]);
+  o.text(e.line);
+  o.add(",\"ago\":%lu", (unsigned long)(e.at && now >= e.at ? now - e.at : 0));
+  if (*place_name(e.place)) o.add(",\"place\":\"%s\"", place_name(e.place));
+  o.add("%s", "}");
+  return o.done();
+}
+
+int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
+  if (g.screen == Screen::Eggs || g.screen == Screen::Hatch || g.l.nobody) return 0;
+  const Settings &s = *k.s;
+  Out o{out, cap};
+  o.add("{\"type\":\"pet\",\"gen\":%d,\"name\":\"%s\",\"stage\":\"%s\"", int(g.l.pasts), NAMES[g.species % SPECIES], STAGES[g.l.stage % 6]);
+  o.add(",\"doing\":\"%s\"", g.asleep ? "asleep" : g.trip > 0 ? "at sea" : g.inside ? "at home" : "out");
+  o.add(",\"battery\":%d,\"fw\":", k.battery);
+  o.text(k.fw);
+  o.add(",\"bright\":%d,\"sound\":%d,\"sleep\":%d,\"claude\":%d", int(s.bright), int(s.sound), int(s.sleep), int(s.claude));
+  if (g.id) o.add(",\"id\":%lu", (unsigned long)g.id);
+  if (k.cfg_age >= 0) o.add(",\"cfg_age\":%ld", k.cfg_age);
+  o.add("%s", "}");
+  return o.done();
+}
+
+bool read_hub(const char *p, size_t len, HubMsg &m) {
+  m = HubMsg{};
+  char type[8] = {};
+  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false;
+  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0;
+  const bool ok = each(p, len, [&](const char *k, Scan &s) {
+    if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
+    if (!strcmp(k, "seq")) return has_seq = whole(s, seq);
+    if (!strcmp(k, "n")) return has_n = whole(s, n);
+    if (!strcmp(k, "v")) return has_v = whole(s, v);
+    if (!strcmp(k, "save")) return has_save = whole(s, save);
+    if (!strcmp(k, "bright")) { if (!whole(s, bright)) return false; m.bright = int(bright % 1000); return true; }
+    if (!strcmp(k, "sound")) { if (!whole(s, sound)) return false; m.sound = int(sound % 1000); return true; }
+    if (!strcmp(k, "sleep")) { if (!whole(s, sleep)) return false; m.sleep = int(sleep % 1000); return true; }
+    if (!strcmp(k, "claude")) { if (!whole(s, claude)) return false; m.claude = int(claude % 1000); return true; }
+    if (!strcmp(k, "data")) {
+      if (!s.eat('"')) return false;
+      size_t c = 0;
+      for (; s.p < s.end && *s.p != '"'; s.p++, c++) {
+        const int x = nibble(*s.p);
+        if (x < 0 || c / 2 >= SAVE_SIZE) return false;
+        m.data[c / 2] = uint8_t(c & 1 ? m.data[c / 2] | x : x << 4);
+      }
+      if (!s.eat('"') || c < 16 || c & 1) return false;
+      m.len = c / 2;
+      return true;
+    }
+    return false;
+  });
+  if (!ok) return false;
+  if (!strcmp(type, "hub") && has_v) m.kind = HubMsg::Hello;
+  else if (!strcmp(type, "want") && has_save) m.kind = HubMsg::WantSave;
+  else if (!strcmp(type, "want") && has_seq) { m.kind = HubMsg::WantShot; m.n = seq; }
+  else if (!strcmp(type, "have") && has_seq) { m.kind = HubMsg::Have; m.n = seq; }
+  else if (!strcmp(type, "got") && has_n) { m.kind = HubMsg::Got; m.n = n; }
+  else if (!strcmp(type, "set")) m.kind = HubMsg::Set;
+  else if (!strcmp(type, "load") && m.len) m.kind = HubMsg::Load;
+  return m.kind != HubMsg::Other;
+}
+
+bool apply_set(const HubMsg &m, Settings &s) {
+  Settings was = s;
+  if (m.bright >= 1 && m.bright <= 3) s.bright = uint8_t(m.bright);
+  if (m.sound == 0 || m.sound == 1) s.sound = uint8_t(m.sound);
+  if (m.sleep == 30 || m.sleep == 60 || m.sleep == 120) s.sleep = int16_t(m.sleep);
+  if (m.claude == 0 || m.claude == 1) s.claude = int16_t(m.claude);
+  return s.bright != was.bright || s.sound != was.sound || s.sleep != was.sleep || s.claude != was.claude;
+}
+
+int shot_json(const Shot &s, char *out, size_t cap) {
+  Out o{out, cap};
+  o.add("{\"type\":\"shot\",\"seq\":%lu,\"sum\":%lu,\"year\":%u,\"month\":%u,\"day\":%u,\"hour\":%u,\"minute\":%u,\"who\":%u}",
+        (unsigned long)s.seq, (unsigned long)s.sum, unsigned(s.year), unsigned(s.month), unsigned(s.day), unsigned(s.hour), unsigned(s.minute), unsigned(s.who));
+  return o.done();
+}
+
+size_t shot_chunk(uint32_t seq, uint32_t offset, const uint8_t *data, size_t n, uint8_t *out) {
+  out[0] = 'P';
+  for (int i = 0; i < 4; i++) { out[1 + i] = uint8_t(seq >> 8 * i); out[5 + i] = uint8_t(offset >> 8 * i); }
+  memcpy(out + CHUNK_HEAD, data, n);
+  return CHUNK_HEAD + n;
+}
+
+int save_json(const uint8_t *save, size_t n, char *out, size_t cap) {
+  Out o{out, cap};
+  o.add("%s", "{\"type\":\"save\",\"data\":\"");
+  for (size_t i = 0; i < n; i++) o.add("%02x", unsigned(save[i]));
+  o.add("%s", "\"}");
+  return o.done();
+}

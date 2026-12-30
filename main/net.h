@@ -1,5 +1,6 @@
 #pragma once
 #include "brain.h"
+#include "hub.h"
 #include "web.h"
 // Wi-Fi: fetches time and weather, keeps the line to the brain, and serves the setup page on the stick's own network.
 // Everything here returns at once; the work happens in a task of its own.
@@ -26,3 +27,9 @@ void net_stay(bool on);           // keep the line to the brain, if there is one
 void net_moment(Moment m);        // tell it, now or when the line is back
 Frame net_mail(Mail &m);          // Text or Visit, once for each; Other: nothing new
 bool net_news(News &n);           // true once for each
+// The Hub. The loop owns the pet and the diary; the line only carries. Pictures it takes from the film itself.
+void net_hub_pet(const char *json, long cfg_at);  // cfg_at: seconds since the start, -1: not changed here
+void net_hub_news(uint32_t n, const char *json);  // the oldest that waits, 0: none
+void net_hub_say(const char *json);               // once; lost if there is no line by the time there are three
+bool net_hub(HubMsg &m);                          // Got, Set, Load, WantSave
+void net_settings(const Settings &s);             // they changed here

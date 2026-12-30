@@ -36,6 +36,10 @@ int island_level(const Game &g) {
   for (int i = 0; i < FINDS; i++) n += g.finds >> i & 1;
   return (n >= 2) + (n >= 5) + (n >= 8) + (n >= 12);
 }
+static uint32_t new_id(Game g) {  // a copy: his number does not move the island's dice
+  const uint32_t high = uint32_t(rnd(g) * 32767) << 16;
+  return high | uint32_t(rnd(g) * 32767) | 1;
+}
 void seed_traits(Game &g) { for (auto &v : g.trait) v = int8_t(int(rnd(g) * 200.99f) - 100); }
 float liking(const Game &g, Act a) {
   const float bold = g.trait[0], lively = g.trait[1], curious = g.trait[2];
@@ -888,6 +892,7 @@ static void album_update(Game &g, const Input &in, bool a, bool b, bool c) {
   g.page = (g.page + (a ? 1 : 0) + (b ? in.photos - 1 : 0)) % in.photos;
 }
 void update(Game &g, const Input &in, float dt) {
+  if (!g.id && g.screen != Screen::Eggs && g.screen != Screen::Hatch && !g.l.nobody) g.id = new_id(g);  // hatched before pets had a number
   g.today = today(g, in);
   g.t += dt;
   const bool a = in.a && !g.wasA, b = in.b && !g.wasB, c = in.c && !g.wasC;
@@ -927,7 +932,7 @@ void update(Game &g, const Input &in, float dt) {
       if (a) { g.screen = Screen::Hatch; g.hatch = 0; say(g, Sound::Egg); }
       break;
     case Screen::Hatch:
-      if ((g.hatch += dt) >= 3) { seed_traits(g); note(g, Moment::Hatched); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; g.l.nobody = 0; for (Kin &k : g.l.heir) k = NOBODY; }
+      if ((g.hatch += dt) >= 3) { seed_traits(g); g.id = new_id(g); note(g, Moment::Hatched); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; g.l.nobody = 0; for (Kin &k : g.l.heir) k = NOBODY; }
       break;
     default:
       if (g.shoot > 0 && (g.shoot -= dt) <= 0) { g.shot = Snap::Him; say(g, Sound::Snap); }
