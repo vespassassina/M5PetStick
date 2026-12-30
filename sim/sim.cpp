@@ -308,4 +308,15 @@ int main() {
     g.scene = Scene::Wardrobe; g.shop_idx = 0;
     shot(g, day, "shop-wardrobe");
   }
+  // Sprint 16: the village (café, square with classmates, dusk musician)
+  {
+    g = at(1, 360); g.id = 777; g.shop.shells = 42;
+    street::enter(g); g.fade = 0;
+    g.village_x = street::CAFE;
+    shot(g, day, "village-cafe");
+    g.village_x = street::SQUARE;
+    shot(g, day, "village-square");
+    Input dusk = day; dusk.hour = 19;
+    shot(g, dusk, "village-dusk");
+  }
 }

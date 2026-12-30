@@ -1,5 +1,16 @@
 # Decisions
 
+- 2026-12-30: The village (Sprint 16): `core/street.h/.cpp` implements three
+  deterministic classmates (derived from pet `id`, so they stay identical across
+  school, village, and restarts with no save format bump), a scrollable 600 px
+  village street to the left of the island (`Go::Village`, bit 20), café
+  (coffee for Teen+, cocoa before, 2 shells for 90 s of quick steps), bakery
+  (1 shell, morning/early afternoon), fruit stall (2 shells), village square
+  with classmates and time-of-day folk (baker morning, fisher midday, musician
+  at dusk, nobody in a storm), shop doorway, and autonomous visits with no
+  button pressed. Open questions take the spec defaults. Not tried on a stick
+  yet.
+
 - 2026-12-30: Several tunes per feeling, and five numbers per pet. Joy, dancing
   and purring take turns; singing, toys and proud moments have their own tune.
   Voice, tree, world, life and manners each get a five-digit number derived from

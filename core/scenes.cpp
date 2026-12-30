@@ -36,6 +36,11 @@ void go_icon(Canvas &c, Go what, int x, int y) {
       for (int i = 0; i < 7; i++) { c.rect(x - i, y - 3 + i / 2, 2, 1, WOOD); c.rect(x + i - 1, y - 3 + i / 2, 2, 1, WOOD); }
       c.rect(x - 7, y + 1, 15, 2, WOOD);
       break;
+    case Go::Village:  // striped café awning & doorway
+      for (int i = 0; i < 4; i++) c.rect(x - 8 + i * 4, y - 6, 2, 4, C(0x2e8b57)), c.rect(x - 6 + i * 4, y - 6, 2, 4, WHITE);
+      c.rect(x - 7, y - 2, 15, 9, C(0xf0dcb8));
+      c.rect(x - 2, y + 1, 5, 6, WOOD);
+      break;
     default: fun_icon(c, what, x, y); break;
   }
 }
@@ -126,6 +131,12 @@ static void school(Canvas &c, const Game &g) {
   const Face f = g.told > 0 ? (g.good ? Face::Smile : Face::No) : Face::Normal;
   creature(c, kin(g), 60, 113 - hop, false, false, g.told > 0 && !g.good, g.t, g.told > 0 ? 0 : 1, f, stage(g));
   dress(c, kin(g), 60, 113 - hop, stage(g), false, g.form);
+  // Classmates at desks beside him (GA1)
+  for (int i = 0; i < 2; i++) {
+    const int cx = 108 + i * 38;
+    const street::Mate m = street::classmate(g, i);
+    creature(c, m.kin, cx, 115, false, false, int(g.t * 2 + i) % 5 == 0, g.t + i, -1, Face::Normal, stage(g));
+  }
   if (g.told > 0 && g.good) for (int i = 0; i < 4; i++) if (int(g.t * 6 + i) % 3) sparkle(c, 34 + i * 17, 88 - i % 2 * 6);
   for (int i = 0; i < 3; i++) {  // what he got so far
     const bool won = i < g.right;
@@ -215,11 +226,77 @@ static void wardrobe_draw(Canvas &c, const Game &g) {
   }
 }
 
+static void village_draw(Canvas &c, const Game &g, const Input &in) {
+  const Light o = light(in);
+  const int cam = std::clamp(int(g.village_x) - W / 2, 0, int(street::STREET_W) - W);
+  auto sx = [&](float wx) { return int(wx) - cam; };
+  sky(c, g, in, cam, o.n, o.dusk, 180, 96);
+  // Cobblestone street
+  c.rect(0, 96, W, H - 96, o.n ? C(0x3a374a) : C(0xc2b29b));
+  for (int i = 0; i < 24; i++) c.rect(((i * 37 - cam) % 260 + 260) % 260 - 10, 102 + (i * 11) % 30, 10, 3, o.n ? C(0x4b475e) : C(0xab9a83));
+  // Café (green striped awning + steaming cup)
+  const int cx = sx(street::CAFE);
+  c.rect(cx - 32, 46, 64, 50, o.n ? C(0x52463a) : C(0xf5e6c8));
+  for (int i = 0; i < 8; i++) c.rect(cx - 34 + i * 8, 42, 4, 8, C(0x2e8b57)), c.rect(cx - 30 + i * 8, 42, 4, 8, WHITE);
+  c.rect(cx - 24, 58, 18, 16, o.n ? YELLOW : C(0xbfeaff));
+  c.rect(cx + 4, 64, 16, 32, WOOD);
+  c.rect(cx - 6, 30, 12, 10, WHITE);  // cup sign
+  c.rect(cx - 3, 25, 2, 4, WHITE); c.rect(cx + 1, 24, 2, 5, WHITE);
+  // Bakery (warm bread shopfront)
+  const int bx = sx(street::BAKERY);
+  const bool bread_open = street::open_now(in, street::AtBakery);
+  c.rect(bx - 30, 48, 60, 48, o.n ? C(0x4d3428) : C(0xd99b66));
+  for (int i = 0; i < 6; i++) c.rect(bx - 32 + i * 10, 44, 5, 7, C(0xc9503f)), c.rect(bx - 27 + i * 10, 44, 5, 7, C(0xfff0c2));
+  c.rect(bx - 20, 60, 22, 14, bread_open ? C(0xffe17d) : C(0x4f556e));
+  c.rect(bx + 8, 66, 14, 30, WOOD);
+  // Fruit stall
+  const int fx = sx(street::FRUIT);
+  c.rect(fx - 26, 74, 52, 22, WOOD);
+  c.rect(fx - 26, 54, 3, 22, WOOD); c.rect(fx + 23, 54, 3, 22, WOOD);
+  for (int i = 0; i < 5; i++) c.rect(fx - 28 + i * 11, 50, 6, 6, C(0x4fae4a)), c.rect(fx - 22 + i * 11, 50, 5, 6, YELLOW);
+  for (int i = 0; i < 3; i++) c.oval(fx - 14 + i * 14, 72, 5, 3, i == 0 ? RED : i == 1 ? YELLOW : C(0x69d84a));
+  // Village Square: stone fountain + classmates + folk of the hour
+  const int qx = sx(street::SQUARE);
+  c.oval(qx, 92, 24, 7, o.n ? C(0x525a75) : C(0xb8c2d6));
+  c.oval(qx, 90, 19, 5, o.n ? C(0x28568a) : C(0x6ec7f2));
+  c.rect(qx - 2, 74, 4, 16, o.n ? C(0x525a75) : C(0xb8c2d6));
+  c.oval(qx, 72 - int(std::fabs(std::sin(g.t * 5)) * 4), 4, 3, C(0xc8f0ff));
+  const street::Folk folk = street::folk_now(in);
+  if (folk != street::Nobody) {
+    for (int i = 0; i < 2; i++) {
+      const street::Mate m = street::classmate(g, i);
+      creature(c, m.kin, qx + (i ? 32 : -34), 104, false, false, false, g.t + i, i ? -1 : 1, Face::Smile, stage(g));
+    }
+    if (folk == street::Musician) {  // dusk musician with floating notes
+      guitar(c, qx + 48, 102);
+      note(c, qx + 46, 82 - int(std::fmod(g.t * 14, 16.f)), YELLOW);
+    }
+  }
+  // Shop door at far right
+  const int dx = sx(street::DOOR_SHOP);
+  c.rect(dx - 24, 52, 48, 44, o.n ? C(0x4a382c) : C(0xf0dcb8));
+  for (int i = 0; i < 6; i++) c.rect(dx - 26 + i * 8, 48, 4, 7, RED), c.rect(dx - 22 + i * 8, 48, 4, 7, WHITE);
+  c.rect(dx - 8, 66, 16, 30, WOOD);
+  shell_icon(c, dx, 38);
+  // Our pet walking the street!
+  const int px = sx(g.village_x), py = 106;
+  creature(c, kin(g), px, py, false, g.moving, g.talk > 0, g.t, g.dir, g.heart > 0 ? Face::Smile : Face::Normal, stage(g));
+  dress(c, kin(g), px, py, stage(g), false, g.form);
+  wear_all(c, g, px, py, false);
+  if (g.heart > 0) heart(c, px, py - 28);
+  if (g.emote_t > 0) says(c, g, px, 48);
+  // Balance pill in corner
+  c.rect(172, 6, 62, 18, NAVY);
+  shell_icon(c, 183, 15);
+  number(c, g.shop.shells, 4, 194, 10, 2, YELLOW);
+}
+
 void scene(Canvas &c, const Game &g, const Input &in) {
   if (g.scene == Scene::School) school(c, g);
   else if (g.scene == Scene::Fly) flight(c, g, in);
   else if (g.scene == Scene::Shop) shop_draw(c, g, in);
   else if (g.scene == Scene::Wardrobe) wardrobe_draw(c, g);
+  else if (g.scene == Scene::Village) village_draw(c, g, in);
   else space(c, g, in);
 }
 }  // namespace draw
