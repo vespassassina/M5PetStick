@@ -83,8 +83,10 @@ New to the stick: `do`, one step from the director, and `thing`, something made.
 ## Blog
 What you see when you open the address. No menu bar full of things: his picture on top, one line of what he is doing now, then the feed.
 
-- One blog per pet, reached from the Hub. Newest first: picture, place, one line, date.
-- The line comes from the stick's own words. With AI on, he writes it.
+- One blog per pet, reached from the Hub. Two tabs: Diary and Pictures.
+- Diary: one post a day, newest first, a title, a few sentences and up to three pictures. The words are built from the day's news by fixed rules. With AI on, he writes them.
+- Only listed kinds of news go in a post. What you type to him never does.
+- Pictures: a grid, by album, each opening in the slideshow.
 - Albums fill themselves: adventures, friends, discoveries, and one for each long trip, day by day. See [trips.md](trips.md).
 - Thoughts: short posts with no picture, on what is in his Mind. With AI only.
 - His tree, drawn, with a slider from egg to today. See [personality.md](personality.md).

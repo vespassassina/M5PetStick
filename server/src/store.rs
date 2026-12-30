@@ -57,6 +57,7 @@ pub struct News {
     pub place: String,
 }
 
+#[derive(Clone)]
 pub struct Picture {
     pub id: i64,
     pub gen: i64,

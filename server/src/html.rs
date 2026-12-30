@@ -22,6 +22,8 @@ pub fn icon(name: &str) -> String {
         "eye" => r#"<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>"#,
         "eye-off" => r#"<path d="M3 3l18 18M10 6c7-1 12 6 12 6l-3 3M6 7c-2 2-4 5-4 5s4 7 10 7l4-1"/>"#,
         "trash" => r#"<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>"#,
+        "book" => r#"<path d="M12 6c-2-2-5-2-9-1v13c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1zM12 6v13"/>"#,
+        "grid" => r#"<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>"#,
         "star" => r#"<path d="M12 3l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z"/>"#,
         "down" => r#"<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>"#,
         "back" => r#"<path d="M15 5l-7 7 7 7"/>"#,
