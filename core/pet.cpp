@@ -276,6 +276,15 @@ void wear_all(Canvas &c, const Game &g, int x, int y, bool bed) {
     const uint8_t id = g.shop.worn[s];
     if (id != shop::NONE && id < shop::ITEMS) wear_item(c, id, x, y, stage(g));
   }
+  if (g.made.kind == 1 && g.made.w >= 4 && g.made.h >= 4) {  // Sprint 15: custom Maker hat
+    static constexpr uint16_t PAL[8] = {0, RED, YELLOW, C(0x4fae4a), C(0x3a9bd9), WHITE, WOOD, INK};
+    const int x0 = x - g.made.w / 2, y0 = y - 10 - g.made.h + (stage(g) == Baby ? 2 : 0);
+    for (int py = 0; py < g.made.h; py++)
+      for (int px = 0; px < g.made.w; px++) {
+        const uint8_t col = g.made.px[py * g.made.w + px];
+        if (col > 0 && col < 8) c.rect(x0 + px, y0 + py, 1, 1, PAL[col]);
+      }
+  }
 }
 
 void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form, bool cool) {

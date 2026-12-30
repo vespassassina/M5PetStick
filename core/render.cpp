@@ -1124,12 +1124,24 @@ void magnify(uint16_t *fb, float z, int cx, int cy) {
   for (int y = H - 1; y >= cy; y--) row(y);
 }
 
+static void draw_made_prop(Canvas &c, const MadeThing &m, int x0, int y0) {
+  if (m.w < 4 || m.h < 4) return;
+  static constexpr uint16_t PAL[8] = {0, C(0xff3b30), C(0xffd447), C(0x4fae4a), C(0x3a9bd9), WHITE, C(0x8f5932), INK};
+  for (int py = 0; py < m.h; py++)
+    for (int px = 0; px < m.w; px++) {
+      const uint8_t col = m.px[py * m.w + px];
+      if (col > 0 && col < 8) c.rect(x0 + px, y0 + py, 1, 1, PAL[col]);
+    }
+}
+
 void island(Canvas &c, const Game &g, const Input &in) {
   const Light o = light(in);
   const int lv = home_level(g), cam = g.inside ? indoors(c, g, in, o) : outdoors(c, g, in, o);
   const bool dark = g.inside && (o.n || g.asleep), bed = g.asleep && g.inside, busy = g.inside && g.doing > 0;
   if (dark) lamplight(c, g, cam);
   auto sx = [&](int wx) { return wx - cam; };
+  if (!g.inside && g.made.kind == 2) draw_made_prop(c, g.made, sx(320), 114 - g.made.h);
+  if (g.inside && g.made.kind == 3) draw_made_prop(c, g.made, sx(150), 112 - g.made.h);
   const uint16_t blade = BLADE[o.n][season(in.now.mo, in.south)];
   const bool fishes = fishing(g) || g.lost > 0;
   const int tall = g.inside ? 0 : std::lround(g.grass * 10);

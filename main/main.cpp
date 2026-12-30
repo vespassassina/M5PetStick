@@ -261,6 +261,8 @@ static void hub_tick() {
       call_home(g);  // asked from a phone
     } else if (m.kind == HubMsg::Act) {
       apply_act(g, m);  // Sprint 14: Director fixed-list reaction (dropped if busy/asleep)
+    } else if (m.kind == HubMsg::Made) {
+      if (apply_made(g, m)) { set_blob("made", &g.made, sizeof g.made); g.made_dirty = false; }
     } else if (m.kind == HubMsg::Load) {
       static Game was;
       was = g;
@@ -437,6 +439,8 @@ extern "C" void app_main() {
   ESP_LOGI(TAG, "clock %04d-%02d-%02d %02d:%02d", in.now.y, in.now.mo, in.now.d, in.now.h, in.now.mi);
   g.rng = esp_random() | 1;
   load();
+  len = sizeof g.made;
+  if (!get_blob("made", &g.made, len) || len != sizeof g.made) g.made = {};
   read_battery(true);
   load_tune();
   net_start(S, B, own_text);

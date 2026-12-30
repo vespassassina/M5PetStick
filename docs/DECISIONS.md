@@ -1,5 +1,16 @@
 # Decisions
 
+- 2026-12-30: The maker (Sprint 15): added `server/src/maker.rs` with a Maker
+  tab (`/h/<slug>?tab=maker`) that generates 3 pixel-art tries offline for
+  clothes (hat), toys, or furniture, previews each on day and night islands,
+  lets the owner edit any pixel, stores up to 32 things per pet on his shelf,
+  and pushes `{"type":"made","k":1..3,"w":W,"h":H,"px":"..."}` to the stick.
+  Added `MadeThing` in `core/game.h`, `HubMsg::Made` + `apply_made()` in
+  `core/hub.h/.cpp`, rendering in `core/pet.cpp` (hat) and `core/render.cpp`
+  (toy outdoors, furniture indoors), and separate `"made"` NVS persistence in
+  `main/main.cpp` so custom items survive restarts without bumping Save V11.
+  Not tried on a stick yet.
+
 - 2026-12-30: His things and gifts (Sprints 11 & 12): expanded `core/shop.h/.cpp`
   from 12 to 24 items (5 home items: Globe, Cactus, Star lights, Aquarium,
   Record player; 3 garden items: Swing, Lanterns, Bird house; 4 toys: kites,
