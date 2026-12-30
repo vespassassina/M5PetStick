@@ -83,7 +83,7 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [x] **Sprint 15: the maker.** Ask for a toy, clothes or furniture, see it, give it. Needs Sprint 10. Not tried on a stick yet.
 - [x] **Sprint 16: the village.** Classmates, café, stalls, people. Not tried on a stick yet.
 - [x] **Sprint 17: games and wheels.** Three small games, skateboard, bicycle, electric scooter. Not tried on a stick yet.
-- [ ] **Sprint 18: walk in the places.** Pisa is new, Paris and Rome open up.
+- [x] **Sprint 18: walk in the places.** Pisa is new, Paris and Rome open up. Save version 12. Not tried on a stick yet.
 - [ ] **Sprint 19: caves.** A new one each day, made from a number, always one you can finish.
 - [ ] **Sprint 20: places by AI.** Ask for a place, he flies or sails there. Needs 15, 18 and 19.
 - [x] **Sprint 21: who he is.** Tastes, skills, a mind of his own, and the tree on his blog. Without AI; what is not built is listed in [specs/personality.md](specs/personality.md). Not tried on a stick yet.

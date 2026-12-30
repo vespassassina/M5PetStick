@@ -130,9 +130,25 @@ void sydney(const Plan &p, bool n, float) {
   };
   shell(-46, 26, 24, 1); shell(-32, 32, 36, 1); shell(-14, 38, 48, 1); shell(46, 22, 26, -1);
 }
+void pisa(const Plan &p, bool n, float) {  // Sprint 18: Leaning Tower of Pisa
+  const uint16_t marble = n ? C(0xb8b2a6) : C(0xf5efe0), shade = n ? C(0x888278) : C(0xd6ccb8), arch = n ? C(0x4a4640) : C(0x7a7062);
+  for (int tier = 0; tier < 7; tier++) {
+    const float lean = tier * 1.8f;
+    const float b = tier * 12.f;
+    const float w = tier == 6 ? 18.f : 26.f;
+    p.box(-w * .5f + lean, b, w, 11.f, marble);
+    p.box(-w * .5f + lean - 1.f, b + 10.f, w + 2.f, 2.f, shade);
+    const int cols = tier == 6 ? 3 : 5;
+    for (int i = 0; i < cols; i++) {
+      const float ax = -w * .5f + lean + 2.5f + i * ((w - 5.f) / cols);
+      p.box(ax, b + 2.f, 2.2f, 6.f, arch);
+    }
+  }
+}
 }  // namespace
 
 void landmark(Canvas &c, int city, int x, int y, int high, bool n, float t) {
+  if (city == CITIES) return pisa({c, x, y, high / 100.f}, n, t);
   static constexpr void (*ALL[CITIES])(const Plan &, bool, float) = {paris, rome, newyork, london, tokyo, cairo, rio, sydney};
   ALL[city % CITIES]({c, x, y, high / 100.f}, n, t);
 }
@@ -168,6 +184,13 @@ void souvenir(Canvas &c, int city, int x, int y) {  // 13x13, stands on y
     case 6:  // a toucan
       c.oval(x - 2, y - 5, 3, 5, INK); c.oval(x - 1, y - 9, 3, 3, INK); c.rect(x - 1, y - 8, 3, 4, WHITE); c.rect(x + 2, y - 11, 6, 3, C(0xff9a35)); c.rect(x + 6, y - 9, 2, 2, INK); c.rect(x, y - 11, 1, 1, WHITE); c.rect(x - 3, y - 1, 5, 1, gold);
       break;
+    case 8:  // leaning tower of Pisa
+      for (int i = 0; i < 6; i++) {
+        const int lx = x - 3 + i / 2;
+        c.rect(lx, y - 2 - i * 2, 6, 2, i % 2 ? WHITE : C(0xd6ccb8));
+      }
+      c.rect(x, y - 13, 4, 2, gold);
+      break;
     default:  // a koala
       for (int s : {-1, 1}) { c.oval(x + s * 5, y - 10, 2, 2, C(0x8f96a6)); c.rect(x + s * 5, y - 10, 1, 1, BLUSH); }
       c.oval(x, y - 3, 4, 3, C(0x8f96a6)); c.oval(x, y - 8, 4, 4, C(0xa6adbc)); c.rect(x - 1, y - 8, 3, 3, INK); c.rect(x - 3, y - 9, 1, 2, INK); c.rect(x + 3, y - 9, 1, 2, INK); c.oval(x, y - 2, 2, 2, C(0xd4d8e2));
@@ -175,10 +198,12 @@ void souvenir(Canvas &c, int city, int x, int y) {  // 13x13, stands on y
 }
 
 void ground(Canvas &c, int city, bool n) {
-  static constexpr uint32_t DAY[CITIES] = {0x86c765, 0xe8d3ae, 0x5fb3d8, 0xb9bfca, 0x9ccf7a, 0xf2d791, 0x55b4d8, 0x3f9fd0}, NIGHT[CITIES] = {0x24452f, 0x4a3f38, 0x16345c, 0x343a50, 0x2a4a38, 0x5a4a34, 0x16345c, 0x10305c};
+  static constexpr uint32_t DAY[CITIES + 1] = {0x86c765, 0xe8d3ae, 0x5fb3d8, 0xb9bfca, 0x9ccf7a, 0xf2d791, 0x55b4d8, 0x3f9fd0, 0x69b84a};
+  static constexpr uint32_t NIGHT[CITIES + 1] = {0x24452f, 0x4a3f38, 0x16345c, 0x343a50, 0x2a4a38, 0x5a4a34, 0x16345c, 0x10305c, 0x24452f};
+  const int ci = std::clamp(city, 0, CITIES);
   auto col = [&](uint32_t v) { return C(v); };
   if (!n) { c.rect(0, 0, W, 74, C(0x8fd3f4)); c.oval(60, 27, 8, 8, YELLOW); }
-  c.rect(0, 74, W, 26, col(n ? NIGHT[city] : DAY[city]));
+  c.rect(0, 74, W, 26, col(n ? NIGHT[ci] : DAY[ci]));
   c.rect(0, 100, W, H - 100, n ? C(0x3b405c) : C(0xe6dcc6));  // the pavement
   c.rect(0, 100, W, 2, n ? C(0x4c5272) : C(0xfff6e2));
   for (int i = 0; i < 9; i++) c.rect(12 + i * 28, 102, 1, H - 102, n ? C(0x323750) : C(0xd4c8ae));

@@ -1,5 +1,14 @@
 # Decisions
 
+- 2026-12-31: Walk in the places (Sprint 18): added `core/place.h/.cpp` for
+  3-screen-wide walkable Paris, Rome, and new Pisa (Leaning Tower landmark and
+  souvenir in `core/world.cpp`), each with 3 collectible finds and a short
+  no-losing mini-game (Paris stairs + birds, Rome 3 arches, Pisa tower balance)
+  that awards 2 shells. Collecting all 3 items awards a gold-framed postcard in
+  `core/render.cpp`. Bumped save format to V12 (`SAVE_SIZE = 816`) to persist
+  `place_finds` and `pisa_visited` while keeping V1–V11 saves loading cleanly
+  (GA5, GA9). Not tried on a stick yet.
+
 - 2026-12-30: The maker (Sprint 15): added `server/src/maker.rs` with a Maker
   tab (`/h/<slug>?tab=maker`) that generates 3 pixel-art tries offline for
   clothes (hat), toys, or furniture, previews each on day and night islands,

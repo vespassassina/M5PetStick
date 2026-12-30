@@ -785,6 +785,8 @@ static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, b
     g.touched = true;
     g.shoot = .3f;
     say(g, Sound::Gift);
+  } else if (b && !night && in_town(g) && (g.place == CITY || g.place == CITY + 1)) {
+    place::enter(g, uint8_t(g.place - CITY));
   } else if (a || b) {  // he waves
     if (night) g.smile = 2;
     else { g.heart = 1.5f; say(g, Sound::Happy); }

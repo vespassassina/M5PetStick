@@ -1082,8 +1082,11 @@ void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
 
 void postcard(Canvas &c, const Game &g) {  // what he brought back
   constexpr int L = 40, T = 10, P = 160, Q = 115;
-  c.rect(L, T, P, Q, C(0x33406e));
-  c.rect(L - 2, T - 2, P, Q, WHITE);
+  const int wid = place::walk_id_for_card(g.card);
+  const bool gold_frame = wid >= 0 && place::gold(g, uint8_t(wid));
+  c.rect(L, T, P, Q, gold_frame ? C(0x8a6214) : C(0x33406e));
+  c.rect(L - 2, T - 2, P, Q, gold_frame ? C(0xffd447) : WHITE);
+  if (gold_frame) c.rect(L, T, P - 4, Q - 4, C(0xe0a92e));
   c.x0 = L + 4; c.x1 = L + P - 8; c.y0 = T + 4; c.y1 = T + Q - 8;
   const int city = int(g.card) - 1 - FINDS;
   if (city >= 0) {
@@ -1096,7 +1099,7 @@ void postcard(Canvas &c, const Game &g) {  // what he brought back
     place(c, g.place < NOWHERE ? g.place : (g.card - 1) / 3, 112, 74, 44, false, g.t);
     c.oval(W / 2, 124, 100, 32, C(0xf2d791));
   }
-  if (city < 0 || g.l.photo) {  // from the city only if he took one
+  if (city < 0 || g.l.photo || gold_frame) {  // from the city only if he took one or found all 3
     portrait(c, g, 76, 96);
     creature(c, kin(g), 76, 96, false, false, false, g.t, 0, Face::Smile, stage(g));
     dress(c, kin(g), 76, 96, stage(g), false, g.form);
@@ -1108,6 +1111,12 @@ void postcard(Canvas &c, const Game &g) {  // what he brought back
   else find(c, g.card - 1, 152, 107);
   c.zoom = 1;
   c.x0 = c.y0 = 0; c.x1 = W; c.y1 = H;
+  if (gold_frame) {
+    sparkle(c, L, T);
+    sparkle(c, L + P - 4, T);
+    sparkle(c, L, T + Q - 4);
+    sparkle(c, L + P - 4, T + Q - 4);
+  }
 }
 
 // The picture, z times as big, round a point that stays where it is. In place: from the edges to the point.

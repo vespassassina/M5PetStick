@@ -425,7 +425,7 @@ void end_scene(Game &g) {
   g.boards = 0;
   if (g.scene == Scene::None) return;
   const bool in_house = g.scene == Scene::Wardrobe;
-  const float pos = g.scene == Scene::School ? SCHOOL : g.scene == Scene::Fly ? PLANE : g.scene == Scene::Shop ? STALL : g.scene == Scene::Wardrobe ? BED - 36 : g.scene == Scene::Village ? VILLAGE_GATE : SHIP;
+  const float pos = g.scene == Scene::School ? SCHOOL : (g.scene == Scene::Fly || g.scene == Scene::Place) ? PLANE : g.scene == Scene::Shop ? STALL : g.scene == Scene::Wardrobe ? BED - 36 : g.scene == Scene::Village ? VILLAGE_GATE : SHIP;
   put(g, in_house, pos);
   g.scene = Scene::None;
   g.fade = DOOR_TIME / 2;
@@ -486,6 +486,7 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   else if (g.scene == Scene::Arcade) arcade::update(g, in, dt, a, b, c);
   else if (g.scene == Scene::Ride) ride::update(g, in, dt, a, b, c);
   else if (g.scene == Scene::FriendHouse) friend_house(g, dt, a, c);
+  else if (g.scene == Scene::Place) place::update(g, in, dt, a, b, c);
   else space(g, dt, b, c);
   return true;
 }
