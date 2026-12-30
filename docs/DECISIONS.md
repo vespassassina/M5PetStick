@@ -1,5 +1,6 @@
 # Decisions
 
+- 2026-12-30: Hobbies, parties and the plane are drawn in core/play.cpp, apart from the island and the house. During a hobby he asks for nothing. Fireworks only on New Year's Eve, outside, at night, so they stay special.
 - 2026-12-30: Friends, parties, hobbies and flying live in core/life.cpp. A party
   is 20 s and never cancels what he was sent to do: the errand waits. Friends are
   never the species he is, so the two are told apart at a glance. A plane cannot

@@ -2,6 +2,7 @@
 #include "../core/claude.h"
 #include "../core/clock.h"
 #include "../core/game.h"
+#include "../core/draw.h"
 #include "../core/save.h"
 #include "../core/qr.h"
 #include "../core/sense.h"
@@ -731,7 +732,9 @@ static void company() {  // S8.1 to S8.3
   run(g, i, 62); CHECK(g.guest == 0 && g.l.close[0] == was + 1 && g.touched && apple_count(g) == 0);
   g.l.close[0] = 3; visit(g, false, f); g.guest = 31; g.hunger = 10; run(g, i, 2); CHECK(apple_count(g) == 2);  // an old friend brings something
   float lo = 1e9, hi = 0; g = schooled(4, i); visit(g, false, 9); for (int k = 0; k < 1100; k++) { update(g, i, .05f); lo = std::fmin(lo, g.guest_x); hi = std::fmax(hi, g.guest_x); } CHECK(hi - lo > 60 && lo >= 30 && hi <= WORLD - 30);  // they run about
+  for (int k = 0; k < 40; k++) { g = schooled(4, i); g.rng = 3 + k * 7919; g.visitor = 1; until_guest(g, i, 20); CHECK(!g.by_ship); }  // nobody of his is in space yet
   // Never more than four, all of another kind
+  for (int k = 0; k < 60; k++) { g = schooled(4, i); g.rng = 1 + k * 7919; CHECK(meet(g) / COATS != g.species); }
   g = schooled(4, i); for (int k = 0; k < 9; k++) meet(g); CHECK(friends(g) == 4 && meet(g) == NOBODY);
   for (int a = 0; a < 4; a++) { CHECK(g.l.friends[a] / COATS != g.species); for (int b = 0; b < a; b++) CHECK(g.l.friends[a] / COATS != g.l.friends[b] / COATS); }
   // Not at night, not in a storm, not when he is busy; and the robot still comes
@@ -760,7 +763,8 @@ static void hobbies() {  // S8.5
     CHECK(g.hobby_t > 11 && g.hobby == is && g.inside == (h == 2)); g.touched = false; run(g, eve, 13);
     CHECK(g.hobby_t == 0 && g.l.hobby[int(is)] == 1 && g.fun < 36 && g.touched && g.l.paints == (h == 2));
   }
-  Game g = schooled(8, i); CHECK(knack(g, Hobby::Kite) == 0); g.l.hobby[int(Hobby::Kite)] = 40; CHECK(knack(g, Hobby::Kite) == 2);
+  Game g = schooled(8, i); g.inside = true; CHECK(!outdoors(g, Go::Party)); g.inside = false; CHECK(outdoors(g, Go::Party));  // a storm spoils only the one outside
+  CHECK(knack(g, Hobby::Kite) == 0); g.l.hobby[int(Hobby::Kite)] = 40; CHECK(knack(g, Hobby::Kite) == 2);
   Input st = i; st.sky = Sky::Storm; for (Go w : {Go::Garden, Go::Kite, Go::Fly}) { g = schooled(20, i); go(g, w, st); CHECK(g.refuse > 0 && g.errand == Go::None); }
   g = schooled(20, i); walk_in(g, Go::Kite, i); run(g, st, .2f); CHECK(g.hobby_t == 0);
   g = schooled(20, i); go(g, Go::Guitar, i); use(g, Tool::Ball, i); run(g, i, 1); CHECK(g.hobby_t == 0);  // a ball is better
@@ -774,10 +778,47 @@ static void flying() {  // S8.6
   CHECK(g.right == FLY_STARS);  // a good pilot gets them all
   g = start; run(g, i, 5); press(g, false, i); run(g, i, 5); CHECK(g.scene == Scene::None && g.x == PLANE);  // B lands
   g = start; run(g, at(22), .1f); CHECK(g.scene == Scene::None);
+  for (float off : {0.f, .3f}) { g = start; g.scene_t = star_time(2) - .1f; g.height = star_height(2) + (star_height(2) > .5f ? -off : off); g.climb = 0; run(g, i, .1f); CHECK((g.got >> 2 & 1) == (off == 0)); }  // flown past is not caught
+  g = start; g.l.hobby[int(Hobby::Fly)] = 250; run(g, i, 40); CHECK(g.scene == Scene::None && g.l.hobby[int(Hobby::Fly)] == 250);
 }
 static void looks() {
   int gold = 0, seen = 0; for (int k = 0; k < 600; k++) { Game g; g.rng = 1 + k * 7919; lay(g); CHECK(g.eggs == SPECIES); for (int i = 0; i < SPECIES; i++) { CHECK(g.nest[i] / COATS == i); gold += g.nest[i] % COATS == GOLDEN; seen |= 1 << g.nest[i] % COATS; } }
   CHECK(seen == 15 && gold > 300 && gold < 500);
+}
+static void scenery() {  // each new thing can be seen, by day and by night, and nothing is drawn off the picture
+  for (int hour : {12, 22}) {
+    Input i; i.hour = hour;
+    auto differ = [&](Game a, Game b) { return pic(a, i) != pic(b, i); };
+    Game g = aged(20); g.x = g.goal = 300; g.l.stage = Grown;
+    Game f = g; f.guest = 30; f.guest_x = 346; f.who = 4;
+    Game r = f; r.who = NOBODY; CHECK(differ(f, r));  // a friend is not the robot
+    r = f; r.who = 9; CHECK(differ(f, r));
+    r = f; r.by_ship = true; r.life = f.life = 60 * 86400; CHECK(stage(r) == Elder && differ(f, r));
+    r = f; r.guest = 32; f.guest = 32; r.l.friends[0] = 4; r.l.close[0] = 3; CHECK(differ(f, r));  // a present
+    Game q = g; q.party = 10; r = q; r.feast = true; CHECK(differ(q, r));
+    q = r; q.l.friends[0] = 4; CHECK(differ(q, r));  // they dance too
+    Input y = i, z = i; y.now.mo = z.now.mo = 12; y.now.d = 31; z.now.d = 30; y.sky = z.sky = Sky::Rain;  // the wind changes with the date, not in rain. Fireworks, on one night only
+    const auto a = pic(r, y), b = pic(r, z);
+    int px = 0;
+    for (size_t j = 0; j < a.size(); j++) px += a[j] != b[j];
+    CHECK((px > 80) == (hour == 22));
+    for (int k = 0; k < HOBBIES - 1; k++) { q = g; q.hobby = Hobby(k); q.hobby_t = 6; CHECK(differ(q, g)); r = q; r.hobby_t = 3; CHECK(differ(q, r) == (k != int(Hobby::Kite) && k != int(Hobby::Guitar))); }  // you see it getting done
+    q = g; q.hobby = Hobby::Kite; q.hobby_t = 6; Input t = i, u = i; t.tilt = .8f; u.tilt = -.8f; CHECK(pic(q, t) != pic(q, u));
+    r = q; q.hunger = 95; CHECK(!differ(q, r));  // he asks for nothing while he plays
+    q = g; q.x = GARDEN; r = q; r.l.hobby[int(Hobby::Garden)] = 1; CHECK(differ(q, r)); q = r; q.l.hobby[int(Hobby::Garden)] = 200; CHECK(differ(q, r));
+    q = g; q.x = q.goal = PLANE; r = q; r.life = 9 * 86400; q.life = 20 * 86400; if (hour != 22) for (Game *a : {&q, &r}) { int red = 0; for (uint16_t v : pic(*a, i)) red += v == draw::C(0xe8483b); CHECK((red > 100) == (a == &q)); }
+    for (float x : {90.f, 340.f, 430.f}) { q = g; q.inside = true; q.x = q.goal = x; r = q; r.l.paints = 4; CHECK(differ(q, r)); if (x > 400) { q.l.paints = 3; CHECK(differ(q, r)); q.l.paints = 2; r.l.paints = 3; CHECK(differ(q, r)); } }
+    q = g; q.scene = Scene::Fly; q.scene_t = 5; q.height = .5f; r = q; r.height = .7f; CHECK(differ(q, r)); r = q; r.got = 0xFFFFF; CHECK(differ(q, r)); r = q; r.right = 7; CHECK(differ(q, r)); r = q; r.scene_t = 31; CHECK(differ(q, r));
+  }
+  std::vector<std::vector<uint16_t>> icons;  // every place to go has its own picture
+  for (int k = int(Go::None) + 1; k < int(Go::Count); k++) {
+    std::vector<uint16_t> a(W * H);
+    draw::Canvas c{a.data()};
+    draw::go_icon(c, Go(k), 120, 60);
+    CHECK(a != std::vector<uint16_t>(W * H));
+    for (auto &b : icons) CHECK(a != b);
+    icons.push_back(a);
+  }
 }
 static void save6() {
   Game g = aged(13), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
@@ -795,6 +836,6 @@ int main() {
   eggs(); sleep(); walks(); drives(); food(); petting(); tools(); greeting(); saving(); sensing(); clocks();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
-  stages(); school(); ship(); company(); parties(); hobbies(); flying(); looks(); save6();
+  stages(); school(); ship(); company(); parties(); hobbies(); flying(); looks(); scenery(); save6();
   puts("all tests passed");
 }

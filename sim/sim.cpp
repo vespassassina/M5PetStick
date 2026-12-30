@@ -145,5 +145,17 @@ int main() {
   g = who(7 * COATS, 14, SHELF); g.inside = true; g.l.caps = 3; g.form = 2; shot(g, day, next("life").c_str()); shot(g, night, next("life").c_str());
   g = who(5 * COATS, 4, 380); g.scene = Scene::School; g.some = 6; g.more = 3; g.top = 9; g.bottom = 10; shot(g, day, next("school").c_str());
   g.told = 1; g.good = true; g.right = 1; shot(g, day, next("school").c_str()); g.good = false; g.minus = true; g.some = 9; g.more = 7; g.top = 2; g.bottom = 1; g.right = 2; shot(g, day, next("school").c_str());
+  for (const Input &i : {day, night}) {  // what makes a day
+    auto lad = [&](Kin k, float days, float x) { g = who(k, days, x); g.t = 3.3f; g.l.friends[0] = 5; g.l.friends[1] = 18; g.l.friends[2] = 27; g.l.friends[3] = 8; g.l.close[0] = 3; };
+    lad(1, 4, 300); g.who = 5; g.guest = 32; g.guest_x = 346; shot(g, i, next("pal").c_str()); g.guest = 41; shot(g, i, next("pal").c_str()); g.guest = 59.5f; shot(g, i, next("pal").c_str());
+    lad(1, 14, 300); g.who = 24; g.by_ship = true; g.guest = 25; g.guest_x = 346; shot(g, i, next("pal").c_str()); g.guest = 59.6f; shot(g, i, next("pal").c_str());
+    lad(1, 7, 300); g.party = 12; g.feast = true; shot(g, i, next("feast").c_str()); g.t = 5.1f; Input y = i; y.now.mo = 12; y.now.d = 31; g.l.stage = Grown; shot(g, y, next("feast").c_str());
+    lad(1, 14, 180); g.inside = true; g.party = 12; g.feast = true; shot(g, i, next("feast").c_str());
+    for (int h = 0; h < HOBBIES - 1; h++) for (float left : {8.f, 2.5f}) { lad(9, 14, h == 0 ? EASEL : h == 1 ? GARDEN : h == 4 ? SCOPE : MEADOW); g.inside = h == 0; g.hobby = Hobby(h); g.hobby_t = left; g.l.hobby[h] = left < 5 ? 40 : 1; g.l.paints = left < 5 ? 2 : 0; shot(g, h == 4 ? night : i, next("fun").c_str()); }
+    for (float x : {90.f, 340.f, 430.f}) { lad(9, 14, x); g.inside = true; g.l.paints = 4; shot(g, i, next("art").c_str()); }
+    lad(9, 14, GARDEN + 20); g.l.hobby[1] = 90; shot(g, i, next("art").c_str()); lad(9, 14, PLANE - 30); shot(g, i, next("art").c_str());
+    lad(9, 14, 380); g.going = true; g.tools = 3; g.pick = Go::Paint; shot(g, i, next("art").c_str());
+    for (float t : {.3f, 1.8f, 6.f, 17.f, 30.6f, 33.2f}) { lad(9, 14, PLANE); g.scene = Scene::Fly; g.scene_t = t; g.height = t < 1 ? 0 : t < 2 ? .3f : t < 30 ? .3f + t * .02f : t < 31 ? .5f : 0; g.climb = t < 1 || t > 32 ? 0 : t < 10 ? .4f : -.3f; g.right = int(t / 2); shot(g, i, next("fly").c_str()); }
+  }
   for (const Input &i : {day, night}) for (float t : {.5f, 3.4f, 4.5f, 6.f, 8.4f}) { g = who(4 * COATS, 40, SHIP); g.scene = Scene::Space; g.scene_t = t; g.l.pasts = 2; g.l.past[0] = 0; g.l.past[1] = 5; shot(g, i, next("space").c_str()); }
 }

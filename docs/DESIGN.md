@@ -55,6 +55,8 @@ The house outside grows with it.
 | StackChan | through AgentChan | The robot slides in, they face each other for a minute, hearts; the real one reacts |
 | Claude | Bluetooth | Idle: a spark floats by. Working: he sits at a laptop. Waiting: a sign with "!". Done: a hop and a tick |
 
+Friends of his own kind of life: up to four, met at school and on visits. Closer each time; a close one brings a present. Those in space come by ship. They need no network.
+
 The pet is whole with no network. Friends add, never gate.
 
 ## Controls
@@ -62,9 +64,10 @@ The pet is whole with no network. Friends add, never gate.
 |---|---|
 | B | Next tool: apple, hand, ball |
 | A | Use it |
-| C | Next thing to do together: house, boat, dance, fish. A does it |
+| C | Next thing to do together, only what he can do now, five in view. A does it |
 | A when there is an envelope | Opens the mail. Any button turns the page, the last one closes it |
 | A when the bobber dips | Lands the fish. B or C stops |
+| Tilt in the plane | Up and down, for stars. B lands. He cannot crash |
 | B or C at sea, asked | The place at the top, or at the bottom |
 | C 1 s | Screen off |
 | A 3 s | Setup, by phone |

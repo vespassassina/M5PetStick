@@ -16,7 +16,7 @@ void go_icon(Canvas &c, Go what, int x, int y) {
       c.rect(x - 5, y + 2, 2, 4, RED); c.rect(x + 4, y + 2, 2, 4, RED);
       c.rect(x - 1, y - 3, 3, 3, C(0x55c4e8)); c.rect(x - 1, y + 6, 3, 2, C(0xff9a35));
       break;
-    default: break;
+    default: fun_icon(c, what, x, y); break;
   }
 }
 
@@ -147,6 +147,7 @@ static void space(Canvas &c, const Game &g, const Input &in) {
 
 void scene(Canvas &c, const Game &g, const Input &in) {
   if (g.scene == Scene::School) school(c, g);
+  else if (g.scene == Scene::Fly) flight(c, g, in);
   else space(c, g, in);
 }
 }  // namespace draw

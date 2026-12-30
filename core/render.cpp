@@ -596,6 +596,8 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
   if (g.l.ship) rocket(c, sx(int(SHIP)), 110, 0, g.boards > 0 ? kin(g) : NOBODY, g.t, stage(g));
   for (int i = 0; i < FINDS; i++)
     if (g.finds >> i & 1) find(c, i, sx(FIND_AT[i]), 110);
+  if (g.l.hobby[int(Hobby::Garden)] && !(g.hobby_t > 0 && g.hobby == Hobby::Garden)) garden(c, sx(int(GARDEN)) + 24, 116, knack(g, Hobby::Garden), 1, n, g.t);
+  if (stage(g) >= Grown) plane(c, sx(int(PLANE)) + 6, 114, 0, NOBODY, g.t, false, Grown);
   if (g.trip <= 0) boat(c, sx(692), 112 + int(1.5f * std::sin(g.t * 1.5f)), 18, 1, skill(g.trips));
   return cam;
 }
@@ -736,6 +738,9 @@ int indoors(Canvas &c, const Game &g, const Input &in, Light o) {
     if (g.kept >> k & 1) keepsake(c, Keep(k), sx(SHELF) - 22 + k % 4 * 15, 45 + k / 4 * 20);
 
   for (int i = 0; i < std::min(4, int(g.l.caps)); i++) mortar(c, sx(SHELF) - 16 + i % 2 * 32, 15 + i / 2 * 15);  // those who finished school
+
+  static constexpr int HANG[4][2] = {{74, 22}, {339, 30}, {419, 42}, {441, 42}};
+  for (int i = 0; i < std::min(4, int(g.l.paints)); i++) painting(c, i, sx(HANG[i][0]), HANG[i][1]);
 
   // kitchen
   const int k = sx(STOVE + 28);
@@ -968,14 +973,19 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (g.guest > 0 && g.guest_in == g.inside) {
     const int away = std::lround(110 * std::max({0.f, g.guest - 59, 1 - g.guest}));  // slides in, slides out
     const int side = g.guest_x > g.x ? 1 : -1;
-    robot(c, sx(g.guest_x) + side * away, g.t, -side * 2, std::fmod(g.guest, 7.f) < 2, o.n, shade);
+    if (g.who != NOBODY) friend_in(c, g, sx(g.guest_x), side, o.n, shade);
+    else robot(c, sx(g.guest_x) + side * away, g.t, -side * 2, std::fmod(g.guest, 7.f) < 2, o.n, shade);
   }
+  const bool feasts = g.party > 0 && g.feast;
+  if (feasts) party(c, g, in, px, o.n, shade);
   if (g.boards > 0) return;  // he sits in the ship
   if (py == 104) c.oval(px, py + 11, 12, 2, shade);
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
   creature(c, kin(g), px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? 1 : g.dir, face, stage(g));
   dress(c, kin(g), px, py - (g.moving ? int(g.t * 8) % 2 : 0), stage(g), bed, g.form);
   if (bed) blanket(c, g, px, dark);
+  if (feasts && stage(g) == Teen) mortar(c, px, py - 11);  // he finished school
+  if (g.hobby_t > 0) hobby(c, g, in, px, py, o.n);
   if (busy) doing(c, g, px, py);
   if (g.work) laptop(c, g.t, px, py);
   if (fishes) {
@@ -1055,7 +1065,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oval(px + 6, 66, 7, 5, C(0x59627a));
   }
   const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
-                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0;
+                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.hobby_t > 0;
   const Want w = want(g);
   const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end
   if (g.hug == 0) beside_him(c, g, in, px + (g.guest > 0 && g.guest_x < g.x ? 30 : -30), 116);

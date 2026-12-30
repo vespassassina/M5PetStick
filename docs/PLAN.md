@@ -50,14 +50,14 @@ Sprints 5 and 6 do not need 3 or 4. They can move up.
 
 The life, spec in [specs/life.md](specs/life.md):
 
-- [ ] **Sprint 7: grow, learn, leave.** One pet's life can be lived from egg to space.
-  - [ ] Save version 6, eight eggs, four coats, six stages (S7.1, S7.2)
-  - [ ] School and the square cap (S7.3, S7.4)
-  - [ ] The ship, the star, the next egg (S7.5 to S7.8)
+- [x] **Sprint 7: grow, learn, leave.** One pet's life can be lived from egg to space.
+  - [x] Save version 6, eight eggs, four coats, six stages (S7.1, S7.2)
+  - [x] School and the square cap (S7.3, S7.4)
+  - [x] The ship, the star, the next egg (S7.5 to S7.8)
 
-- [ ] **Sprint 8: company and hobbies.** He is never alone for long and never idle.
-  - [ ] Friends and parties (S8.1 to S8.4)
-  - [ ] Six hobbies and flying (S8.5, S8.6)
+- [x] **Sprint 8: company and hobbies.** He is never alone for long and never idle.
+  - [x] Friends and parties (S8.1 to S8.4)
+  - [x] Six hobbies and flying (S8.5, S8.6)
 
 - [ ] **Sprint 9: the world and love.**
   - [ ] Eight cities, postcards, souvenirs (S9.1 to S9.3)

@@ -59,4 +59,16 @@ void schoolhouse(Canvas &c, int x, bool n);
 void rocket(Canvas &c, int x, int y, int flame, Kin who, float t, int st);  // stands on y, who looks out
 void pasts(Canvas &c, const Game &g, int cam);     // those in space, as stars
 void scene(Canvas &c, const Game &g, const Input &in);
+
+// play.cpp
+void fun_icon(Canvas &c, Go what, int x, int y);
+void kite(Canvas &c, int x, int y, int r, float t);
+void guitar(Canvas &c, int x, int y);
+void painting(Canvas &c, int i, int x, int y);     // 17x14 round x, from y
+void plane(Canvas &c, int x, int y, float tip, Kin who, float t, bool spin, int st);
+void garden(Canvas &c, int x, int y, int good, float grown, bool n, float t);
+void hobby(Canvas &c, const Game &g, const Input &in, int px, int py, bool n);
+void friend_in(Canvas &c, const Game &g, int x, int side, bool n, uint16_t shade);
+void party(Canvas &c, const Game &g, const Input &in, int px, bool n, uint16_t shade);
+void flight(Canvas &c, const Game &g, const Input &in);
 }  // namespace draw
