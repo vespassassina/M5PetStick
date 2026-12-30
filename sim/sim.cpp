@@ -106,7 +106,10 @@ int main() {
   g = at(1, 360); g.going = true; g.tools = 3; g.pick = Go::Fish; shot(g, day, next("gofish").c_str());
   auto pond = [&] { Game f = at(1, POND); f.casts = 2; f.line = 4; return f; };
   g = pond(); shot(g, day, next("fish").c_str()); shot(g, night, next("fish").c_str());
-  g.bite = 1.5f; shot(g, day, next("fishbite").c_str());
+  for (float t : {.4f, 3.f, 4.5f, 9.f, 13.f, 17.f}) { g = pond(); g.bite = BITE - t; g.pulls = t > 8 ? t > 14 ? 2 : 1 : 0; g.t = 3 + t; shot(g, day, next("fishbite").c_str()); }
+  g = pond(); g.bite = 12; g.pulls = 1; g.pull_t = .35f; shot(g, day, next("fishpull").c_str());
+  for (float t : {.2f, 1.2f}) { g = pond(); g.lost = LOST - t; g.t = 3 + t; shot(g, day, next("fishlost").c_str()); }
+  g = pond(); g.haul = 3; g.haul_t = HAUL - .3f; shot(g, day, next("fishout").c_str());
   for (int k = 0; k < 4; k++) { g = pond(); g.haul = k + 1; g.haul_t = 2; g.species = k % 3; shot(g, day, next("haul").c_str()); }
   for (int mo : {1, 4, 7, 10}) { w = day; w.now.mo = mo; g = at(2, 200); g.finds = 0; shot(g, w, next("season").c_str()); g.x = 430; w.hour = mo == 4 ? 23 : 12; g.finds = 0xFF; shot(g, w, next("season").c_str()); }
   for (int d : {2, 6, 10, 14, 18, 22, 26, 29}) { w = night; w.now.y = 2026; w.now.d = d; shot(at(0, 560), w, next("moon").c_str()); }

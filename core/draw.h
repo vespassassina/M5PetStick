@@ -28,7 +28,7 @@ constexpr uint16_t WOOD = C(0x8a5a32), DARK = C(0x5a3a22), PALE = C(0xb98a4a), S
 
 // pet.cpp
 struct Look { uint16_t body, belly, mark, shell, spot, wool, knit; };
-enum class Face { Normal, Smile, Back, Yawn, No };
+enum class Face { Normal, Smile, Back, Yawn, No, Wow, Strain, Dizzy };
 Look look(Kin k);
 void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,
               Face face = Face::Normal, int st = Grown);
@@ -93,4 +93,12 @@ void hobby(Canvas &c, const Game &g, const Input &in, int px, int py, bool n);
 void friend_in(Canvas &c, const Game &g, int x, int side, bool n, uint16_t shade);
 void party(Canvas &c, const Game &g, const Input &in, int px, bool n, uint16_t shade);
 void flight(Canvas &c, const Game &g, const Input &in);
+
+// moments.cpp
+struct Show { int dx = 0, dy = 0, dir = 1; bool moving = false; Face face = Face::Normal; };
+Show fight(const Game &g);   // how he stands while a fish pulls
+float leaps(float t);
+void tackle(Canvas &c, const Game &g, int px, int py, int home, bool n);
+void bite_sign(Canvas &c, const Game &g, int px);
+void stars_round(Canvas &c, int x, int y, float t);
 }  // namespace draw

@@ -138,6 +138,8 @@ struct Game {
   bool invited = false;       // the robot wants to come: when he has time
   Sound sound = Sound::None;
   float slide = 0;  // px/s, downhill
+  int pulls = 0;    // of three, to land the fish
+  float pull_t = 0, lost = 0;
 };
 void update(Game &g, const Input &in, float dt);
 void elapse(Game &g, float seconds, int hour);   // time passed unwatched; hour = now. Wants stop after 48 h, his age does not
@@ -148,6 +150,7 @@ bool yawning(const Game &g, const Input &in);
 bool pet_night(int hour);                        // its bedtime
 int apple_count(const Game &g);
 int home_level(const Game &g);                   // 0..3, better as he grows
+constexpr float BITE = 20, HAUL = 2.5f, LOST = 2.5f;  // seconds: the fight, the joy, the shame
 bool fishing(const Game &g);                     // sits at the pond, line out
 int skill(uint16_t uses);                        // 0..2
 int island_level(const Game &g);                 // 0..4, from finds

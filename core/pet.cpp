@@ -138,6 +138,34 @@ void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mou
     }
     c.rect(x - 7 + e, y - 1, 5, 1, INK);
     c.rect(x + 3 - e, y - 1, 5, 1, INK);
+  } else if (face == Face::Smile && !(mouth && int(t * 8) % 2)) {  // ^ ^
+    for (int ex : {x - 7 + dir + e, x + 3 + dir - e}) {
+      c.rect(ex, y - 2, 1, 2, INK);
+      c.rect(ex + 1, y - 3, 1, 1, INK);
+      c.rect(ex + 2, y - 4, 1, 1, INK);
+      c.rect(ex + 3, y - 3, 1, 1, INK);
+      c.rect(ex + 4, y - 2, 1, 2, INK);
+    }
+    c.rect(x - 10 + e, y + 1, 3, 2, BLUSH);
+    c.rect(x + 8 - e, y + 1, 3, 2, BLUSH);
+    if (sp != 5) { c.rect(x - 3, y + 2, 7, 1, INK); c.rect(x - 2, y + 3, 5, 2, INK); c.rect(x - 1, y + 4, 3, 1, RED); }
+  } else if (face == Face::Wow) {  // round eyes, round mouth
+    for (int ex : {x - 5 + dir + e, x + 5 + dir - e}) {
+      c.oval(ex, y - 3, 3, 3, WHITE);
+      c.rect(ex - 1 + (dir > 0) - (dir < 0), y - 4, 2, 3, INK);
+    }
+    c.oval(x + dir / 2, y + 4, 2, 2, INK);
+  } else if (face == Face::Strain) {  // > <, and teeth
+    for (int s : {-1, 1})
+      for (int i = 0; i < 5; i++) c.rect(x + dir + s * (6 - e - (2 - std::abs(i - 2))) - (s > 0 ? 0 : 1), y - 5 + i, 2, 1, INK);
+    c.rect(x - 10 + e, y + 1, 3, 2, RED);
+    c.rect(x + 8 - e, y + 1, 3, 2, RED);
+    c.rect(x - 3 + dir / 2, y + 2, 7, 3, INK);
+    c.rect(x - 2 + dir / 2, y + 3, 5, 1, WHITE);
+  } else if (face == Face::Dizzy) {  // x x
+    for (int s : {-1, 1})
+      for (int i = -2; i <= 2; i++) for (int k : {-1, 1}) c.rect(x + s * (5 - e) + i, y - 3 + i * k, 1, 1, INK);
+    for (int i = 0; i < 7; i++) c.rect(x - 3 + i, y + 3 + (i / 2) % 2, 1, 1, INK);
   } else if (face == Face::Yawn) {
     c.rect(x - 7 + e, y - 3, 4, 1, INK);
     c.rect(x + 4 - e, y - 3, 4, 1, INK);

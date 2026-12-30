@@ -973,7 +973,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (dark) lamplight(c, g, cam);
   auto sx = [&](int wx) { return wx - cam; };
   const uint16_t blade = BLADE[o.n][season(in.now.mo, in.south)];
-  const bool fishes = fishing(g);
+  const bool fishes = fishing(g) || g.lost > 0;
   const int tall = g.inside ? 0 : std::lround(g.grass * 10);
 
   for (auto &a : g.apples)
@@ -1005,27 +1005,19 @@ void island(Canvas &c, const Game &g, const Input &in) {
   const int mid = px;
   if (bed && mated(g)) px -= 11;
   household(c, g, cam, mid, py, shade);
+  const Show show = fishes ? fight(g) : Show{};
+  px += show.dx;
   if (py == 104) c.oval(px, py + 11, 12, 2, shade);
+  py += show.dy;
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
-  creature(c, kin(g), px, py, g.asleep || sunk, g.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? 1 : g.dir, face, stage(g));
+  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, g.front ? 0 : fishes ? show.dir : g.dir, fishes && face == Face::Normal ? show.face : face, stage(g));
   dress(c, kin(g), px, py - (g.moving ? int(g.t * 8) % 2 : 0), stage(g), bed, g.form);
   if (bed) blanket(c, g, mid, dark);
   if (feasts && stage(g) == Grown && g.l.stars >= 10 && !g.wedding) mortar(c, px, py - 11);  // he finished school
   if (g.hobby_t > 0) hobby(c, g, in, px, py, o.n);
   if (busy) doing(c, g, px, py);
   if (g.work) laptop(c, g.t, px, py);
-  if (fishes) {
-    const bool tug = g.bite > 0, up = g.haul_t > 0;
-    const int tx = px + 27 - up * 8, ty = py - 16 - up * 8 + tug * 3, bx = px + 35, by = 107 + (tug ? 2 + int(g.t * 12) % 2 : int(1.4f * std::sin(g.t * 2)));
-    for (int i = 0; i < 18; i++) c.rect(px + 11 + (tx - px - 11) * i / 17, py + 5 + (ty - py - 5) * i / 17, 2, 2, o.n ? C(0x8a6a42) : DARK);
-    if (!up) {
-      for (int i = 0; i <= 16; i++) c.rect(tx + (bx - tx) * i / 16, ty + (by - 3 - ty) * i / 16, 1, 1, WHITE);
-      if (tug)
-        for (int r : {6, 11}) for (int k : {-1, 1}) c.rect(bx + k * r - 1, 108, 3, 1, WHITE), c.rect(bx + k * r / 2 - 1, 108 + k * r / 4, 4, 1, WHITE);
-      c.rect(bx - 1, by - 3, 3, 3, RED);
-      if (!tug) c.rect(bx - 1, by, 3, 2, WHITE);
-    }
-  }
+  if (fishes) tackle(c, g, px, py, mid, o.n);
   if (g.hug > 0 && !g.asleep && c.zoom > 1) heart(c, px + 20, py - 18);
   c.zoom = 1;
   if (!g.inside && !g.asleep && (in.sky == Sky::Rain || in.sky == Sky::Storm) && g.hug == 0) {  // a leaf keeps it dry
@@ -1071,13 +1063,12 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (g.heart > 0) heart(c, px, py - 30 - int((1.5f - g.heart) * 8));
   if (g.learnt > 0)
     for (int i = 0; i < 5; i++) if (int(g.t * 5 + i * 2) % 4) sparkle(c, px - 24 + i * 12, py - 28 - i % 2 * 12);
-  if (g.haul_t > 0) {
+  if (g.haul_t > 0 && g.haul_t < HAUL - .6f) {
     bubble(c, px + 13, 38, 36, 26);
     fish(c, px + 33, 51, g.haul - 1, 1);
     if (g.haul == 4) for (int i : {0, 1}) if (int(g.t * 4) % 2 == i) sparkle(c, px + 19 + i * 24, 43 + i * 15);
   } else if (fishes && g.bite > 0) {
-    bubble(c, px + 13, 44, 28, 22);
-    fish(c, px + 28, 55 + int(g.t * 8) % 2, 0, 1);
+    bite_sign(c, g, mid);
   }
   if (g.dance > 0)
     for (int i = 0; i < 4; i++) {
@@ -1091,7 +1082,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oval(px + 6, 66, 7, 5, C(0x59627a));
   }
   const bool quiet = g.asleep || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
-                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.hobby_t > 0;
+                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.lost > 0 || g.hobby_t > 0;
   const Want w = want(g);
   const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end
   const bool right = mated(g) ? g.mate_x < g.x && (g.guest <= 0 || g.guest_x < g.x) : g.guest > 0 && g.guest_x < g.x;  // where there is room

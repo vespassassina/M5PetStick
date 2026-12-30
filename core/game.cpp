@@ -57,10 +57,11 @@ static void act_seen(Game &g, Act a) {
   g.last = a;
   if (!g.praised) g.taught = 5;
 }
-static void pack_up(Game &g) { g.casts = 0; g.line = g.bite = 0; }  // no more fishing
+static void pack_up(Game &g) { g.casts = g.pulls = 0; g.line = g.bite = g.pull_t = g.lost = 0; }  // no more fishing
 static void cast(Game &g) {
   static constexpr float QUICK[] = {1, .8f, .6f};
-  g.bite = 0;
+  g.pulls = 0;
+  g.bite = g.pull_t = 0;
   g.line = (4 + rnd(g) * 8) * QUICK[skill(g.caught)];
 }
 static float cared(const Game &g, const float *want) { return want == &g.hunger ? CARED - 5 * skill(g.cooked) : CARED; }  // a good cook eats well
@@ -284,6 +285,16 @@ static void dance(Game &g) {
   say(g, Sound::Dance);
 }
 
+static void land_fish(Game &g);
+static void pull(Game &g) {  // one press, one heave; the third lands it
+  if (g.pull_t > .35f) return;
+  g.pull_t = .7f;
+  g.bite = std::max(g.bite, 1.f);
+  if (++g.pulls < 3) { say(g, Sound::Bite); return; }
+  g.pull_t = 0;
+  land_fish(g);
+}
+
 static void land_fish(Game &g) {
   static constexpr float KINDS[5][4] = {{.7f, .3f}, {.4f, .35f, .25f}, {.2f, .3f, .35f, .15f}, {.2f, .3f, .35f, .15f}, {.2f, .3f, .35f, .15f}};
   float r = rnd(g);
@@ -297,7 +308,7 @@ static void land_fish(Game &g) {
   const bool first = !(g.trophies >> kind & 1);
   g.trophies |= 1 << kind;
   g.haul = kind + 1;
-  g.haul_t = 2.5f;
+  g.haul_t = HAUL;
   g.heart = 1.2f;
   count(g.caught);
   add(g.hunger, -10);
@@ -446,16 +457,16 @@ static void act(Game &g, const Input &in, float dt) {
     else return playing(g, dt);
   }
   if (g.casts > 0 && in.sky == Sky::Storm) pack_up(g);
-  if (g.casts > 0) {
+  if (g.casts > 0 || g.lost > 0) {
     g.doing = 0;
     g.goal = POND;
     if (!reach(g, false, POND, 45, dt)) return;
     g.dir = 1;
-    if (g.haul_t > 0) return;
+    if (g.haul_t > 0 || g.lost > 0) return;
     if (g.bite > 0) {
-      if ((g.bite -= dt) <= 0) { g.casts--; cast(g); }  // it got away
+      if ((g.bite -= dt) <= 0) { g.casts--; cast(g); g.lost = LOST; say(g, Sound::No); }  // it got away
     } else if ((g.line -= dt) <= 0) {
-      g.bite = 2;
+      g.bite = BITE;
       say(g, Sound::Bite);
     }
     return;
@@ -593,7 +604,7 @@ static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, b
 
 // The ground leans and he slides. True while it has him.
 static bool slides(Game &g, const Input &in, float dt) {
-  if (g.casts > 0 || (g.hobby_t > 0 && g.hobby == Hobby::Kite)) { g.slide = 0; return false; }  // both use the tilt or stay put
+  if (g.casts > 0 || g.lost > 0 || (g.hobby_t > 0 && g.hobby == Hobby::Kite)) { g.slide = 0; return false; }  // both use the tilt or stay put
   const float want = in.tilt * 110, most = (in.tilt == 0 ? 200 : 160) * dt;
   g.slide += std::clamp(want - g.slide, -most, most);
   if (g.slide == 0 && in.tilt == 0) return false;
@@ -631,7 +642,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.asleep) goodbye(g);
   const bool leaves = g.guest > 0 && g.guest <= dt;
   if (leaves) goodbye(g);
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.taught, &g.learnt, &g.guest, &g.cheer}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer}) *v = std::max(0.f, *v - dt);
   if (leaves) { g.heart = 1.5f; if (!night) say(g, Sound::Happy); }
   letters(g, in, g.asleep || night || g.nap);
   colleague(g, in, g.asleep || night || g.nap);
@@ -641,8 +652,9 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     feast_over(g);
   } else if (g.casts > 0 && (b || c)) {
     pack_up(g);
+  } else if (a && g.lost > 0) {  // let him get up
   } else if (a && fishing(g)) {
-    if (g.bite > 0) land_fish(g);
+    if (g.bite > 0) pull(g);
   } else if (c) {  // the first press only shows the row
     if (g.tools > 0 && g.going) do g.pick = Go(int(g.pick) % (int(Go::Count) - 1) + 1); while (!can(g, in, g.pick));
     else if (!can(g, in, g.pick)) g.pick = Go::Door;

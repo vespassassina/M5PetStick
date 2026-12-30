@@ -414,6 +414,7 @@ static void sea() {
   }
 }
 static Game at_pond(Input in = {}) { Game g = island(); g.x = g.goal = POND - 30; go(g, Go::Fish, in); run(g, in, 2); CHECK(fishing(g)); return g; }
+static void heave(Game &g, int n) { for (int k = 0; k < n; k++) { run(g, {}, .5f); press(g, true); } }
 static void until_bite(Game &g, Input in = {}) { for (int k = 0; k < 400 && g.bite <= 0; k++) update(g, in, .05f); CHECK(g.bite > 0); }
 static std::vector<uint16_t> part(const std::vector<uint16_t> &p, int x, int y, int w, int h) { std::vector<uint16_t> o; for (int j = y; j < y + h; j++) o.insert(o.end(), p.begin() + j * W + x, p.begin() + j * W + x + w); return o; }
 static void fish() {  // S4.5
@@ -421,9 +422,10 @@ static void fish() {  // S4.5
   press(g, true); CHECK(g.casts == 3 && g.caught == 0);  // too early: nothing lost
   g.sound = Sound::None; until_bite(g); CHECK(g.sound == Sound::Bite);
   Game still = g; still.bite = 0; for (int y : {0, 80}) CHECK(part(pic(g), 0, y, W, 55) != part(pic(still), 0, y, W, 55));  // the bubble, the bobber
-  const float h = g.hunger; press(g, true); CHECK(g.caught == 1 && g.haul && g.haul_t > 0 && g.trophies && g.hunger < h && g.casts == 2);
-  until_bite(g); run(g, {}, 2.2f); CHECK(g.caught == 1 && g.casts == 1);  // it got away
-  until_bite(g); press(g, true); CHECK(g.caught == 2 && g.casts == 0); run(g, {}, 3); CHECK(!fishing(g) && g.haul_t == 0);
+  const float h = g.hunger; press(g, true); press(g, true); CHECK(g.pulls == 1 && g.caught == 0);  // one heave at a time
+  heave(g, 2); CHECK(g.caught == 1 && g.haul && g.haul_t > 0 && g.trophies && g.hunger < h && g.casts == 2);
+  until_bite(g); run(g, {}, 19.5f); CHECK(g.bite > 0 && g.lost == 0); run(g, {}, .7f); CHECK(g.caught == 1 && g.casts == 1 && g.lost > 0);  // it got away, he sits down
+  until_bite(g); heave(g, 3); CHECK(g.caught == 2 && g.casts == 0); run(g, {}, 3); CHECK(!fishing(g) && g.haul_t == 0);
   // from home, through the door
   g = island(); g.inside = true; g.x = g.goal = STOVE; go(g, Go::Fish); run(g, {}, 20); CHECK(fishing(g));
   // either other button stops, and does nothing else
@@ -435,7 +437,7 @@ static void fish() {  // S4.5
   // he eats first, then goes back
   g = at_pond(); g.hunger = 50; g.apples[0] = {POND + 60, 108, true}; run(g, {}, 7); CHECK(!g.apples[0].on && fishing(g));
   // better fish with a better island, never one too good for it
-  auto kinds = [](uint16_t finds) { int all = 0; for (int k = 0; k < 150; k++) { Game p = at_pond(); p.rng = k * 7919 + 1; p.finds = finds; p.bite = 1; press(p, true); all |= p.trophies; } return all; };
+  auto kinds = [](uint16_t finds) { int all = 0; for (int k = 0; k < 150; k++) { Game p = at_pond(); p.rng = k * 7919 + 1; p.finds = finds; p.bite = 9; heave(p, 3); all |= p.trophies; } return all; };
   CHECK(kinds(0) == 3 && kinds(3) == 7 && kinds(0x1f) == 15 && kinds(0xfff) == 15);
   // practice: quicker bites
   auto wait = [](uint16_t caught) { float all = 0; for (int k = 0; k < 200; k++) { Game p = at_pond(); p.rng = k * 7919 + 1; p.caught = caught; p.bite = .01f; update(p, {}, .05f); all += p.line; } return all; };
