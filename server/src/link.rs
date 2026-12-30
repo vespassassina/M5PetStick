@@ -66,6 +66,10 @@ fn waiting(app: &App, id: i64, turn: &mut Turn, out: &mut Vec<Value>) -> Res<()>
         m.as_object_mut().map(|o| o.remove("at"));
         out.push(m);
     }
+    if home.get("come")?.is_some() {
+        out.push(json!({ "type": "come" }));
+        home.set("come", None)?;
+    }
     if home.get("restore")?.is_some() && !turn.restoring {
         turn.restoring = true;
         turn.save = Some("before restore");
@@ -83,6 +87,7 @@ fn heard(app: &App, id: i64, turn: &mut Turn, m: &Value) -> Res<Vec<Value>> {
             let name = word(&m["name"], 16);
             home.saw(number(&m["id"]).max(0), number(&m["gen"]).clamp(0, 10_000), &name, &word(&m["stage"], 16), m)?;
             app.name_home(id, &name)?;
+            crate::channels::battery(app, id, &m["battery"]);
             // A change made on the stick after the one on the page wins.
             if let Some(set) = home.get("set")? {
                 let at = serde_json::from_str::<Value>(&set)?["at"].as_i64().unwrap_or(0);
@@ -110,6 +115,7 @@ fn heard(app: &App, id: i64, turn: &mut Turn, m: &Value) -> Res<Vec<Value>> {
             let ago = number(&m["data"]["ago"]).clamp(0, 30 * 86400);
             home.add_news(now() - ago, 0, what.trim_start_matches("pet_"), "", "", 0, "")?;
             agent::tell(app, id, &what, ago);
+            crate::channels::event(app, id, &what, ago);
         }
         "shot" => {
             let (seq, sum) = (number(&m["seq"]) as u32, number(&m["sum"]) as u32);
@@ -169,7 +175,10 @@ fn piece(app: &App, id: i64, turn: &mut Turn, b: &[u8]) -> Res<Option<Value>> {
     if pixels.len() < SHOT_BYTES {
         return Ok(None);
     }
-    app.home(id)?.add_shot(shot, pixels)?;
+    let picture = app.home(id)?.add_shot(shot, pixels)?;
+    if picture > 0 {
+        crate::channels::shot(app, id, picture, shot.who);
+    }
     turn.shot = None;
     Ok(Some(json!({ "type": "have", "seq": seq })))
 }

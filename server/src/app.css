@@ -30,3 +30,6 @@ select.input { appearance: auto; }
 @keyframes pan { from { transform: scale(1); } to { transform: scale(1.08) translateX(2%); } }
 @media (prefers-reduced-motion: reduce) { .show img { animation: none; } }
 .whole { white-space: nowrap; }
+.ticks, .hours { flex-basis: 100%; }
+.ticks { display: grid; gap: var(--space-1); }
+.hours .input { width: 6rem; }

@@ -177,6 +177,21 @@ By hand, if it can not be found:
 2. On the stick, open setup (hold A 3 s).
 3. In the AgentChan field type `HOST:8095`, and the code under Desk code. Save.
 
+### Let him write to you
+
+Off until you add a way. On the pet's page open **Telling you**, pick one, press **Test**, and tick what you want to hear.
+
+| Way | What you need |
+|---|---|
+| Telegram | A bot from [BotFather](https://t.me/BotFather), one for each pet. Paste its token, then press Start in the chat. The bot answers with a code: type it on the same page |
+| ntfy | The ntfy app. Subscribe to the topic the Hub makes. On ntfy.sh anyone who knows the topic can read it |
+| Email | A mail account. Type it once in **System**, Channels |
+| Discord | A webhook of a channel. All in that channel see it |
+
+At most three messages a day for each chat, none from 22:00 to 08:00. On Telegram you can write `how are you`, `picture`, `where are you`, `come home`, `hush`.
+
+Keys are never shown again and are not in backups. After a lost disk, System lists what to type again.
+
 ## If it goes wrong
 
 | What you see | Try |

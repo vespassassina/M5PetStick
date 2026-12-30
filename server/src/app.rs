@@ -48,6 +48,7 @@ struct Inner {
     sessions: Mutex<HashSet<String>>,
     wrong: Mutex<Vec<i64>>,
     agent: Agent,
+    channels: crate::channels::State,
 }
 
 #[derive(Clone)]
@@ -74,7 +75,7 @@ fn hash(token: &str) -> String {
 impl App {
     pub fn open(dir: &Path, zone: chrono_tz::Tz) -> Res<App> {
         std::fs::create_dir_all(dir.join("homes"))?;
-        let shared = open_db(&dir.join("shared.db"), SHARED)?;
+        let shared = open_db(&dir.join("shared.db"), &[SHARED, crate::channels::SCHEMA].concat())?;
         Ok(App(Arc::new(Inner {
             dir: dir.to_path_buf(),
             zone,
@@ -83,6 +84,7 @@ impl App {
             sessions: Default::default(),
             wrong: Default::default(),
             agent: Default::default(),
+            channels: Default::default(),
         })))
     }
 
@@ -90,11 +92,15 @@ impl App {
         &self.0.agent
     }
 
+    pub(crate) fn channels(&self) -> &crate::channels::State {
+        &self.0.channels
+    }
+
     pub fn dir(&self) -> &Path {
         &self.0.dir
     }
 
-    fn db(&self) -> MutexGuard<'_, Connection> {
+    pub(crate) fn db(&self) -> MutexGuard<'_, Connection> {
         lock(&self.0.shared)
     }
 
@@ -208,6 +214,7 @@ impl App {
         }
         self.db().execute("DELETE FROM codes WHERE home=?", [id])?;
         self.db().execute("DELETE FROM homes WHERE id=?", [id])?;
+        crate::channels::forget(self, id)?;
         std::fs::remove_dir_all(self.home_dir(id))?;
         Ok(())
     }

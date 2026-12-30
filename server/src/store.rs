@@ -188,13 +188,19 @@ impl Home {
         Ok(rows)
     }
 
+    /// What people wrote to him, gone for good.
+    pub fn forget_written(&self) -> Res<()> {
+        self.db.execute("DELETE FROM news WHERE what='wrote'", [])?;
+        Ok(())
+    }
+
     pub fn has_shot(&self, seq: u32, sum: u32) -> Res<bool> {
         let n: i64 = self.db.query_row("SELECT COUNT(*) FROM shots WHERE seq=? AND sum=?", [seq, sum], |r| r.get(0))?;
         Ok(n > 0)
     }
 
     /// Pixels as the stick holds them: RGB565, low byte first.
-    pub fn add_shot(&mut self, s: &Shot, pixels: &[u8]) -> Res<()> {
+    pub fn add_shot(&mut self, s: &Shot, pixels: &[u8]) -> Res<i64> {
         if pixels.len() != SHOT_BYTES {
             return Err("a picture of the wrong size".into());
         }
@@ -219,7 +225,7 @@ impl Home {
         enc.set_depth(png::BitDepth::Eight);
         enc.write_header()?.write_image_data(&rgb)?;
         tx.commit()?;
-        Ok(())
+        Ok(id)
     }
 
     /// Newest first, without the deleted ones. `album`: adventures, friends, discoveries, or none for all.

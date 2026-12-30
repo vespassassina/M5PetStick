@@ -209,7 +209,7 @@ void feast(Game &g) {
   g.feast = true;  // what he was on his way to do waits
   g.wedding = false;
   g.doing = g.dance = g.hobby_t = 0;
-  note(g, Moment::Grew);
+  note(g, Moment::Party);
   g.touched = true;
   say(g, Sound::Dance);
 }
@@ -220,6 +220,12 @@ void feast_over(Game &g) {
   add(g.love, -20);
   g.heart = 1.5f;
   g.touched = true;
+}
+
+static void big_day(Game &g, Moment m) {  // a party with a reason: that is what is told
+  feast(g);
+  g.moments &= uint16_t(~(1 << int(Moment::Party)));
+  note(g, m);
 }
 
 // Love
@@ -248,7 +254,7 @@ static void marry(Game &g) {
   for (int i = 0; i < FRIENDS; i++) if (g.l.friends[i] == g.l.sweet) { g.l.friends[i] = NOBODY; g.l.close[i] = 0; }  // he lives here now
   g.guest = 0;
   gather(g);
-  feast(g);
+  big_day(g, Moment::Wed);
   g.wedding = true;
 }
 void family(Game &g, bool quiet) {
@@ -270,7 +276,7 @@ void family(Game &g, bool quiet) {
   if (young(g) > g.young && !quiet) {
     g.greet = 2;
     say(g, Sound::Egg);
-    note(g, Moment::Hatched);
+    note(g, Moment::Baby);
     g.young = uint8_t(young(g));
   }
 }
@@ -414,7 +420,7 @@ void celebrate(Game &g) {
   if (now == Elder) g.l.ship = 1;
   g.l.stage = uint8_t(now);
   if (g.inside) g.seen = uint8_t(home_level(g));  // one party for both
-  feast(g);
+  big_day(g, Moment::Grew);
 }
 
 void lay(Game &g) {
@@ -434,6 +440,7 @@ void leave(Game &g) {
   n.wasC = g.wasC;
   n.kept = g.kept;
   n.seen = g.seen;
+  n.moments = uint16_t(g.moments | 1 << int(Moment::Space));  // told after he is gone
   n.trophies = g.trophies;
   n.finds = g.finds;
   n.heard = g.heard;

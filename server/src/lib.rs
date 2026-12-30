@@ -1,5 +1,6 @@
 pub mod agent;
 mod app;
+pub mod channels;
 pub mod discover;
 mod html;
 mod link;
@@ -33,6 +34,8 @@ pub fn router(app: App) -> Router {
         .route("/system/full-backup", get(system::full_backup))
         .route("/h/{slug}", get(system::home))
         .route("/h/{slug}/export/{gen}", get(system::export))
+        .route("/h/{slug}/tell", post(channels::page::tell))
+        .route("/system/channels", get(channels::page::system).post(channels::page::set_system))
         .route("/h/{slug}/{action}", post(system::act))
         .with_state(app)
 }

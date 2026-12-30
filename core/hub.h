@@ -26,7 +26,7 @@ struct Stick { int battery; const char *fw; const Settings *s; long cfg_age; }; 
 int pet_json(const Game &g, const Stick &k, char *out, size_t cap);  // 0: there is no one yet
 
 struct HubMsg {
-  enum Kind : uint8_t { Other, Hello, WantSave, WantShot, Got, Have, Set, Load } kind = Other;
+  enum Kind : uint8_t { Other, Hello, WantSave, WantShot, Got, Have, Set, Load, Come } kind = Other;
   uint32_t n = 0;                                       // seq or n
   int bright = -1, sound = -1, sleep = -1, claude = -1, weather = -1, clock = -1;  // -1: not sent
   uint8_t data[SAVE_SIZE] = {};

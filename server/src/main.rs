@@ -1,6 +1,6 @@
 //! PetStick's server: DATA (folder, /data), PORT (8095), TZ (Europe/Rome).
 
-use petstick::{agent, discover, router, App, Res};
+use petstick::{agent, channels, discover, router, App, Res};
 
 /// Looks each hour, writes once a day.
 async fn nightly(app: App, into: std::path::PathBuf) {
@@ -9,11 +9,14 @@ async fn nightly(app: App, into: std::path::PathBuf) {
         hour.tick().await;
         let (a, to) = (app.clone(), into.clone());
         let day = app.local(petstick::now()).format("%Y-%m-%d").to_string();
-        match tokio::task::spawn_blocking(move || a.nightly(&to, &day).map_err(|e| e.to_string())).await {
-            Ok(Err(e)) => eprintln!("petstick: nightly backup failed: {e}"),
-            Err(e) => eprintln!("petstick: nightly backup failed: {e}"),
-            Ok(Ok(())) => {}
+        let done = match tokio::task::spawn_blocking(move || a.nightly(&to, &day).map_err(|e| e.to_string())).await {
+            Ok(r) => r,
+            Err(e) => Err(e.to_string()),
+        };
+        if let Err(e) = &done {
+            eprintln!("petstick: nightly backup failed: {e}");
         }
+        channels::backup(&app, done.is_ok(), petstick::now());
     }
 }
 
@@ -23,6 +26,7 @@ async fn main() -> Res<()> {
     let zone = var("TZ", "Europe/Rome").parse().unwrap_or(chrono_tz::Europe::Rome);
     let app = App::open(var("DATA", "/data").as_ref(), zone)?;
     tokio::spawn(agent::run(app.clone()));
+    tokio::spawn(channels::run(app.clone()));
     let backups = std::path::PathBuf::from(var("PETSTICK_BACKUPS", "/backups"));
     if backups.is_dir() {
         tokio::spawn(nightly(app.clone(), backups));

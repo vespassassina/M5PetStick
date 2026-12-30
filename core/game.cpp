@@ -156,6 +156,13 @@ void inner::put(Game &g, bool inside, float x) {  // he is there now, no walking
 
 bool asking(const Game &g) { return g.trip > 0 && g.place == NOWHERE && !g.early && g.span - g.trip > 4; }
 
+bool call_home(Game &g) {
+  if (g.trip <= 0 || g.early) return false;
+  g.early = g.touched = true;
+  g.trip = std::min(g.trip, 15.f);
+  return true;
+}
+
 static void sail(Game &g, bool air) {
   int order[] = {0, 1, 2, 3, 4, 5, 6, 7}, n = 0;
   static_assert(CITIES == 8 && NOWHERE == 4);
@@ -650,8 +657,7 @@ static void sea_update(Game &g, const Input &in, float dt, bool night, bool a, b
     g.tools = 3;
   } else if (a && g.tools > 0) {
     g.tools = 0;
-    g.early = g.touched = true;
-    g.trip = std::min(g.trip, 15.f);
+    call_home(g);
   } else if (a && in.mail && !was) {
     open_mail(g);
   } else if (a && !night && in_town(g)) {

@@ -1,5 +1,14 @@
 # Decisions
 
+- 2026-12-30: He writes to you (Sprint 24): Telegram, ntfy, mail and Discord;
+  you write back on Telegram. New dependencies: lettre for mail, reqwest's
+  multipart for pictures. The limit of three a day counts per pet, channel and
+  chat. Keys live in `channels.json`, readable by the server only, and are not
+  in backups. A message cut off by a restart is not sent again. Not built yet:
+  browser pings (need HTTPS), disk full, a dead key and AI limit notices,
+  birthdays and love, this-or-that answers (Sprint 22), free talk by AI, and
+  Slack, Signal, WhatsApp, SMS and speakers. Not tried against the real
+  services, only against fakes.
 - 2026-12-30: Pets have tastes, habits and can be taught. Tastes and habits come
   from the pet number, so they need no saving and never change. Disliked things
   give nothing but never take anything away. Save format V8 holds what he was

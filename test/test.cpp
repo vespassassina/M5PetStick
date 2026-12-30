@@ -621,6 +621,19 @@ static void moments() {  // S5.4
   g = island(); g.moments = 0; run(g, {}, 5); CHECK(!g.moments); g.life = 8 * 86400; g.seen = 3; run(g, {}, 5); CHECK(told(g, Moment::Grew));
   g = island(); g.moments = 0; g.life = 90000; g.inside = true; g.x = g.goal = 200; run(g, {}, 2); CHECK(told(g, Moment::Grew));
 }
+static void big_days() {  // S24: what the phone hears of
+  Game g = island(); g.moments = 0; g.l.sweet = 3; g.l.dates = DATES; family(g, false);
+  CHECK(told(g, Moment::Wed) && !told(g, Moment::Party) && !told(g, Moment::Grew));
+  g.moments = 0; g.life += 20 * 86400; g.today += 20; family(g, false);
+  CHECK(told(g, Moment::Baby) && !told(g, Moment::Hatched));
+  g = island(); g.moments = 0; leave(g); CHECK(told(g, Moment::Space));
+  g = island(); CHECK(!call_home(g));
+  go(g, Go::Boat); run(g, {}, 40); CHECK(g.trip > 30 && call_home(g) && g.early && g.trip <= 15 && !call_home(g));
+  HubMsg m; const char *c = "{\"type\":\"come\"}"; CHECK(read_hub(c, strlen(c), m) && m.kind == HubMsg::Come);
+  Input eve; eve.now.y = 2026; eve.now.mo = 12; eve.now.d = 31; eve.hour = 20; g = island(); g.moments = 0; run(g, eve, 2); CHECK(told(g, Moment::Party));
+  char out[120];
+  for (int i = 0; i < int(Moment::Count); i++) CHECK(event_json(i, 5, out, sizeof out) > 0);
+}
 static void mail() {  // S5.3
   std::string five(MAIL - 1, 'x'); Input none, i; i.mail = "Hi there"; i.unread = 1;
   Game g = island(); g.sound = Sound::None; g.talk = 0; auto calm = pic(g); update(g, i, .05f); CHECK(g.sound == Sound::Mail && g.heard == 1);
@@ -1070,7 +1083,7 @@ static void family() {  // S9.5, S9.6
   g = married(14); CHECK(g.l.wed == 15); const Game wed = g; g.life += 86400 * 1.5; run(g, i, 1); CHECK(g.l.kids == 0); g.life += 86400 * .6; g.touched = false; run(g, i, 1);
   CHECK(g.l.kids == 1 && g.l.kid_day[0] == 17 && kid_age(g, 0) == -1 && young(g) == 0 && g.touched);
   const Kin k0 = g.l.kid[0]; CHECK((k0 / COATS == g.species && k0 % COATS == 9 % COATS) || (k0 / COATS == 9 / COATS && k0 % COATS == g.l.coat));
-  g.life += 86400; g.moments = 0; run(g, i, 1); CHECK(young(g) == 1 && kid_age(g, 0) == 0 && g.moments & 1 << int(Moment::Hatched) && g.greet > 0);
+  g.life += 86400; g.moments = 0; run(g, i, 1); CHECK(young(g) == 1 && kid_age(g, 0) == 0 && g.moments & 1 << int(Moment::Baby) && g.greet > 0);
   g.greet = 0; g.moments = 0; run(g, i, 2); CHECK(g.moments == 0 && g.greet == 0);  // once
   g = wed; elapse(g, 86400 * 20.f, 14); CHECK(g.l.kids == 3 && young(g) == 3 && g.l.kid_day[0] == 17 && g.l.kid_day[1] == 20 && g.l.kid_day[2] == 23); elapse(g, 86400 * 9.f, 14); CHECK(g.l.kids == 3);
   bool shape[2] = {}; for (int k = 0; k < 30; k++) { g = wed; g.rng = 1 + k * 7919; elapse(g, 86400 * 3.f, 14); shape[g.l.kid[0] / COATS == g.species] = true; } CHECK(shape[0] && shape[1]);
@@ -1319,7 +1332,7 @@ static void saving_habits() {  // S7.7
 }
 int main() {
   claude(); colleague();
-  brain(); paging(); box(); moments(); mail(); visit();
+  brain(); paging(); box(); moments(); big_days(); mail(); visit();
   eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));

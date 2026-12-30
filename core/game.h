@@ -26,7 +26,7 @@ enum class Sky : uint8_t { Clear, Clouds, Overcast, Fog, Rain, Snow, Storm };
 enum class Link : uint8_t { None, Busy, Ok, Bad };  // to your Wi-Fi
 enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lonely, Chat, Night, Hello, Gift, Dance, Ask, Bite, Mail, Launch, Snap, Burp, Count };
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
-enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Count };  // what a friend hears of
+enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Wed, Baby, Party, Space, Count };  // what a friend hears of
 enum class Emote : uint8_t { None, Shades, Love, Star, Laugh, Wow, Angry, Tear, Sweat, Music, Question, Idea, Stuffed, Count };
 constexpr int SAYS = 16, EVENTS = 16;  // letters he can say at once; kinds of Event, see emote.h
 constexpr float COOL = 3.5f;           // seconds with the glasses on
@@ -169,7 +169,7 @@ struct Game {
   bool touched = false;       // something worth saving happened
   bool clock_set = false;
   bool mail_read = false;     // the oldest one, to the end
-  uint8_t moments = 0;        // a bit for each Moment
+  uint16_t moments = 0;       // a bit for each Moment
   uint16_t news = 0;          // a bit for each Event, for the diary
   // For the device to set
   bool invited = false;       // the robot wants to come: when he has time
@@ -211,5 +211,6 @@ float liking(const Game &g, Act a);              // 1: as likely as any other
 void seed_traits(Game &g);
 int season(int month, bool south);               // 0 winter, 1 spring, 2 summer, 3 autumn
 float wind(const Input &in);                     // 0..1
+bool call_home(Game &g);                          // back from a trip early; false: he is not on one
 int age(const Game &g);                          // 0 small, 1 young, 2 grown
 void render(const Game &g, const Input &in, uint16_t *fb);  // RGB565, W*H
