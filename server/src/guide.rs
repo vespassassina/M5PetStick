@@ -40,7 +40,7 @@ const TOOLS: [(Entry, &[Entry]); 3] = [
 ];
 
 /// The bottom button, in the order of `Go` in `core/game.h`, from 1.
-const TOGETHER: [Entry; 16] = [
+const TOGETHER: [Entry; 17] = [
     ("House", "Go in, or come out."),
     ("Boat", "He sails off and brings something back."),
     ("Dance", "A few steps, and boredom goes."),
@@ -57,6 +57,7 @@ const TOGETHER: [Entry; 16] = [
     ("Trip", "To a city far away, and a postcard."),
     ("Rocket", "Off to space."),
     ("Album", "The pictures you have of him."),
+    ("Holiday", "Days away in the Alps, Sardinia or Italy."),
 ];
 
 /// Before a stick has said what he has: what every pet starts with.

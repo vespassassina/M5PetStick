@@ -280,4 +280,20 @@ int main() {
       if (tree::depth(i) == 2) g.tree.twig[g.tree.n++] = {uint8_t(i), 40, uint16_t(1 << 14 | 2)};
     shot(g, day, much ? "tree-grown" : "tree-born"); shot(g, night, much ? "tree-grown-night" : "tree-born-night");
   }
+  // Sprint 22: long trips — every place day and night (TR8), plus transit & choice
+  for (int pl = 0; pl < journey::PLACES; pl++) {
+    const char *slug = journey::place_def(pl).id;
+    g = at(1, 360); g.id = 77; g.life = 15 * 86400; g.l.stage = Grown; tree::born(g);
+    Input jday = day; jday.hour = 9;
+    journey::start(g, jday, pl, 5);
+    g.fade = 0;
+    g.journey.elapsed = 1 * 3600;  // transit window seat
+    shot(g, jday, (std::string("trip-") + slug + "-transit").c_str());
+    g.journey.elapsed = 24 * 3600 + 2 * 3600;  // day 1, 11:00 activity
+    shot(g, jday, (std::string("trip-") + slug + "-day").c_str());
+    g.journey.elapsed = 24 * 3600 + 11 * 3600;  // day 1, 20:00 evening/dusk
+    shot(g, night, (std::string("trip-") + slug + "-eve").c_str());
+    g.journey.elapsed = 24 * 3600 + 14 * 3600;  // day 1, 23:00 night hotel sleep
+    shot(g, night, (std::string("trip-") + slug + "-night").c_str());
+  }
 }

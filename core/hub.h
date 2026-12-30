@@ -15,7 +15,7 @@ constexpr long TALE_EVERY = 5 * 60;  // seconds: the same kind again
 struct Entry { uint32_t n, at; uint8_t kind, place; char line[SAYS + 1]; };  // at: rtc seconds, 0 unknown
 struct Diary { uint8_t version = 1, count = 0; uint32_t next = 1; Entry e[TALES] = {}; };  // waits for the server, oldest first
 bool valid(const Diary &d);
-struct Tells { bool seen = false, asleep = false, away = false, company = false; uint32_t last[int(Tale::Count)] = {}; };
+struct Tells { bool seen = false, asleep = false, away = false, company = false, on_journey = false; uint8_t journey_place = 0; uint32_t last[int(Tale::Count)] = {}; };
 
 // Reads and clears g.news and notes what changed. now: rtc seconds. true: the diary grew.
 bool diary_watch(Diary &d, Tells &t, Game &g, uint32_t now);

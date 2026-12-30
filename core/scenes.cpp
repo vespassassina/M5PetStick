@@ -21,6 +21,13 @@ void go_icon(Canvas &c, Go what, int x, int y) {
       c.rect(x - 8, y - 7, 13, 14, C(0xc9c2b4)); c.rect(x - 4, y - 5, 13, 14, WHITE);
       c.rect(x - 2, y - 3, 9, 8, C(0x8bd3f7)); c.rect(x - 2, y + 2, 9, 3, C(0x68b946)); c.rect(x + 3, y - 2, 3, 3, YELLOW);
       break;
+    case Go::Holiday:  // a little globe (long trips)
+      c.oval(x, y - 1, 7, 7, C(0x3a9bd9));
+      c.oval(x - 2, y - 3, 3, 2, C(0x5ec250));
+      c.oval(x + 2, y + 1, 3, 3, C(0x5ec250));
+      c.rect(x - 3, y + 6, 7, 1, YELLOW);
+      c.rect(x - 1, y + 5, 3, 2, YELLOW);
+      break;
     default: fun_icon(c, what, x, y); break;
   }
 }

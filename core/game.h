@@ -5,6 +5,7 @@
 #include "life.h"
 #include "song.h"
 #include "tree.h"
+#include "journey.h"
 constexpr int W = 240, H = 135, WORLD = 720, MAX_APPLES = 4;
 constexpr int ROOM = 480;  // indoors, and where he stands there
 constexpr float DOOR = 40, SOFA = 122, FIRE = 196, SHELF = 288, STOVE = 352, BED = 430, HUT = 286;  // HUT: the door from outside
@@ -16,7 +17,7 @@ constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places:
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail, Album };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Count };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 // Small shows when all is well. The first four are for you: he knows you are there.
 enum class Aside : uint8_t { None, Wave, Knock, Breath, Peek, Butterfly, Sneeze, Dizzy, Camera, Selfie };
@@ -164,6 +165,9 @@ struct Game {
   bool wasA = false, wasB = false, wasC = false;
   uint32_t rng = 12345;
   tree::Tree tree;    // who he is
+  journey::Trip journey;
+  journey::Album trip_album;
+  float glow_t = 0;   // seconds left of post-trip tan or red nose
   uint8_t sky_was = 255;  // the weather he last saw
   bool solo = false;  // fishing by himself: nothing gets away
   uint32_t id = 0;  // the pet's own number; 0 until he hatched

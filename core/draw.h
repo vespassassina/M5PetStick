@@ -87,6 +87,7 @@ void landmark(Canvas &c, int city, int x, int y, int high, bool n, float t);  //
 void souvenir(Canvas &c, int city, int x, int y);
 void ground(Canvas &c, int city, bool n);  // what the city stands on
 void abroad(Canvas &c, const Game &g, const Input &in);
+void holiday(Canvas &c, const Game &g, const Input &in);
 void which_way(Canvas &c, const Game &g, bool n);
 
 // family.cpp

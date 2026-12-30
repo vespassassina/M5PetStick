@@ -46,3 +46,19 @@ async fn pictures_have_a_page_of_their_own() {
     assert!(!none.contains("/p/pip/pic/1") || none.contains("album=friends"));
     assert_eq!(reqwest::get(s.url("/p/nobody/pics")).await.unwrap().status(), 404);
 }
+
+#[tokio::test]
+async fn long_trips_appear_in_the_diary() {
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    hello(&mut ws, "pip").await;
+    let home = s.app.home(s.app.homes().unwrap()[0].id).unwrap();
+    home.add_news(DAY, 0, "place", "back from alps", "alps", 0, "").unwrap();
+    home.add_news(DAY - 86400, 0, "place", "back from sardinia", "sardinia", 0, "").unwrap();
+    home.add_news(DAY - 2 * 86400, 0, "place", "back from italy", "italy", 0, "").unwrap();
+    let page = get(&s, "/p/pip").await;
+    for expected in ["the Alps", "My nose is still red", "Sardinia", "Rome and Pisa", "leaning towers"] {
+        assert!(page.contains(expected), "{expected} missing from diary");
+    }
+}

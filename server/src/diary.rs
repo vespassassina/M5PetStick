@@ -23,6 +23,9 @@ fn place(p: &str) -> Option<(&'static str, &'static str)> {
         "volcano" => ("the volcano", "Warm feet all day."),
         "jungle" => ("the jungle", "Something up a tree laughed at me."),
         "ice" => ("the ice", "I slid further than I meant to."),
+        "alps" => ("the Alps", "So much snow. My nose is still red."),
+        "sardinia" => ("Sardinia", "Clear blue water and warm sand."),
+        "italy" => ("Rome and Pisa", "Old stones, leaning towers and very good pizza."),
         _ => return None,
     })
 }
