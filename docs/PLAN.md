@@ -89,8 +89,9 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [ ] **Sprint 21: who he is.** Tastes, skills, a mind of his own, and the tree on his blog. Spec in [specs/personality.md](specs/personality.md). The tree page needs 13.
 - [ ] **Sprint 22: long trips.** Days in the Alps, Sardinia, Rome and Pisa, with pictures. Spec in [specs/trips.md](specs/trips.md). Needs 21.
 - [ ] **Sprint 23: out in the world.** Real Instagram if you turn it on, drafts for Reddit. Needs 13, 14 and 21.
+- [ ] **Sprint 24: he writes to you.** Postcards and big days on your phone, by Telegram, ntfy, mail or Discord, and you can write back. Browser later, it needs HTTPS. Needs 13.
 
-Suggested order: 13, 21, 22, 10, 16, 14, 23, 17, 15, 18, 19, 20.
+Suggested order: 13, 24, 21, 22, 10, 16, 14, 23, 17, 15, 18, 19, 20.
 
 ## Later
 Blow and clap, visits between two sticks.
@@ -105,4 +106,6 @@ Blow and clap, visits between two sticks.
 | Save change loses the pet | Migration test with a real v1 save; NVS partition stays where it is |
 | Too many features | Five pillars, one sprint at a time |
 | AI costs money or says odd things | Off by default, a limit a day, a fixed list, checked on the stick |
+| Pings turn into nagging | Three a day, quiet at night, never hunger or guilt, one switch for all |
+| Someone else writes to him | Only people let in by a code; words can not change settings, spend or delete |
 | Posts say something about you | Off by default, ask first, a tested filter, his own account |

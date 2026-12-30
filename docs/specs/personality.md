@@ -48,7 +48,7 @@ At birth: five temper values, two likes, one dislike, one thing he wonders about
 - Children: each limb from one parent or the other, with one surprise.
 
 ## Seeing it
-On the server, a page: a drawn tree, seed at the bottom. Thick is strong. A like has a flower, a dislike a thorn. Touch a twig: what, since when, why, and the picture of that day if there is one. A slider plays his life from seed to today. Pets in space keep theirs, and two can stand side by side.
+On the server, a page: a drawn tree, seed at the bottom. Thick is strong. A like has a flower, a dislike a thorn. Touch a twig: what, since when, why, and the picture of that day if there is one. A slider plays his life from seed to today: the server keeps his tree of each night for good. Pets in space keep theirs, and two can stand side by side.
 
 On the stick: a small tree in the garden with as many branches as he has **(A)**. No list, no numbers.
 

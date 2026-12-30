@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-30: Proposed: he can reach you, and you him, through channels copied
+  from AgentChan (Diego asked for Telegram, phone, browser, email, WhatsApp,
+  Discord and more). Telegram goes first: it is free, carries pictures, and
+  works both ways with no door to the outside. Each pet has his own bot; mail,
+  ntfy and the like are shared. WhatsApp goes last: it bills, and lets a
+  business write first only with an approved text. Browser pings wait for HTTPS.
+  Never hunger or guilt, three a day, quiet at night. Channel keys stay out of
+  backups. The tree of each night is kept for good, or the slider would forget
+  all but the last 30 days.
+
 - 2026-12-30: The pet server opens on a Hub and holds many pets (Diego). Each is
   fully apart; they share providers, keys and basics only. How: one folder and
   one database per stick, and the stick's own pass says which. A name in a
