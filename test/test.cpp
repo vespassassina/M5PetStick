@@ -1878,6 +1878,31 @@ static void power_seasons_and_offline() {
   welcome(g, 3 * 3600.f, 14);
   CHECK(g.emote_t > 0);
 }
+static void maker_item() {  // SV9: custom hat, toy, or furniture from the Maker renders on the stick
+  Game g = island();
+  auto bare = pic(g);
+  HubMsg m;
+  const char *hat = R"({"type":"made","k":1,"w":4,"h":4,"px":"1111122111111111"})";
+  CHECK(read_hub(hat, strlen(hat), m) && m.kind == HubMsg::Made && m.made_k == 1 && m.made_w == 4 && m.made_h == 4);
+  CHECK(apply_made(g, m) && g.made.kind == 1 && g.made_dirty);
+  CHECK(pic(g) != bare);  // hat visibly drawn on his head
+  // Toy (kind=2) outdoors and Furniture (kind=3) indoors
+  g.x = 320; auto bare_out = pic(g);
+  const char *toy = R"({"type":"made","k":2,"w":4,"h":4,"px":"2222211221122222"})";
+  CHECK(read_hub(toy, strlen(toy), m) && apply_made(g, m));
+  CHECK(pic(g) != bare_out);
+  g.inside = true; g.x = 110; g.made = {}; auto bare_in = pic(g);
+  const char *furn = R"({"type":"made","k":3,"w":4,"h":4,"px":"6666622660066006"})";
+  CHECK(read_hub(furn, strlen(furn), m) && apply_made(g, m));
+  CHECK(pic(g) != bare_in);
+  // Reject bad dimensions, kinds, and pixel chars
+  const char *bad_w = R"({"type":"made","k":1,"w":30,"h":4,"px":"1111"})";
+  CHECK(!read_hub(bad_w, strlen(bad_w), m));
+  const char *bad_k = R"({"type":"made","k":9,"w":4,"h":4,"px":"1111111111111111"})";
+  CHECK(!read_hub(bad_k, strlen(bad_k), m));
+  const char *bad_px = R"({"type":"made","k":1,"w":4,"h":4,"px":"1111111111111119"})";
+  CHECK(!read_hub(bad_px, strlen(bad_px), m));
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -1888,6 +1913,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item();
   puts("all tests passed");
 }

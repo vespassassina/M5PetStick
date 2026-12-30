@@ -168,14 +168,28 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
 bool read_hub(const char *p, size_t len, HubMsg &m) {
   m = HubMsg{};
   char type[8] = {}, act_s[12] = {}, sfx_s[12] = {};
-  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false;
-  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0;
+  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false;
+  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0;
   const bool ok = each(p, len, [&](const char *k, Scan &s) {
     if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
     if (!strcmp(k, "seq")) return has_seq = whole(s, seq);
     if (!strcmp(k, "n")) return has_n = whole(s, n);
     if (!strcmp(k, "v")) return has_v = whole(s, v);
     if (!strcmp(k, "save")) return has_save = whole(s, save);
+    if (!strcmp(k, "k")) { if (!whole(s, mk) || mk > 3) return false; m.made_k = uint8_t(mk); return true; }
+    if (!strcmp(k, "w")) { if (!whole(s, mw) || mw > 24) return false; m.made_w = uint8_t(mw); return true; }
+    if (!strcmp(k, "h")) { if (!whole(s, mh) || mh > 24) return false; m.made_h = uint8_t(mh); return true; }
+    if (!strcmp(k, "px")) {
+      if (!s.eat('"')) return false;
+      size_t c = 0;
+      for (; s.p < s.end && *s.p != '"'; s.p++, c++) {
+        if (*s.p < '0' || *s.p > '7' || c >= sizeof m.made_px) return false;
+        m.made_px[c] = uint8_t(*s.p - '0');
+      }
+      if (!s.eat('"') || c == 0) return false;
+      has_px = true;
+      return true;
+    }
     if (!strcmp(k, "do")) return s.text(act_s, sizeof act_s, cut);
     if (!strcmp(k, "emote")) { if (!whole(s, emo) || emo >= uint32_t(Emote::Count)) { bad_act = true; return false; } m.emote = uint8_t(emo); return true; }
     if (!strcmp(k, "say")) return s.text(m.say, sizeof m.say, cut);
@@ -223,8 +237,21 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     if (sf < 0) return false;
     m.sfx = uint8_t(sf);
     m.kind = HubMsg::Act;
+  } else if (!strcmp(type, "made") && has_px && m.made_k >= 1 && m.made_k <= 3 && m.made_w >= 4 && m.made_w <= 24 && m.made_h >= 4 && m.made_h <= 24) {
+    m.kind = HubMsg::Made;
   }
   return m.kind != HubMsg::Other;
+}
+
+bool apply_made(Game &g, const HubMsg &m) {
+  if (m.kind != HubMsg::Made) return false;
+  g.made.kind = m.made_k;
+  g.made.w = m.made_w;
+  g.made.h = m.made_h;
+  memcpy(g.made.px, m.made_px, sizeof g.made.px);
+  g.made_dirty = true;
+  g.heart = 2.f;
+  return true;
 }
 
 bool apply_act(Game &g, const HubMsg &m) {

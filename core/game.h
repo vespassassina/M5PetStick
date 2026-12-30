@@ -75,6 +75,7 @@ struct Input {
   uint8_t owner_mo = 0, owner_day = 0;  // owner's birthday (1..12, 1..31; 0 = unset)
 };
 struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; uint8_t kind = 0; };  // kind: which food; in: it lies indoors; thrown: by you, so he goes for it
+struct MadeThing { uint8_t kind = 0, w = 0, h = 0; uint8_t px[24 * 24] = {}; };  // Sprint 15: custom hat/toy/furniture from Maker
 struct Ball { float x, y, vx, vy, home; bool on, held; };
 // Five numbers, drawn when the egg opens; each makes one part of him and his world his own.
 // They come from his number (Game::id), so nothing more is saved. Without one all is as it was.
@@ -196,6 +197,8 @@ struct Game {
   char away_note[SAYS + 1] = {};  // highlight of what he did while the stick was off
   int8_t gift_box = -1;           // Sprint 12: wrapped gift item id sitting in front of him
   float gift_t = 0;               // seconds until he opens the gift box
+  MadeThing made;                 // Sprint 15: active Maker item (persisted in NVS "made")
+  bool made_dirty = false;
   uint8_t sky_was = 255;  // the weather he last saw
   bool solo = false;  // fishing by himself: nothing gets away
   uint32_t id = 0;  // the pet's own number; 0 until he hatched
