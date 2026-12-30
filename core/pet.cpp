@@ -1,4 +1,5 @@
 #include "draw.h"
+#include <cmath>
 // Who he is: eight kinds, four coats, six ages.
 namespace draw {
 static constexpr Look LOOKS[SPECIES] = {

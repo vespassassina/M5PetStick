@@ -1,4 +1,5 @@
 #include "draw.h"
+#include <cmath>
 // What makes a day: friends at the door, a party, his hobbies, his plane.
 namespace draw {
 static constexpr uint16_t GAY[5] = {C(0xff6fa8), YELLOW, C(0x55c4e8), C(0x69d84a), C(0xb98af0)};

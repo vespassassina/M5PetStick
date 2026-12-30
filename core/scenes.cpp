@@ -1,4 +1,5 @@
 #include "draw.h"
+#include <cmath>
 // Where he goes: the bottom button's pictures, school, space.
 namespace draw {
 void go_icon(Canvas &c, Go what, int x, int y) {

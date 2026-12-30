@@ -1,4 +1,5 @@
 #include "draw.h"
+#include <cmath>
 // The world he flies to: eight cities, what he brings home, and the way there.
 namespace draw {
 namespace {

@@ -1,5 +1,6 @@
 #include "inner.h"
 #include <algorithm>
+#include <cmath>
 using namespace inner;
 static constexpr float DAY = 86400;
 static constexpr int SUMS = 3;
