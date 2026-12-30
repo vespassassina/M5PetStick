@@ -471,6 +471,50 @@ static void place_draw(Canvas &c, const Game &g, const Input &in) {  // Sprint 1
   }
 }
 
+static void cave_draw(Canvas &c, const Game &g) {  // Sprint 19: top-down procedural cave
+  const cave::State &st = g.cave;
+  const cave::Room &rm = st.map.r[st.room];
+  c.rect(0, 0, W, H, INK);
+  const int oy = 7;  // 7px HUD bar on top
+  for (int y = 0; y < cave::GH; y++) {
+    for (int x = 0; x < cave::GW; x++) {
+      const int sx = x * 16, sy = oy + y * 16;
+      const uint8_t t = st.tiles[y][x];
+      c.rect(sx, sy, 16, 16, t == cave::Wall ? st.map.wall_col : st.map.floor_col);
+      if (t == cave::Block) {
+        c.rect(sx + 2, sy + 2, 12, 12, WOOD);
+        c.rect(sx + 4, sy + 4, 8, 8, st.map.accent_col);
+      } else if (t == cave::Key) {
+        c.oval(sx + 6, sy + 8, 3, 3, YELLOW);
+        c.rect(sx + 8, sy + 7, 6, 2, YELLOW);
+        c.rect(sx + 12, sy + 9, 2, 2, YELLOW);
+      } else if (t == cave::LockedDoor) {
+        c.rect(sx + 1, sy + 1, 14, 14, C(0x8a5a32));
+        c.rect(sx + 6, sy + 5, 4, 6, YELLOW);
+      } else if (t == cave::Chest) {
+        c.rect(sx + 2, sy + 4, 12, 9, C(0xc58a32));
+        c.rect(sx + 2, sy + 4, 12, 3, YELLOW);
+        c.rect(sx + 7, sy + 7, 2, 3, WHITE);
+      }
+    }
+  }
+  if (rm.flags & 1) {
+    const int hx = int(st.hopper_x), hy = oy + int(st.hopper_y) - (st.stun_t > 0 ? 0 : std::abs(int(4 * std::sin(g.t * 8))));
+    c.oval(hx, hy, 5, 4, st.stun_t > 0 ? C(0x8888aa) : RED);
+    c.rect(hx - 2, hy - 1, 1, 1, WHITE); c.rect(hx + 2, hy - 1, 1, 1, WHITE);
+  }
+  // Top-down pet + optional stick swing
+  const int px = int(st.px), py = oy + int(st.py);
+  const Look l = look(kin(g));
+  c.oval(px, py, 6, 6, l.body);
+  c.oval(px, py - 1, 3, 2, l.belly);
+  c.rect(px - 2, py - 1, 1, 2, INK); c.rect(px + 2, py - 1, 1, 2, INK);
+  if (st.swing_t > 0) c.rect(px + 6, py - 2, 9, 3, WOOD);
+  // Top HUD: room dots + key badge
+  for (int i = 0; i < st.map.rooms; i++) c.rect(6 + i * 8, 2, 5, 3, i == st.room ? YELLOW : C(0x4a5578));
+  if (st.has_key) c.rect(W - 14, 1, 10, 5, YELLOW);
+}
+
 void scene(Canvas &c, const Game &g, const Input &in) {
   if (g.scene == Scene::School) school(c, g);
   else if (g.scene == Scene::Fly) flight(c, g, in);
@@ -481,6 +525,7 @@ void scene(Canvas &c, const Game &g, const Input &in) {
   else if (g.scene == Scene::Ride) ride_draw(c, g, in);
   else if (g.scene == Scene::FriendHouse) friend_house_draw(c, g);
   else if (g.scene == Scene::Place) place_draw(c, g, in);
+  else if (g.scene == Scene::Cave) cave_draw(c, g);
   else space(c, g, in);
 }
 }  // namespace draw
