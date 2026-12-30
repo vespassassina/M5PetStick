@@ -1013,12 +1013,13 @@ void wipe(Canvas &c, float k, int x, int y) {  // black but for a circle, 0 shut
   }
 }
 
-void flat(Canvas &c, const Input &in) {  // a low battery
+void flat(Canvas &c, const Input &in) {  // a low battery, top-right corner
   if (in.battery >= 15) return;
-  c.rect(6, 6, 16, 9, WHITE);
-  c.rect(22, 9, 2, 3, WHITE);
-  c.rect(7, 7, 14, 7, NAVY);
-  c.rect(8, 8, 3, 5, RED);
+  const int x = W - 24;
+  c.rect(x, 6, 16, 9, WHITE);
+  c.rect(x + 16, 9, 2, 3, WHITE);
+  c.rect(x + 1, 7, 14, 7, NAVY);
+  c.rect(x + 2, 8, 3, 5, RED);
 }
 
 void water(Canvas &c, const Game &g, bool n) {
@@ -1288,7 +1289,36 @@ void island(Canvas &c, const Game &g, const Input &in) {
       case 3: heart(c, bx, by - 2); break;
     }
   }
-  if (!g.inside) falling(c, g, in, at, z);
+  if (!g.inside) {
+    const Festival fest = festival(g, in);
+    const int fx = sx(330);
+    if (fest == Festival::Christmas) {  // decorated tree
+      c.rect(fx - 2, 102, 5, 10, WOOD);
+      for (int t = 0; t < 3; t++) for (int i = 0; i < 12; i++) c.rect(fx - i, 70 + t * 9 + i, i * 2 + 1, 1, C(0x1f6e3c));
+      c.oval(fx, 68, 3, 3, YELLOW);
+      for (int i = 0; i < 4; i++) c.rect(fx - 6 + i * 4, 82 + (i % 2) * 10, 2, 2, (int(g.t * 3) + i) % 2 ? RED : YELLOW);
+    } else if (fest == Festival::Halloween) {  // glowing pumpkin
+      c.oval(fx, 106, 9, 7, C(0xff7a1a)); c.rect(fx - 1, 97, 3, 3, C(0x2f7a2f));
+      c.rect(fx - 4, 103, 2, 2, YELLOW); c.rect(fx + 3, 103, 2, 2, YELLOW); c.rect(fx - 3, 108, 7, 2, YELLOW);
+    } else if (fest == Festival::Easter) {  // painted eggs in grass
+      for (int i = 0; i < 3; i++) c.oval(fx - 12 + i * 12, 110, 4, 5, i == 0 ? C(0xff8fab) : i == 1 ? YELLOW : C(0x7ac3ef));
+    } else if (fest == Festival::SpringBreak) {  // cherry blossoms
+      for (int i = 0; i < 6; i++) c.oval(sx(300 + i * 20), 40 + (int(g.t * 14 + i * 17) % 68), 2, 2, C(0xffa6c9));
+    } else if (fest == Festival::BeachDay) {  // umbrella
+      c.rect(fx, 86, 2, 24, WHITE); c.oval(fx + 1, 86, 14, 5, RED); c.oval(fx + 1, 86, 6, 5, WHITE);
+    } else if (fest == Festival::Valentine) {
+      heart(c, fx, 82 - int(std::fabs(std::sin(g.t * 3)) * 10));
+    } else if (fest == Festival::NewYear) {  // fireworks
+      for (int i = 0; i < 6; i++) sparkle(c, fx - 24 + i * 10, 32 + (i % 3) * 14);
+    } else if (fest == Festival::Harvest) {
+      c.oval(fx, 106, 9, 5, C(0xd97b29)); c.oval(fx, 104, 7, 2, C(0xf5c842));
+    } else if (fest == Festival::PetBirthday || fest == Festival::OwnerBirthday) {  // cake & balloon
+      c.rect(fx - 8, 102, 17, 9, WHITE); c.rect(fx - 8, 102, 17, 3, C(0xff8fab));
+      c.rect(fx, 97, 2, 5, YELLOW); c.rect(fx, 95, 2, 2, RED);
+      balloon(c, fx + 18, 82 + int(3 * std::sin(g.t * 3)));
+    }
+    falling(c, g, in, at, z);
+  }
 
   if (g.party > 0)  // something new at home
     for (int i = 0; i < 40; i++) {

@@ -188,8 +188,17 @@ fn basics_page(app: &App, said: &str) -> Html<String> {
             button("Save", "secondary"),
         ),
     );
+    let bday = app.get("owner_bday").unwrap_or_default();
+    let birthday = form(
+        "/system/basics",
+        &format!(
+            "{}{}",
+            field("Your birthday (MM-DD)", "owner_bday", "text", &format!(r#"value="{}" placeholder="05-14" pattern="[0-1][0-9]-[0-3][0-9]""#, esc(&bday))),
+            button("Save", "secondary"),
+        ),
+    );
     let body = format!(
-        r#"{said}<h2 title="A stick on this network with no server of its own moves in by itself">Sticks</h2>{find}<h2 title="Added as a link to your pet's notifications and messages">Website</h2>{web}<h2 title="AgentChan or Claude: what it says reaches the homes you tick">Agent</h2>{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form><h2>Password</h2><form method="post" action="/system/basics" class="form">{}{}</form>"#,
+        r#"{said}<h2 title="A stick on this network with no server of its own moves in by itself">Sticks</h2>{find}<h2 title="Added as a link to your pet's notifications and messages">Website</h2>{web}<h2 title="So your pet can celebrate with you">Birthday</h2>{birthday}<h2 title="AgentChan or Claude: what it says reaches the homes you tick">Agent</h2>{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form><h2>Password</h2><form method="post" action="/system/basics" class="form">{}{}</form>"#,
         field("Address", "agent", "text", r#"required autocomplete="off""#),
         field("Pairing code", "code", "text", r#"required autocomplete="off""#),
         button("Pair", "primary"),
@@ -224,6 +233,20 @@ pub async fn set_basics(_: Admin, State(app): State<App>, Form(f): Fields) -> Re
             app.set("public_url", Some(raw)).err().map_or(String::new(), |e| alert("danger", &e.to_string()))
         } else {
             alert("danger", "Address must start with http:// or https://")
+        };
+        return basics_page(&app, &said).into_response();
+    }
+    if f.contains_key("owner_bday") {
+        let raw = get("owner_bday").trim();
+        let ok = raw.is_empty()
+            || (raw.len() == 5
+                && raw.as_bytes()[2] == b'-'
+                && raw[0..2].parse::<u8>().is_ok_and(|m| (1..=12).contains(&m))
+                && raw[3..5].parse::<u8>().is_ok_and(|d| (1..=31).contains(&d)));
+        let said = if !ok {
+            alert("danger", "Use MM-DD, e.g. 05-14")
+        } else {
+            app.set("owner_bday", (!raw.is_empty()).then_some(raw)).err().map_or(String::new(), |e| alert("danger", &e.to_string()))
         };
         return basics_page(&app, &said).into_response();
     }

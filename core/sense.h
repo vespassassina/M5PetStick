@@ -22,3 +22,7 @@ int steps(Steps &s, float x, float y, float z, float dt);
 
 // It speaks only to someone who is there: seconds since the last touch.
 bool audible(float since);
+
+// Battery-adaptive screen & sleep policy (USB vs battery >50%, 15..50%, <15%).
+struct Power { bool dim; int fps; int sleep_sec; };
+Power power_policy(int battery, bool on_usb, float idle_sec);

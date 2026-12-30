@@ -295,6 +295,22 @@ void elapse(Game &g, float seconds, int hour) {
     if (!sail_on(g, seconds)) return;
   }
   family(g, true);
+  // Offline life simulator: when off for 30+ min, simulate what he did in the meantime!
+  g.away_note[0] = 0;
+  if (seconds >= 1800 && !pet_night(hour)) {
+    const int acts = std::min(6, int(seconds / 1800));
+    static const char *const NOTES[] = {"went to cafe!", "saw a friend!", "caught a fish!", "rode around!", "painted!"};
+    int last_ev = 0;
+    for (int k = 0; k < acts; k++) {
+      last_ev = int(rnd(g) * 4.99f);
+      if (last_ev == 0) tree::feed(g, tree::Feed::Out);
+      else if (last_ev == 1) tree::feed(g, tree::Feed::Friend);
+      else if (last_ev == 2) { count(g.caught); tree::feed(g, tree::Feed::Fish); }
+      else if (last_ev == 3) tree::feed(g, tree::Feed::Kite);
+      else tree::feed(g, tree::Feed::Paint);
+    }
+    snprintf(g.away_note, sizeof g.away_note, "%s", NOTES[last_ev]);
+  }
   if (pet_night(hour) || g.nap) put(g, true, BED);
   else if (seconds > 600) {  // he did not stand still
     const bool in = rnd(g) < .5f;
@@ -311,7 +327,20 @@ void welcome(Game &g, float away, int hour) {
   }
   const bool sleeps = pet_night(hour) || g.nap;
   if (away >= AWAY_MAX) { g.sulk = 10; g.grass = 1; }  // asleep, it sulks when it wakes
-  else if (!sleeps) { g.greet = 2.5f; say(g, Sound::Hello); react(g, Event::Hello); }
+  else if (!sleeps) {
+    g.greet = 2.5f;
+    say(g, Sound::Hello);
+    if (g.away_note[0]) emote(g, Emote::Star, g.away_note);
+    else react(g, Event::Hello);
+    // Chance to catch him doing stuff when turning the screen on!
+    if (away >= 1800 && rnd(g) < .65f) {
+      const int pick = int(rnd(g) * 3.99f);
+      if (pick == 0) { put(g, true, STOVE); g.doing = 8.f; }
+      else if (pick == 1) { put(g, true, SOFA); g.doing = 8.f; }
+      else if (pick == 2) { g.dance = 4.f; }
+      else { play(g, Hobby::Paint); }
+    }
+  }
   if (sleeps) g.smile = 2;
 }
 

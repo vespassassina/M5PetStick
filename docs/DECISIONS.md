@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-30: Adaptive power, offline life, new rides, friend visits, seasonal
+  festivals, and Hub icons: `power_policy()` dims to min backlight at 5 fps
+  after 30 s idle on battery (10 min timeout >50%, proportional 15–50%, 30 s
+  under 15% with top-right low-battery icon; USB stays bright up to 30 min).
+  `elapse()` simulates offline activities and `welcome()` catches him doing
+  something on wake. Added Motorbike and Jeep rides (`Grown+`), Friend's House
+  visits (`Go::Visit`), all seasonal festivals (Christmas, New Year, Valentine,
+  Spring Break, Easter, Beach Day, Halloween, Harvest, Pet Birthday, Owner
+  Birthday stored in Hub Basics), plus `/favicon.svg` and `/manifest.json`.
+
 - 2026-12-30: Games and wheels (Sprint 17): `core/arcade.h/.cpp` (Catch, Hop,
   Runner — 60 s rounds, no losing, 1–3 shells capped at 10/day, `B` switches
   game, `C` exits anytime) and `core/ride.h/.cpp` (Skateboard, Bicycle with

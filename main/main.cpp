@@ -503,7 +503,8 @@ extern "C" void app_main() {
       tick = xTaskGetTickCount();
     }
 
-    vTaskDelayUntil(&tick, pdMS_TO_TICKS(50));
+    const Power pwr = power_policy(in.battery, on_usb, (now - active) / 1e6f);
+    vTaskDelayUntil(&tick, pdMS_TO_TICKS(1000 / pwr.fps));
     now = esp_timer_get_time();
     const float dt = std::min((now - last) / 1e6f, .25f);
     last = now;
@@ -549,7 +550,9 @@ extern "C" void app_main() {
     if (g.scene != Scene::None) active = now;    // a flight, a lesson: they all end
     news = false;
 
-    bool off = now - active > idle_max;
+    const Power pwr_now = power_policy(in.battery, on_usb, (now - active) / 1e6f);
+    bool off = now - active > std::max<int64_t>(idle_max, int64_t(pwr_now.sleep_sec) * SEC);
+    if (!on_usb) off = now - active > int64_t(pwr_now.sleep_sec) * SEC;
     in.c = false;
     if (swallow) {  // the press that woke it does nothing else
       swallow = in.a || in.b || c;
@@ -618,7 +621,8 @@ extern "C" void app_main() {
     slowest = std::max(slowest, int(esp_timer_get_time() - t0));
     screen_show(fb);
     static int light;
-    if (unlit || light != S.bright) screen_light(light = S.bright);  // after the first picture
+    const int want_light = pwr_now.dim ? 1 : S.bright;
+    if (unlit || light != want_light) screen_light(light = want_light);  // after the first picture
     unlit = false;
   }
 }

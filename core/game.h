@@ -23,7 +23,7 @@ constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places:
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
 enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail, Album };
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Shop, Wardrobe, Village, Play, Ride, Count };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Shop, Wardrobe, Village, Play, Ride, Visit, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 // Small shows when all is well. The first four are for you: he knows you are there.
 enum class Aside : uint8_t { None, Wave, Knock, Breath, Peek, Butterfly, Sneeze, Dizzy, Camera, Selfie };
@@ -38,7 +38,7 @@ enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, We
 enum class Emote : uint8_t { None, Shades, Love, Star, Laugh, Wow, Angry, Tear, Sweat, Music, Question, Idea, Stuffed, Count };
 constexpr int SAYS = 16, EVENTS = 16;  // letters he can say at once; kinds of Event, see emote.h
 constexpr float COOL = 3.5f;           // seconds with the glasses on
-enum class Scene : uint8_t { None, School, Space, Fly, Shop, Wardrobe, Village, Arcade, Ride };
+enum class Scene : uint8_t { None, School, Space, Fly, Shop, Wardrobe, Village, Arcade, Ride, FriendHouse };
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
 struct Outside {                // the weather and the time where he is
   bool known = false, weather = false;  // sky and air are right; show them
@@ -72,6 +72,7 @@ struct Input {
   const Shot *shot = nullptr;        // and when it was
   const uint16_t *thumb = nullptr;   // the one coming out
   const Song *own = nullptr;         // the tune you gave him
+  uint8_t owner_mo = 0, owner_day = 0;  // owner's birthday (1..12, 1..31; 0 = unset)
 };
 struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; uint8_t kind = 0; };  // kind: which food; in: it lies indoors; thrown: by you, so he goes for it
 struct Ball { float x, y, vx, vy, home; bool on, held; };
@@ -192,6 +193,7 @@ struct Game {
   uint16_t arcade_best[arcade::GAMES] = {};
   uint16_t arcade_day = 0;
   uint8_t arcade_shells = 0;
+  char away_note[SAYS + 1] = {};  // highlight of what he did while the stick was off
   uint8_t sky_was = 255;  // the weather he last saw
   bool solo = false;  // fishing by himself: nothing gets away
   uint32_t id = 0;  // the pet's own number; 0 until he hatched
