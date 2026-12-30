@@ -160,6 +160,7 @@ void inner::put(Game &g, bool inside, float x) {  // he is there now, no walking
 bool asking(const Game &g) { return g.trip > 0 && g.place == NOWHERE && !g.early && g.span - g.trip > 4; }
 
 bool call_home(Game &g) {
+  if (journey::active(g)) return journey::call_home(g);
   if (g.trip <= 0 || g.early) return false;
   g.early = g.touched = true;
   g.trip = std::min(g.trip, 15.f);
@@ -245,6 +246,14 @@ void elapse(Game &g, float seconds, int hour) {
   for (auto &a : g.apples) a.thrown = false;
   g.errand = Go::None;
   pack_up(g);
+  if (journey::active(g)) {
+    const double was = g.life;
+    g.life += std::min(seconds, 60 * 24 * HOUR);
+    older(g, was);
+    journey::advance(g, seconds, true);
+    return;
+  }
+  journey::advance(g, seconds, true);
   if (g.trip > 0 && seconds > g.trip) {  // he came back meanwhile
     const float rest = seconds - g.trip;
     elapse(g, g.trip, ((hour - int(std::ceil(std::min(rest, 60 * 24 * HOUR) / HOUR))) % 24 + 24) % 24);
@@ -278,6 +287,11 @@ void elapse(Game &g, float seconds, int hour) {
 
 void welcome(Game &g, float away, int hour) {
   if (g.screen != Screen::Island || away < 600) return;
+  if (journey::active(g)) {
+    if (journey::now(g).night) g.smile = 2;
+    else { g.greet = 2.5f; say(g, Sound::Hello); }
+    return;
+  }
   const bool sleeps = pet_night(hour) || g.nap;
   if (away >= AWAY_MAX) { g.sulk = 10; g.grass = 1; }  // asleep, it sulks when it wakes
   else if (!sleeps) { g.greet = 2.5f; say(g, Sound::Hello); react(g, Event::Hello); }
@@ -560,6 +574,14 @@ static void act(Game &g, const Input &in, float dt) {
     else if (g.errand == Go::Door) reach(g, !g.inside, 0, 45, dt);
     else if (g.errand == Go::Boat) { if (reach(g, false, JETTY, 45, dt)) sail(g, false); }
     else if (g.errand == Go::Trip) { if (reach(g, false, PLANE, 45, dt)) sail(g, true); }
+    else if (g.errand == Go::Holiday) {
+      if (reach(g, false, PLANE, 45, dt)) {
+        int pl = 0;
+        for (int i = 0; i < journey::PLACES; i++) if (!(g.journey.souvenirs >> i & 1)) { pl = i; break; }
+        if (g.journey.souvenirs == ((1u << journey::PLACES) - 1u)) pl = int(rnd(g) * (journey::PLACES - .01f));
+        journey::start(g, in, pl, 3 + int(rnd(g) * 4.99f));
+      }
+    }
     else if (g.errand != Go::Fish) run_errand(g, dt);
     else if (reach(g, false, POND, 45, dt)) {
       g.errand = Go::None;
@@ -770,10 +792,46 @@ static bool slides(Game &g, const Input &in, float dt) {
   return true;
 }
 
+static void journey_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
+  const journey::Moment m = journey::now(g);
+  const bool night = m.night;
+  const bool ask = journey::asking_choice(g);
+  g.asleep = night;
+  g.nap = m.kind == journey::Nap;
+  if (ask && (b || c)) {
+    journey::choose(g, c ? 1 : 0);
+    if (!night) say(g, Sound::Happy);
+  } else if (c && g.journey.active == 1) {
+    g.going = true;
+    g.tools = 3;
+  } else if (a && g.tools > 0) {
+    g.tools = 0;
+    call_home(g);
+  } else if (a && in.mail && !ask) {
+    open_mail(g);
+  } else if (a) {
+    g.snap = .6f;
+    journey::snap(g, true);
+    g.heart = 1.5f;
+    if (!night) say(g, Sound::Snap);
+  } else if (b) {
+    if (night) g.smile = 2;
+    else { emote(g, Emote::Star, m.caption); say(g, Sound::Chat); }
+  }
+  journey::advance(g, dt, false);
+  letters(g, in, night);
+  colleague(g, in, night);
+}
+
 static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   const bool night = pet_night(in.hour);
   g.life += dt;
   older(g, g.life - dt);
+  if (journey::active(g)) {
+    for (float *v : {&g.heart, &g.smile, &g.tools, &g.talk, &g.fade, &g.greet, &g.cheer, &g.snap, &g.emote_t}) *v = std::max(0.f, *v - dt);
+    return journey_update(g, in, dt, a, b, c);
+  }
+  journey::advance(g, dt, false);
   live(g, dt, night);
   if (night) g.nap = false;
   else g.goodnight = false;
@@ -909,7 +967,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
 
 // Close to him when you touch him or his hands are busy; the whole view when he roams or is left alone.
 static void camera(Game &g, bool touch, float dt) {
-  if (g.trip > 0 || g.scene != Scene::None) { g.near = g.zoom = 0; return; }
+  if (g.trip > 0 || journey::active(g) || g.scene != Scene::None) { g.near = g.zoom = 0; return; }
   g.near = touch ? NEAR : std::max(0.f, g.near - dt);
   const bool small = g.hobby == Hobby::Paint || g.hobby == Hobby::Garden || g.hobby == Hobby::Guitar;
   const bool wide = g.errand != Go::None || g.door > 0 || (after(g) && !g.asleep) || fishing(g) || g.lost > 0 || g.haul_t > 0 || g.party > 0 || g.boards > 0 ||

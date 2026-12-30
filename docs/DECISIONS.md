@@ -1,5 +1,17 @@
 # Decisions
 
+- 2026-12-30: Long trips (Sprint 22): deterministic multi-day plans in
+  `core/journey.h/.cpp` so the stick can be off for days and still know where
+  he is and which pictures he took. Save format V10 (776 bytes) holds the
+  40-byte trip state and a separate 12-slot album of 24-byte trip pictures, so
+  the 48 user polaroids in flash are never overwritten. Older saves V1 to V9
+  load; older firmware cannot read V10. Open questions take the spec defaults:
+  up to 7 days, he does not leave without asking, first three places are the
+  Alps, Sardinia, and Rome and Pisa. Added `Go::Holiday` at the end of `Go`
+  (bit 17, globe icon) so existing `has` bitmasks stay compatible. Not tried on
+  a stick yet; later places, AI-made places and tilt rides wait on Sprints 15,
+  17 and 20.
+
 - 2026-12-30: The more you are with him, the more he and his world grow
   (Diego). Menus slide, with an arrow back, and bubbles stay below them. The Hub
   shows a guide to his menus: only what he has, so the rest stays a surprise.

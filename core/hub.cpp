@@ -17,6 +17,7 @@ const char *const TOWNS[CITIES] = {"paris", "rome", "newyork", "london", "tokyo"
 const char *place_name(uint8_t p) {
   if (p < NOWHERE) return WILDS[p];
   if (p >= CITY && p < CITY + CITIES) return TOWNS[p - CITY];
+  if (p >= 20 && p < 20 + journey::PLACES) return journey::place_def(p - 20).id;
   return "";
 }
 
@@ -86,7 +87,7 @@ bool diary_watch(Diary &d, Tells &t, Game &g, uint32_t now) {
       {Tale::Stuffed, had(Event::Stuffed)}, {Tale::Refused, had(Event::Refused)}, {Tale::Shaken, had(Event::Shaken)}};
   for (const auto &f : FROM) if (f.yes) grew |= note(d, t, f.k, now, g.says);
 
-  const bool away = g.trip > 0, company = g.guest > 0;
+  const bool away = g.trip > 0, company = g.guest > 0, on_j = journey::active(g);
   if (t.seen) {
     char line[SAYS + 1];
     if (t.asleep && !g.asleep) grew |= note(d, t, Tale::Woke, now, nullptr);
@@ -99,11 +100,18 @@ bool diary_watch(Diary &d, Tells &t, Game &g, uint32_t now) {
       snprintf(line, sizeof line, "back from %s", place_name(g.place));
       grew |= note(d, t, Tale::Place, now, line, g.place);
     }
+    if (t.on_journey && !on_j) {
+      const uint8_t jp = uint8_t(20 + (t.journey_place % journey::PLACES));
+      snprintf(line, sizeof line, "back from %s", place_name(jp));
+      grew |= note(d, t, Tale::Place, now, line, jp);
+    }
   }
   t.seen = true;
   t.asleep = g.asleep;
   t.away = away;
   t.company = company;
+  t.on_journey = on_j;
+  if (on_j) t.journey_place = g.journey.place;
   return grew;
 }
 
@@ -146,7 +154,7 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
   const Settings &s = *k.s;
   Out o{out, cap};
   o.add("{\"type\":\"pet\",\"gen\":%d,\"name\":\"%s\",\"stage\":\"%s\"", int(g.l.pasts), NAMES[g.species % SPECIES], STAGES[g.l.stage % 6]);
-  o.add(",\"doing\":\"%s\"", g.asleep ? "asleep" : g.trip > 0 ? "at sea" : g.inside ? "at home" : "out");
+  o.add(",\"doing\":\"%s\"", g.asleep ? "asleep" : journey::active(g) ? "on holiday" : g.trip > 0 ? "at sea" : g.inside ? "at home" : "out");
   o.add(",\"has\":%lu", (unsigned long)grown_into(g));
   o.add(",\"battery\":%d,\"fw\":", k.battery);
   o.text(k.fw);

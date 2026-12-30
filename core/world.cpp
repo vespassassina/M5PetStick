@@ -253,4 +253,205 @@ void abroad(Canvas &c, const Game &g, const Input &in) {  // there, and the way 
   else if (in.mail && !ask) { const int my = std::max(14, c.under + 1); bubble(c, px + 18, my, 26, 22); envelope(c, px + 30, my + 11); }
   if (ask) which_way(c, g, o.n);
 }
+
+// Long trips: The Alps, Sardinia, Rome and Pisa — day, night, transit, sleep, activities and meals.
+static void alps_bg(Canvas &c, const Game &g, bool n, bool dusk) {
+  c.rect(0, 0, W, 86, n ? C(0x131b38) : dusk ? C(0xd98a5f) : C(0x7ac3ef));
+  if (n) {
+    for (int i = 0; i < 28; i++) c.rect((i * 53 + 11) % W, (i * 23 + 5) % 58, 1, 1, WHITE);
+    c.oval(196, 22, 8, 8, C(0xfff1b8)); c.oval(199, 20, 7, 7, C(0x131b38));
+  } else {
+    c.oval(42, 24, 9, 9, YELLOW);
+  }
+  // Distant snow peaks + iconic Matterhorn pyramid
+  for (int i = 0; i < 52; i++) {
+    const int w = i * 9 / 10 + 1;
+    c.rect(142 - w, 24 + i, w * 2 + 1, 1, i < 20 ? (n ? C(0x9fb2d4) : WHITE) : (n ? C(0x3a4a70) : C(0x7d92b8)));
+    if (i >= 18) c.rect(142, 24 + i, w, 1, n ? C(0x283658) : C(0x5c729c));  // shadow facet
+  }
+  for (int i = 0; i < 36; i++) {
+    c.rect(52 - i, 44 + i, i * 2 + 1, 1, i < 12 ? (n ? C(0x9fb2d4) : WHITE) : (n ? C(0x465880) : C(0x93aac9)));
+    c.rect(206 - i, 48 + i, i * 2 + 1, 1, i < 12 ? (n ? C(0x9fb2d4) : WHITE) : (n ? C(0x3d4d74) : C(0x889ec0)));
+  }
+  // Snow slopes
+  c.rect(0, 80, W, H - 80, n ? C(0x8fa3c4) : C(0xf0f6fc));
+  c.oval(60, 86, 95, 16, n ? C(0x9cb0d1) : WHITE);
+  c.oval(190, 90, 85, 18, n ? C(0x8498ba) : C(0xe2eef8));
+  // Alpine pines
+  for (int px : {20, 44, 214}) {
+    c.rect(px - 1, 80, 3, 9, n ? C(0x2d2018) : WOOD);
+    for (int t = 0; t < 3; t++)
+      for (int i = 0; i < 9; i++) c.rect(px - i, 60 + t * 7 + i, i * 2 + 1, 1, n ? C(0x16332c) : C(0x246b47));
+  }
+  // Warm wooden chalet on the right
+  c.rect(166, 68, 30, 18, n ? C(0x4a301e) : C(0x8f5932));
+  for (int i = 0; i < 10; i++) c.rect(163 + i, 67 - i, 36 - i * 2, 1, n ? C(0x9fb2d4) : WHITE);
+  c.rect(173, 73, 6, 6, n ? YELLOW : C(0xffe17d));  // glowing window
+  c.rect(184, 73, 6, 6, n ? YELLOW : C(0xffe17d));
+  for (int i = 0; i < 3; i++) c.oval(190 + int(3 * std::sin(g.t * 2 + i)), 54 - i * 5, 2 + i, 2, n ? C(0x637396) : WHITE);
+}
+
+static void sardinia_bg(Canvas &c, const Game &g, bool n, bool dusk) {
+  c.rect(0, 0, W, 68, n ? C(0x101836) : dusk ? C(0xe08758) : C(0x6ec7f2));
+  if (n) {
+    for (int i = 0; i < 28; i++) c.rect((i * 47 + 7) % W, (i * 19 + 4) % 52, 1, 1, WHITE);
+    c.oval(194, 20, 8, 8, C(0xfff1b8));
+  } else {
+    c.oval(192, 24, 10, 10, YELLOW);
+  }
+  // Turquoise sea
+  c.rect(0, 68, W, 32, n ? C(0x12325c) : C(0x1fb2c9));
+  for (int i = 0; i < 22; i++)
+    c.rect(((i * 39 + int(g.t * 8)) % 250) - 6, 72 + (i * 13) % 24, 8, 1, n ? C(0x3a649c) : C(0x9cf0f8));
+  // Limestone sea caves & cliffs on the right
+  c.oval(206, 68, 44, 26, n ? C(0x4b4a5e) : C(0xd9cdb2));
+  c.oval(184, 74, 20, 16, n ? C(0x3d3c4f) : C(0xc4b698));
+  c.oval(204, 75, 11, 11, n ? C(0x0b1730) : C(0x164a66));  // dark sea cave arch
+  c.rect(193, 75, 22, 8, n ? C(0x0b1730) : C(0x164a66));
+  // Golden sandy beach
+  c.rect(0, 96, W, H - 96, n ? C(0x6e5e44) : C(0xf5dc96));
+  c.oval(90, 98, 120, 10, n ? C(0x7c6a4d) : C(0xfae6aa));
+  // Beach umbrella on the left
+  c.rect(34, 74, 2, 28, WHITE);
+  c.oval(35, 73, 18, 6, n ? C(0x7c2d3b) : RED);
+  c.oval(35, 73, 8, 6, n ? C(0x9fb0c8) : WHITE);
+}
+
+static void italy_bg(Canvas &c, const Game &g, bool n, bool dusk) {
+  (void)g;
+  c.rect(0, 0, W, 86, n ? C(0x161a38) : dusk ? C(0xe08052) : C(0x7bc7f5));
+  if (n) {
+    for (int i = 0; i < 24; i++) c.rect((i * 61 + 5) % W, (i * 23 + 3) % 52, 1, 1, WHITE);
+    c.oval(122, 20, 7, 7, C(0xfff1b8));
+  } else {
+    c.oval(120, 22, 9, 9, YELLOW);
+  }
+  // Colosseum on the left
+  const uint16_t stone = n ? C(0x5c4f44) : C(0xdeba8c), arch = n ? C(0x282330) : C(0x6e533c);
+  c.rect(12, 46, 78, 42, stone);
+  c.rect(58, 38, 32, 10, stone);  // taller wall section
+  for (int row = 0; row < 2; row++)
+    for (int k = 0; k < 6; k++) c.rect(17 + k * 12, 52 + row * 16, 7, 11, n && k % 2 ? C(0xa37c36) : arch);
+  // Leaning Tower of Pisa on the right (tilted!)
+  const uint16_t marble = n ? C(0x7a7e94) : C(0xf0ece0), trim = n ? C(0x4c5169) : C(0xc2bba8);
+  for (int i = 0; i < 56; i++) {
+    const int lean = i / 8;  // leans right
+    c.rect(176 + lean, 88 - i, 20, 1, i % 9 == 0 ? trim : marble);
+  }
+  c.rect(185, 25, 14, 7, marble);  // belfry
+  // Cobblestone piazza
+  c.rect(0, 88, W, H - 88, n ? C(0x3a374a) : C(0xc7b299));
+  for (int i = 0; i < 18; i++) c.rect((i * 29) % W, 94 + (i * 11) % 36, 10, 3, n ? C(0x4b475e) : C(0xb39d84));
+}
+
+static void transit_view(Canvas &c, const Game &g, bool n, int place) {
+  // Cozy cabin interior with large window
+  c.rect(0, 0, W, H, n ? C(0x222742) : C(0x4f5b82));
+  c.rect(24, 16, 192, 74, n ? C(0x161b33) : C(0x88ccf2));  // window pane
+  const Canvas was = c;
+  c.x0 = 24; c.x1 = 216; c.y0 = 16; c.y1 = 90;
+  const int scroll = int(g.t * 28) % 240;
+  if (place == 0) {  // Alps peaks passing
+    for (int k = 0; k < 4; k++) {
+      const int mx = 24 + ((k * 70 - scroll + 280) % 240);
+      for (int i = 0; i < 34; i++) c.rect(mx - i, 56 + i, i * 2 + 1, 1, i < 11 ? WHITE : C(0x6e85ad));
+    }
+  } else if (place == 1) {  // Sardinia sea passing
+    c.rect(24, 58, 192, 32, n ? C(0x12325c) : C(0x1fb2c9));
+    for (int k = 0; k < 8; k++) c.rect(24 + ((k * 31 - scroll + 240) % 184), 66 + (k * 7) % 18, 10, 1, WHITE);
+  } else {  // Italian hills passing
+    for (int k = 0; k < 4; k++) c.oval(24 + ((k * 65 - scroll + 260) % 240), 90, 42, 22, n ? C(0x274238) : C(0x66a352));
+  }
+  c = was;
+  // Window frame
+  c.rect(20, 12, 200, 5, C(0x303857)); c.rect(20, 88, 200, 6, C(0x303857));
+  c.rect(20, 12, 5, 82, C(0x303857)); c.rect(215, 12, 5, 82, C(0x303857));
+  // Seat & pet looking out
+  c.rect(68, 94, 104, 41, n ? C(0x472838) : C(0x9e3b4f));
+  creature(c, kin(g), 120, 96, false, false, false, g.t, 1, Face::Smile, stage(g));
+  dress(c, kin(g), 120, 96, stage(g), false, g.form);
+}
+
+static void hotel_sleep(Canvas &c, const Game &g, int place) {
+  c.rect(0, 0, W, H, place == 0 ? C(0x302218) : place == 1 ? C(0x222c42) : C(0x2e2638));
+  c.rect(144, 18, 54, 42, C(0x111833));  // starry night window
+  for (int i = 0; i < 8; i++) c.rect(150 + (i * 17) % 42, 22 + (i * 11) % 30, 1, 1, WHITE);
+  c.oval(182, 30, 5, 5, C(0xfff1b8));
+  c.rect(142, 16, 58, 2, WOOD); c.rect(142, 60, 58, 2, WOOD);
+  c.rect(142, 16, 2, 46, WOOD); c.rect(198, 16, 2, 46, WOOD);
+  // Cozy bed
+  c.rect(46, 94, 118, 26, WOOD);
+  c.rect(50, 86, 110, 14, place == 0 ? RED : place == 1 ? C(0x2e8bc0) : C(0xc96c3b));
+  c.oval(68, 86, 14, 6, WHITE);  // pillow
+  creature(c, kin(g), 94, 84, true, false, false, g.t, 1, Face::Normal, stage(g));
+  for (int i = 0; i < 2; i++) zed(c, 114 + i * 9, 64 - i * 8 - int(g.t * 2) % 4);
+}
+
+static void choice_cards(Canvas &c, const Game &g, bool n) {
+  for (int i : {0, 1}) {
+    const int y = i ? 98 : 6, tip = i ? 127 : 8;
+    c.rect(176, y, 56, 30, NAVY);
+    c.rect(174, y + 2, 60, 26, NAVY);
+    c.rect(194, y + 3, 36, 24, n ? C(0x3b477d) : C(0x8fd3f4));
+    if (i == 0) { c.oval(212, y + 15, 7, 7, YELLOW); }
+    else { c.rect(206, y + 9, 12, 12, C(0xff8fab)); }
+    const int nudge = int(g.t * 2) % 2;
+    for (int k = 0; k < 5; k++) c.rect(184 - k, i ? tip - 4 - k - nudge : tip + 4 + k + nudge, k * 2 + 1, 1, YELLOW);
+  }
+}
+
+void holiday(Canvas &c, const Game &g, const Input &in) {
+  const journey::Moment m = journey::now(g);
+  const int pl = g.journey.place;
+  const bool n = m.night, dusk = m.hour == 19 || m.hour == 20 || m.hour == 7;
+  if (m.kind == journey::Transit) {
+    transit_view(c, g, n, pl);
+  } else if (m.kind == journey::Sleep) {
+    hotel_sleep(c, g, pl);
+  } else {
+    if (pl == 0) alps_bg(c, g, n, dusk);
+    else if (pl == 1) sardinia_bg(c, g, n, dusk);
+    else italy_bg(c, g, n, dusk);
+
+    const int bob = std::lround(2 * std::sin(g.t * 3.f));
+    const int px = 114, py = m.kind == journey::Activity && pl == 1 && m.thing <= 1 ? 88 + bob : 104;
+    const bool asleep = m.kind == journey::Nap;
+    const Face face = g.heart > 0 || g.smile > 0 || m.kind == journey::Activity ? Face::Smile : Face::Normal;
+    if (g.journey.with_family && g.l.sweet != NOBODY)
+      mate(c, g, px - 34, py, asleep, false, 1, face);
+    creature(c, kin(g), px, py, asleep, m.kind == journey::Activity && !asleep, g.talk > 0, g.t, 0, face, stage(g));
+    dress(c, kin(g), px, py, stage(g), false, g.form);
+
+    // Activity / meal props
+    if (m.kind == journey::Lunch || m.kind == journey::Dinner || m.kind == journey::Breakfast) {
+      c.rect(px + 20, py - 2, 26, 12, WOOD);
+      c.rect(px + 18, py - 4, 30, 3, pl == 2 ? RED : WHITE);
+      c.oval(px + 33, py - 7, 6, 3, pl == 0 ? YELLOW : pl == 1 ? C(0x55c4e8) : C(0xff9a35));  // dish
+    } else if (m.kind == journey::Activity) {
+      if (pl == 0 && m.thing == 0) { c.rect(px - 18, py + 11, 36, 2, RED); }  // skis
+      else if (pl == 0 && m.thing == 1) { c.rect(px - 16, py + 9, 32, 4, C(0xb5452f)); }  // sledge
+      else if (pl == 0 && m.thing == 2) {  // snowman
+        c.oval(px + 32, py + 4, 9, 9, WHITE); c.oval(px + 32, py - 7, 6, 6, WHITE);
+        c.rect(px + 34, py - 8, 5, 2, C(0xff8020));
+      } else if (pl == 0 && m.thing == 3) {  // sauna / cocoa steam
+        for (int i = 0; i < 3; i++) c.oval(px + 24 + i * 6, py - 12 - int(std::fmod(g.t * 14 + i * 7, 16.f)), 3, 2, WHITE);
+      } else if (pl == 1 && m.thing == 2) {  // sandcastle
+        c.rect(px + 24, py - 2, 18, 12, C(0xe0bd70)); c.rect(px + 26, py - 6, 5, 4, C(0xe0bd70)); c.rect(px + 35, py - 6, 5, 4, C(0xe0bd70));
+        c.rect(px + 32, py - 12, 1, 10, WOOD); c.rect(px + 33, py - 12, 5, 3, RED);
+      } else if (pl == 2 && m.thing == 2) {  // sketch easel
+        c.rect(px + 26, py - 12, 14, 12, WHITE); c.rect(px + 28, py - 10, 10, 8, C(0x8fd3f4));
+        c.rect(px + 28, py, 2, 10, WOOD); c.rect(px + 36, py, 2, 10, WOOD);
+      } else if (pl == 2 && m.thing == 3) {  // coin toss at fountain
+        c.oval(px + 34, py + 4, 14, 6, C(0x88ccf2));
+        c.oval(px + 26, py - 12 - int(std::fabs(std::sin(g.t * 4)) * 12), 2, 2, YELLOW);
+      }
+    }
+    if (asleep) for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
+    beside_him(c, g, in, px + 36, py + 8);
+  }
+  if (g.snap > 0) { c.rect(0, 0, W, 4, WHITE); c.rect(0, H - 4, W, 4, WHITE); c.rect(0, 0, 4, H, WHITE); c.rect(W - 4, 0, 4, H, WHITE); }
+  if (g.heart > 0) heart(c, 114, 58 - int((1.5f - g.heart) * 8));
+  if (g.emote_t > 0 && !n) says(c, g, 114, 48);
+  if (journey::asking_choice(g)) choice_cards(c, g, n);
+}
 }  // namespace draw

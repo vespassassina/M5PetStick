@@ -1,6 +1,6 @@
 # Long trips
 
-Proposed 2026-12-30. Nothing here is built. What I assumed is marked **(A)**.
+Built 2026-12-30 (first three places: the Alps, Sardinia, Rome and Pisa; not yet tried on a stick). Later places, AI-made places and tilt rides wait on Sprints 15, 17 and 20. What I assumed is marked **(A)**.
 
 ## What for
 He goes away for days, and you follow him there. He skis, swims, eats too much, stands in front of old stones, and sends pictures. It is his holiday and your small window on it.

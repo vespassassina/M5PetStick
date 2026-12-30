@@ -21,7 +21,8 @@ struct V6 { V5 base; Life life; };  // V5 and the rest of his life
 struct V7 { V6 base; uint32_t id, spare; };  // V6 and his own number
 struct V8 { V7 base; uint8_t fond[HOBBIES], item[3], praised_day, spare[6]; };  // V7, what praise taught, his menus
 struct V9 { V8 base; tree::Tree tree; uint8_t spare[2]; };  // V8 and his tree
-static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == 136 && sizeof(V7) == 144 && sizeof(V8) == 160 && sizeof(V9) == SAVE_SIZE && std::is_trivially_copyable<V9>::value, "save layout");
+struct V10 { V9 base; journey::Trip journey; journey::Album trip_album; uint8_t spare[4]; };  // V9 and long trips
+static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == 136 && sizeof(V7) == 144 && sizeof(V8) == 160 && sizeof(V9) == 440 && sizeof(V10) == SAVE_SIZE && std::is_trivially_copyable<V10>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
 Kin known(Kin k) { return k < SPECIES * COATS ? k : NOBODY; }
 Life whole_life(Life l) {  // nothing in it can hurt
@@ -48,17 +49,17 @@ Life whole_life(Life l) {  // nothing in it can hurt
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V6 s = {{{{9, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+  V6 s = {{{{10, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
           g.fed, g.fetched, g.petted, g.kept, g.seen},
           g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, g.trophies},
           {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips}, g.l};
   memcpy(s.base.habit, g.habit, sizeof s.base.habit);
   s.life.nobody = g.screen == Screen::Eggs || g.screen == Screen::Hatch;
-  V9 nine = {{{s, g.id, 0}, {}, {}, g.praised_day, {}}, g.tree, {}};
-  V8 &v = nine.base;
+  V10 ten = {{{{s, g.id, 0}, {}, {}, g.praised_day, {}}, g.tree, {}}, g.journey, g.trip_album, {}};
+  V8 &v = ten.base.base;
   memcpy(v.fond, g.fond, sizeof v.fond);
   memcpy(v.item, g.item, sizeof v.item);
-  memcpy(out, &nine, sizeof nine);
+  memcpy(out, &ten, sizeof ten);
 }
 
 template <class T> static void common(const T &s, Game &n, int64_t &when) {  // versions 2 to 6
@@ -87,12 +88,19 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8)) || (in[0] == 9 && len == sizeof(V9))) {
-    V9 nine = {};
-    memcpy(&nine, in, len);
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8)) || (in[0] == 9 && len == sizeof(V9)) || (in[0] == 10 && len == sizeof(V10))) {
+    V10 ten = {};
+    memcpy(&ten, in, len);
+    const V9 &nine = ten.base;
     const V8 &v = nine.base;
     n.tree = nine.tree;
     tree::mend(n.tree);
+    if (in[0] >= 10) {
+      n.journey = ten.journey;
+      n.trip_album = ten.trip_album;
+      journey::mend(n.journey, n.trip_album);
+      if (n.journey.afterglow) n.glow_t = 43200.f;
+    }
     n.id = v.base.id;
     for (int i = 0; i < HOBBIES; i++) n.fond[i] = std::min<int>(100, v.fond[i]);
     for (int i = 0; i < 3; i++) n.item[i] = v.item[i] % ITEMS[i];

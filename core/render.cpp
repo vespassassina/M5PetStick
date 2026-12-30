@@ -550,7 +550,7 @@ void guide_sheet(Canvas &c) {  // every picture in the menus, in the order of se
 }
 
 void go_row(Canvas &c, const Game &g, const Input &in) {  // what you two do
-  if (g.trip > 0) {  // home is all there is
+  if (g.trip > 0 || journey::active(g)) {  // home is all there is
     c.rect(106, 6, 28, 24, NAVY);
     c.rect(108, 8, 24, 20, YELLOW);
     c.rect(110, 10, 20, 16, C(0x3b477d));
@@ -1188,6 +1188,10 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (aware) aside_props(c, g, px, py);
   if (g.hug > 0 && !g.asleep && c.zoom > 1) heart(c, px + 20, py - 18);
   c.zoom = 1;
+  if (g.glow_t > 0 && !g.asleep && g.hug == 0 && g.aside == Aside::None) {  // post-trip tan or red nose
+    if (g.journey.afterglow == journey::RedNose) c.oval(px + g.dir * 3, py - 4, 2, 2, RED);
+    else if (g.journey.afterglow == journey::Tan) { c.oval(px - 6, py - 2, 2, 1, C(0xd98048)); c.oval(px + 6, py - 2, 2, 1, C(0xd98048)); }
+  }
   if (!g.inside && !g.asleep && (in.sky == Sky::Rain || in.sky == Sky::Storm) && g.hug == 0) {  // a leaf keeps it dry
     c.rect(px + 15, 78, 2, 34, C(0x3f8f34));
     c.oval(px + 4, 76, 24, 6, C(0x4fae4a));
@@ -1318,16 +1322,17 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
     return flat(c, in);
   }
   if (g.screen == Screen::Island) {
-    const bool away = g.trip > 0;
+    const bool away = g.trip > 0 || journey::active(g);
     if (g.tools > 0 && !(g.card && !away)) c.under = 32;  // the menu will be drawn over this
-    if (away && flies(g)) abroad(c, g, in);
+    if (journey::active(g)) holiday(c, g, in);
+    else if (away && flies(g)) abroad(c, g, in);
     else if (away) sea(c, g, in);
     else island(c, g, in);
     if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
     if (g.card && !away) postcard(c, g);
     else if (g.tools > 0) g.going ? go_row(c, g, in) : tool_row(c, g);
     over();
-    if (g.tools == 0 && !(g.card && !away) && !asking(g)) {
+    if (g.tools == 0 && !(g.card && !away) && !asking(g) && !journey::asking_choice(g)) {
       if (away || !g.inside) air(c, g, in);
       line_mark(c, in);
     }

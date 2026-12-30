@@ -24,7 +24,7 @@ static bool knows(const Game &g, Go what) {  // grown into it, whatever the day
     case Go::Date: return g.l.sweet != NOBODY && !g.l.wed && g.l.dates < DATES;
     case Go::Garden: case Go::Kite: return s >= Toddler;
     case Go::Paint: case Go::Guitar: return s >= Pupil;
-    case Go::Stars: case Go::Trip: return s >= Teen;
+    case Go::Stars: case Go::Trip: case Go::Holiday: return s >= Teen;
     case Go::Fly: return s >= Grown;
     case Go::Space: return g.l.ship;
     default: return false;
@@ -37,6 +37,7 @@ bool can(const Game &g, const Input &in, Go what) {
     case Go::School: return g.l.lesson != today(g, in);
     case Go::Date: return g.l.date_day != today(g, in) && g.guest <= 0;
     case Go::Stars: return dark(in);
+    case Go::Holiday: return journey::can_start(g, in);
     default: return true;
   }
 }
