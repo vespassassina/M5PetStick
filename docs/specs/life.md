@@ -46,4 +46,4 @@ Version 6: version 5 and the life after it. Versions 1 to 5 load. Your pet keeps
 Each S rule in core has a test that failed first. Every scene is looked at, day and night. A real version 5 save loads. The pet on the stick is still itself afterwards.
 
 ## Not doing
-Money, jobs, names to type, breakups, illness, a child that needs care. Sticks visiting each other over the air: later.
+Money (shells are proposed in [shop.md](shop.md)), jobs, names to type, breakups, illness, a child that needs care. Sticks visiting each other over the air: later.
