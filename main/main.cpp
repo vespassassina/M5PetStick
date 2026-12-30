@@ -263,6 +263,8 @@ static void hub_tick() {
       apply_act(g, m);  // Sprint 14: Director fixed-list reaction (dropped if busy/asleep)
     } else if (m.kind == HubMsg::Made) {
       if (apply_made(g, m)) { set_blob("made", &g.made, sizeof g.made); g.made_dirty = false; }
+    } else if (m.kind == HubMsg::Place) {
+      if (apply_place(g, m)) set_blob("cplace", &g.custom_place, sizeof g.custom_place);
     } else if (m.kind == HubMsg::Load) {
       static Game was;
       was = g;
@@ -441,6 +443,8 @@ extern "C" void app_main() {
   load();
   len = sizeof g.made;
   if (!get_blob("made", &g.made, len) || len != sizeof g.made) g.made = {};
+  len = sizeof g.custom_place;
+  if (!get_blob("cplace", &g.custom_place, len) || len != sizeof g.custom_place) g.custom_place = {};
   read_battery(true);
   load_tune();
   net_start(S, B, own_text);

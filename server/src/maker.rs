@@ -13,6 +13,91 @@ use serde_json::json;
 use std::collections::HashMap;
 
 pub const MAX_THINGS: usize = 32;
+pub const MAX_PLACES: usize = 8;
+
+/// Sprint 20: AI/custom place (fly or sail) backed by a 32-bit cave seed + RGB565 theme.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CustomPlace {
+    pub id: u64,
+    pub name: String,
+    pub by: String, // "plane" | "boat"
+    pub seed: u32,
+    pub wall: u16,
+    pub floor: u16,
+    pub accent: u16,
+    pub at: i64,
+}
+
+impl Default for CustomPlace {
+    fn default() -> Self {
+        Self { id: 0, name: String::new(), by: "plane".into(), seed: 1, wall: 0x3A28, floor: 0x1924, accent: 0x4E88, at: 0 }
+    }
+}
+
+impl CustomPlace {
+    pub fn to_wire(&self) -> String {
+        json!({
+            "type": "place",
+            "seed": self.seed,
+            "wall": self.wall,
+            "floor": self.floor,
+            "acc": self.accent,
+            "by": if self.by == "boat" { 1 } else { 0 },
+            "name": self.name,
+        })
+        .to_string()
+    }
+}
+
+pub fn generate_places(prompt: &str) -> Vec<CustomPlace> {
+    let clean: String = prompt.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(20).collect();
+    let base = if clean.is_empty() { "Mystery Island".into() } else { clean };
+    let low = base.to_lowercase();
+    let by = if low.contains("island") || low.contains("sea") || low.contains("reef") || low.contains("boat") { "boat" } else { "plane" };
+    let mut hash: u32 = 2166136261;
+    for b in base.bytes() {
+        hash = (hash ^ b as u32).wrapping_mul(16777619);
+    }
+    let themes: [(u16, u16, u16); 3] = if low.contains("volcan") || low.contains("fire") || low.contains("lava") {
+        [(0x6100, 0x3080, 0xFD20), (0x7800, 0x4000, 0xFFE0), (0x5186, 0x20C2, 0xF800)]
+    } else if low.contains("ice") || low.contains("snow") || low.contains("crystal") {
+        [(0x3DDF, 0x1950, 0xFFFF), (0x2990, 0x10C8, 0x7FFF), (0x4B7F, 0x2190, 0xC618)]
+    } else {
+        [(0x3A28, 0x1924, 0x4E88), (0x6246, 0x3164, 0xFD20), (0x2990, 0x10C8, 0x3DDF)]
+    };
+    (0..3)
+        .map(|i| CustomPlace {
+            id: i as u64 + 1,
+            name: format!("{base} #{}", i + 1),
+            by: by.into(),
+            seed: (hash.wrapping_add(i as u32 * 997)).max(1),
+            wall: themes[i].0,
+            floor: themes[i].1,
+            accent: themes[i].2,
+            at: now(),
+        })
+        .collect()
+}
+
+pub fn list_places(app: &App, home_id: i64) -> Res<Vec<CustomPlace>> {
+    let home = app.home(home_id)?;
+    Ok(home.get("made_places")?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+}
+
+pub fn give_place(app: &App, home_id: i64, mut place: CustomPlace) -> Res<CustomPlace> {
+    let mut items = list_places(app, home_id)?;
+    place.seed = place.seed.max(1);
+    place.at = now();
+    place.id = items.iter().map(|p| p.id).max().unwrap_or(0) + 1;
+    if items.len() >= MAX_PLACES {
+        items.remove(0);
+    }
+    items.push(place.clone());
+    app.home(home_id)?.set("made_places", Some(&serde_json::to_string(&items)?))?;
+    app.push(home_id, Push::Send(place.to_wire()));
+    Ok(place)
+}
 
 /// 7-colour RGB565 palette (0 = transparent). Matches the stick's bright pixel art.
 pub const DEFAULT_PAL: [u16; 8] = [0x0000, 0xF800, 0xFFE0, 0x3E80, 0x3DDF, 0xFFFF, 0x82A4, 0x18E3];
@@ -229,7 +314,9 @@ fn preview_svg(t: &Thing, night: bool) -> String {
 pub(crate) fn tab_html(app: &App, h: &HomeRow) -> Res<String> {
     let base = format!("/h/{}/maker", h.slug);
     let items = list(app, h.id)?;
+    let places = list_places(app, h.id)?;
     let tries: Vec<Thing> = app.home(h.id)?.get("maker_tries")?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let place_tries: Vec<CustomPlace> = app.home(h.id)?.get("maker_place_tries")?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
 
     let mut tries_html = String::new();
     for t in &tries {
@@ -251,6 +338,20 @@ pub(crate) fn tab_html(app: &App, h: &HomeRow) -> Res<String> {
         ));
     }
 
+    for p in &place_tries {
+        tries_html.push_str(&format!(
+            r#"<form method="post" action="{base}" class="card form">{}{}{}{}{}{}{}{}</form>"#,
+            hidden("do", "give_place"),
+            hidden("by", &p.by),
+            hidden("seed", &p.seed.to_string()),
+            hidden("wall", &p.wall.to_string()),
+            hidden("floor", &p.floor.to_string()),
+            hidden("acc", &p.accent.to_string()),
+            field("Place name", "name", "text", &format!(r#"required maxlength="24" value="{}""#, esc(&p.name))),
+            button(&format!("Send him by {}", esc(&p.by)), "primary"),
+        ));
+    }
+
     let mut shelf_html = String::new();
     for t in items.iter().rev() {
         shelf_html.push_str(&format!(
@@ -260,16 +361,27 @@ pub(crate) fn tab_html(app: &App, h: &HomeRow) -> Res<String> {
             esc(&t.kind),
         ));
     }
+    let mut places_html = String::new();
+    for p in places.iter().rev() {
+        places_html.push_str(&format!(
+            r#"<div class="card"><b>{}</b><br><small>by {} · seed #{}</small></div>"#,
+            esc(&p.name),
+            esc(&p.by),
+            p.seed,
+        ));
+    }
 
     Ok(format!(
         r#"<form method="post" action="{base}" class="form card"><h3>Ask the Maker</h3><small>Free of shells. Works offline or with Brain.</small>{}{}{}{}</form>
 <div class="cards">{tries_html}</div>
-<h3>His shelf ({}/{MAX_THINGS})</h3><div class="cards">{shelf_html}</div>"#,
+<h3>His shelf ({}/{MAX_THINGS})</h3><div class="cards">{shelf_html}</div>
+<h3>His places ({}/{MAX_PLACES})</h3><div class="cards">{places_html}</div>"#,
         hidden("do", "ask"),
-        field("What should we make?", "prompt", "text", r#"required placeholder="a red pirate hat""#),
-        choice("Kind", "kind", 0, &[(0, "Clothes (hat)"), (1, "Toy"), (2, "Furniture")]),
+        field("What should we make?", "prompt", "text", r#"required placeholder="a red pirate hat or crystal cave""#),
+        choice("Kind", "kind", 0, &[(0, "Clothes (hat)"), (1, "Toy"), (2, "Furniture"), (3, "Place (fly/sail)")]),
         button("Make 3 tries", "primary"),
         items.len(),
+        places.len(),
     ))
 }
 
@@ -278,6 +390,12 @@ pub async fn act(_: Admin, State(app): State<App>, Path(slug): Path<String>, For
     let get = |k: &str| f.get(k).map(String::as_str).unwrap_or("");
     let res: Res<String> = match get("do") {
         "ask" => (|| {
+            if get("kind") == "3" {
+                let tries = generate_places(get("prompt"));
+                app.home(h.id)?.set("maker_place_tries", Some(&serde_json::to_string(&tries)?))?;
+                app.home(h.id)?.set("maker_tries", None)?;
+                return Ok(alert("success", "Three places ready below."));
+            }
             let kind = match get("kind") {
                 "1" => "toy",
                 "2" => "furniture",
@@ -285,7 +403,22 @@ pub async fn act(_: Admin, State(app): State<App>, Path(slug): Path<String>, For
             };
             let tries = generate_tries(get("prompt"), kind);
             app.home(h.id)?.set("maker_tries", Some(&serde_json::to_string(&tries)?))?;
+            app.home(h.id)?.set("maker_place_tries", None)?;
             Ok(alert("success", "Three tries ready below."))
+        })(),
+        "give_place" => (|| {
+            let place = CustomPlace {
+                name: get("name").trim().chars().take(24).collect(),
+                by: if get("by") == "boat" { "boat".into() } else { "plane".into() },
+                seed: get("seed").parse::<u32>().unwrap_or(1).max(1),
+                wall: get("wall").parse::<u16>().unwrap_or(0x3A28),
+                floor: get("floor").parse::<u16>().unwrap_or(0x1924),
+                accent: get("acc").parse::<u16>().unwrap_or(0x4E88),
+                ..Default::default()
+            };
+            give_place(&app, h.id, place)?;
+            app.home(h.id)?.set("maker_place_tries", None)?;
+            Ok(alert("success", "Sent place to his stick!"))
         })(),
         "give" => (|| {
             let w = get("w").parse::<usize>().unwrap_or(16).clamp(4, 24);

@@ -192,6 +192,13 @@ void enter(Game &g, uint32_t seed) {
   load_room(g.cave, g.cave.map.start_room, float((GW / 2) * 16 + 8), float((GH / 2) * 16 + 8));
 }
 
+void enter_custom(Game &g, uint32_t seed, uint16_t wall, uint16_t floor, uint16_t acc) {
+  enter(g, seed);
+  if (wall) g.cave.map.wall_col = wall;
+  if (floor) g.cave.map.floor_col = floor;
+  if (acc) g.cave.map.accent_col = acc;
+}
+
 bool update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   if (c) {
     end_scene(g);

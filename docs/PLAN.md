@@ -85,7 +85,7 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [x] **Sprint 17: games and wheels.** Three small games, skateboard, bicycle, electric scooter. Not tried on a stick yet.
 - [x] **Sprint 18: walk in the places.** Pisa is new, Paris and Rome open up. Save version 12. Not tried on a stick yet.
 - [x] **Sprint 19: caves.** A new one each day, made from a number, always one you can finish. Not tried on a stick yet.
-- [ ] **Sprint 20: places by AI.** Ask for a place, he flies or sails there. Needs 15, 18 and 19.
+- [x] **Sprint 20: places by AI.** Ask for a place, he flies or sails there. Needs 15, 18 and 19. Not tried on a stick yet.
 - [x] **Sprint 21: who he is.** Tastes, skills, a mind of his own, and the tree on his blog. Without AI; what is not built is listed in [specs/personality.md](specs/personality.md). Not tried on a stick yet.
 - [x] **Sprint 22: long trips.** Days in the Alps, Sardinia, Rome and Pisa, with pictures. Spec in [specs/trips.md](specs/trips.md). Needs 21. Not tried on a stick yet.
 - [x] **Sprint 23: out in the world.** Real Instagram if you turn it on, drafts for Reddit. Needs 13, 14 and 21. Tried against a fake Instagram API only.
