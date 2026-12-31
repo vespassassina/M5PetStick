@@ -937,8 +937,11 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   } else if (g.casts > 0 && (b || c)) {
     pack_up(g);
   } else if (a && g.lost > 0) {  // let him get up
-  } else if (a && fishing(g)) {
+  } else if ((a || in.flick_yank) && fishing(g)) {
     if (g.bite > 0) pull(g);
+  } else if (in.flick_cast && !g.asleep && !g.inside && g.casts == 0 && g.lost == 0 && in.sky != Sky::Storm && g.errand == Go::None) {
+    g.errand = Go::Fish;
+    say(g, Sound::Chat);
   } else if (c) {  // the first press only shows the row
     if (g.tools > 0 && g.going) do g.pick = Go(int(g.pick) % (int(Go::Count) - 1) + 1); while (!can(g, in, g.pick));
     else if (!can(g, in, g.pick)) g.pick = Go::Door;
@@ -1011,7 +1014,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     const float d = g.dance;
     g.dance = std::max(0.f, d - dt);
     if (d > 2.5f && g.dance <= 2.5f) say(g, Sound::Dance);
-    if (g.dance == 0) { add(g.fun, -15); g.heart = 1.2f; g.touched = true; }
+    if (g.dance == 0) { g.headphones = false; add(g.fun, -15); g.heart = 1.2f; g.touched = true; }
     g.front = true;
     return;
   }
@@ -1158,6 +1161,12 @@ void update(Game &g, const Input &in, float dt) {
       if (!g.asleep && !g.nap && g.trip <= 0 && g.scene == Scene::None) {
         if (in.clap) { g.front = true; g.dance = 2.5f; emote(g, Emote::Music, "clap!"); say(g, Sound::Happy); }
         else if (in.blow) { g.greet = 1.5f; add(g.fun, -5); emote(g, Emote::Wow, "whoosh!"); say(g, Sound::Chat); }
+        else if (in.beat_bpm > 0 && !in.face_down && g.dance <= 0.5f) {
+          g.front = true;
+          g.dance = 4.0f;
+          g.headphones = true;
+          emote(g, Emote::Music, "jamming!");
+        }
       }
       camera(g, a || let || in.shake, dt);
       if (g.screen == Screen::Mail) break;

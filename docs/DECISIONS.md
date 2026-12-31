@@ -1,5 +1,12 @@
 # Decisions
 
+- 2026-12-31: Sprint 28 (Sensors & Comfort) completed: added pure-C++
+  `face_down()`, `flick_detect()`, and `beat_detect()` in `core/sense.h/.cpp`
+  plus `Power::dock` in `power_policy()`. Wired Face-Down Stealth Mode (instant
+  mute + screen off), Wrist-Flick Fishing (cast & yank), PDM Mic Music Beat
+  Dance (60–200 BPM + pixel headphones), and USB-C Desk Dock live clock badge
+  across `core/game.h/.cpp`, `core/render.cpp`, and `main/main.cpp`.
+
 - 2026-12-31: Specced and planned Sprints 28–33 in `docs/specs/hardware_pokemon.md`,
   `docs/specs/cardputer_adv.md`, and `docs/PLAN.md`: Sensors & Comfort (28),
   Pokéwalker/Critter Dex/Sky Rares (29), Branching Evolutions/Shiny/Encounter

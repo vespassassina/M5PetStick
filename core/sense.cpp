@@ -52,13 +52,13 @@ int steps(Steps &s, float x, float y, float z, float dt) {
 bool audible(float since) { return since <= 10; }
 
 Power power_policy(int battery, bool on_usb, float idle_sec) {
-  if (on_usb) return {false, 20, 1800};  // on charger: full brightness, 30 min timeout
+  if (on_usb) return {false, 20, 1800, idle_sec >= 30.f};  // on charger: full brightness, Desk Dock after 30 s
   const bool dim = idle_sec >= 30.f;
   const int fps = dim ? 5 : 20;
   int sleep_sec = 30;
   if (battery > 50) sleep_sec = 600;     // >50%: up to 10 min dimmed
   else if (battery >= 15) sleep_sec = 30 + (battery - 15) * (600 - 30) / 35;  // proportional 15..50%
-  return {dim, fps, sleep_sec};
+  return {dim, fps, sleep_sec, false};
 }
 
 MicEvent mic_detect(Mic &m, const short *pcm, int count, float dt) {
@@ -97,4 +97,67 @@ MicEvent mic_detect(Mic &m, const short *pcm, int count, float dt) {
     m.blow_s = std::max(0.f, m.blow_s - dt * 2.f);
   }
   return MicEvent::None;
+}
+
+bool face_down(FaceDown &f, float ax, float ay, float az, float dt) {
+  if (az < -0.75f && std::fabs(ax) < 0.45f && std::fabs(ay) < 0.45f) {
+    f.held += dt;
+    if (f.held >= 0.8f) f.down = true;
+  } else if (az > -0.40f) {
+    f.held = 0.f;
+    f.down = false;
+  }
+  return f.down;
+}
+
+FlickEvent flick_detect(Flick &f, float ax, float /*ay*/, float az, float dt) {
+  if (f.cool > 0.f) f.cool = std::max(0.f, f.cool - dt);
+  const float dx = f.init ? (ax - f.prev_x) : 0.f;
+  const float dz = f.init ? (az - f.prev_z) : 0.f;
+  f.prev_x = ax;
+  f.prev_z = az;
+  f.init = true;
+  if (f.cool > 0.f) return FlickEvent::None;
+  if (dx > 1.1f || ax > 1.8f) {
+    f.cool = 0.8f;
+    return FlickEvent::Cast;
+  }
+  if (dz > 1.1f || az > 2.0f) {
+    f.cool = 0.6f;
+    return FlickEvent::Yank;
+  }
+  return FlickEvent::None;
+}
+
+int beat_detect(Beat &b, const short *pcm, int count, float dt) {
+  b.since += dt;
+  if (b.cool > 0.f) b.cool = std::max(0.f, b.cool - dt);
+  if (b.since > 1.3f) { b.hits = 0; b.last_gap = 0.f; }
+  if (!pcm || count <= 0) return 0;
+  long mean = 0;
+  for (int i = 0; i < count; i++) mean += pcm[i];
+  mean /= count;
+  long sum_abs = 0;
+  for (int i = 0; i < count; i++) sum_abs += std::abs(int(pcm[i]) - int(mean));
+  const float level = float(sum_abs) / float(count);
+  const float thresh = std::max(900.f, b.avg * 1.65f);
+  b.avg += (level - b.avg) * std::min(1.f, dt * 1.8f);
+  if (b.cool > 0.f || level <= thresh) return 0;
+  if (b.since >= 0.30f && b.since <= 1.00f) {
+    const bool steady = (b.last_gap <= 0.f) || (std::fabs(b.since - b.last_gap) <= b.last_gap * 0.25f);
+    b.hits = steady ? (b.hits + 1) : 1;
+    b.last_gap = b.since;
+    b.since = 0.f;
+    if (b.hits >= 3) {
+      const int bpm = std::clamp(int(60.f / b.last_gap + 0.5f), 60, 200);
+      b.hits = 0;
+      b.cool = 2.5f;
+      return bpm;
+    }
+  } else if (b.since > 1.00f) {
+    b.hits = 1;
+    b.last_gap = 0.f;
+    b.since = 0.f;
+  }
+  return 0;
 }

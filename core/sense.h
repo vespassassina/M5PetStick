@@ -24,10 +24,23 @@ int steps(Steps &s, float x, float y, float z, float dt);
 bool audible(float since);
 
 // Battery-adaptive screen & sleep policy (USB vs battery >50%, 15..50%, <15%).
-struct Power { bool dim; int fps; int sleep_sec; };
+struct Power { bool dim; int fps; int sleep_sec; bool dock = false; };
 Power power_policy(int battery, bool on_usb, float idle_sec);
 
 // Blow & clap detector from short 16-bit PCM blocks (M5StickC Plus2 PDM mic).
 struct Mic { float avg = 400.f; float blow_s = 0.f; float cool = 0.f; };
 enum class MicEvent : unsigned char { None, Clap, Blow };
 MicEvent mic_detect(Mic &m, const short *pcm, int count, float dt);
+
+// Sprint 28.1: Face-down stealth mode (screen facing down >= 0.8 s -> mute + screen off).
+struct FaceDown { float held = 0.f; bool down = false; };
+bool face_down(FaceDown &f, float ax, float ay, float az, float dt);
+
+// Sprint 28.2: Wrist-flick fishing (forward cast, upward yank on bite).
+struct Flick { float cool = 0.f; float prev_x = 0.f, prev_z = 0.f; bool init = false; };
+enum class FlickEvent : unsigned char { None, Cast, Yank };
+FlickEvent flick_detect(Flick &f, float ax, float ay, float az, float dt);
+
+// Sprint 28.3: PDM mic music beat detector (returns 60..200 BPM on 3+ steady rhythmic peaks, else 0).
+struct Beat { float avg = 500.f; float since = 9.f; float last_gap = 0.f; int hits = 0; float cool = 0.f; };
+int beat_detect(Beat &b, const short *pcm, int count, float dt);

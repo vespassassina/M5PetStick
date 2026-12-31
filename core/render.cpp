@@ -1288,12 +1288,22 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (g.heart > 0 && g.emote_t <= 0) heart(c, px, py - 30 - int((1.5f - g.heart) * 8));
   if (g.learnt > 0)
     for (int i = 0; i < 5; i++) if (int(g.t * 5 + i * 2) % 4) sparkle(c, px - 24 + i * 12, py - 28 - i % 2 * 12);
-  if (g.dance > 0)
+  if (g.dance > 0) {
+    if (g.headphones) {  // Sprint 28.3: pixel headphones over ears during music beat dance
+      c.rect(px - 10, py - 24, 21, 2, NAVY);
+      c.rect(px - 11, py - 22, 3, 7, NAVY);
+      c.rect(px + 9, py - 22, 3, 7, NAVY);
+      c.rect(px - 12, py - 17, 4, 6, C(0xe06a3b));
+      c.rect(px + 9, py - 17, 4, 6, C(0xe06a3b));
+      c.rect(px - 11, py - 16, 2, 4, YELLOW);
+      c.rect(px + 10, py - 16, 2, 4, YELLOW);
+    }
     for (int i = 0; i < 4; i++) {
       static constexpr uint16_t TINT[4] = {WHITE, YELLOW, C(0xff9fc8), C(0xbdf0ff)};
       const float k = std::fmod(g.t * .7f + i * .25f, 1.f);
       note(c, sx(g.x) + (i % 2 ? 24 : -24) + int(5 * std::sin(k * 6 + i)), 98 - int(k * 50), TINT[i]);
     }
+  }
   if (g.greet > 0 && !g.asleep && g.emote_t <= 0) heart(c, px, 66);
   if (g.sulk > 0 && !g.asleep) {  // a small dark cloud of its own
     c.oval(px, 70, 11, 5, C(0x59627a));
@@ -1448,6 +1458,11 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
       c.rect(172, 6, 62, 18, NAVY);
       shell_icon(c, 183, 15);
       number(c, g.shop.shells, 4, 194, 10, 2, YELLOW);
+    } else if (in.dock && in.dated) {  // Sprint 28.4: USB-C Desk Dock live clock badge
+      c.rect(182, 6, 52, 16, NAVY);
+      c.oval(188, 14, 2, 2, YELLOW);
+      char clk[6] = {char('0' + in.now.h / 10), char('0' + in.now.h % 10), ':', char('0' + in.now.mi / 10), char('0' + in.now.mi % 10), 0};
+      small_text(c, clk, 195, 10, WHITE, 5);
     }
     return flat(c, in);
   }

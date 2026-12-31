@@ -561,19 +561,30 @@ extern "C" void app_main() {
     in.shake = false;
     in.clap = false;
     in.blow = false;
+    in.beat_bpm = 0;
+    in.flick_cast = false;
+    in.flick_yank = false;
     in.tilt = 0;
     in.steps = 0;
     static Mic mic;
+    static Beat beat;
+    static FaceDown fdown;
+    static Flick flick;
     static int16_t pcm[128];
     const int got_pcm = mic_read(pcm, 128);
     if (got_pcm > 0) {
       const MicEvent me = mic_detect(mic, pcm, got_pcm, dt);
       in.clap = me == MicEvent::Clap;
       in.blow = me == MicEvent::Blow;
+      in.beat_bpm = beat_detect(beat, pcm, got_pcm, dt);
     }
     bool moved = false;
     if (motion(a)) {
-      in.shake = now - woke > 1500000 && std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) > 2.0f;
+      in.face_down = face_down(fdown, a[0], a[1], a[2], dt);
+      in.shake = !in.face_down && now - woke > 1500000 && std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) > 2.0f;
+      const FlickEvent fe = in.face_down ? FlickEvent::None : flick_detect(flick, a[0], a[1], a[2], dt);
+      in.flick_cast = fe == FlickEvent::Cast;
+      in.flick_yank = fe == FlickEvent::Yank;
       // Landscape: the board's Y axis runs left-right, + when the left side is up.
       in.tilt = lean(leaning, a[1], dt, moved);
       in.steps = steps(walk, a[0], a[1], a[2], dt);
@@ -607,8 +618,9 @@ extern "C" void app_main() {
     news = false;
 
     const Power pwr_now = power_policy(in.battery, on_usb, (now - active) / 1e6f);
-    bool off = now - active > std::max<int64_t>(idle_max, int64_t(pwr_now.sleep_sec) * SEC);
-    if (!on_usb) off = now - active > int64_t(pwr_now.sleep_sec) * SEC;
+    in.dock = pwr_now.dock;
+    bool off = !on_usb && (now - active > int64_t(pwr_now.sleep_sec) * SEC);
+    if (in.face_down) { hush(); off = true; }  // Sprint 28.1: instant mute + screen off when face-down
     in.c = false;
     if (swallow) {  // the press that woke it does nothing else
       swallow = in.a || in.b || c;
