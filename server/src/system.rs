@@ -64,7 +64,7 @@ pub(crate) fn alert(kind: &str, words: &str) -> String {
 }
 
 pub(crate) fn tabs(base: &str, here: &str, all: &[(&str, &str, &str)]) -> String {
-    let mut s = String::from(r#"<div class="tabs">"#);
+    let mut s = String::from(r#"<div class="tabs sys-tabs">"#);
     for (key, href, word) in all {
         let mark = if *key == here { " aria-current=\"page\"" } else { "" };
         s.push_str(&format!(r#"<a class="btn btn-ghost" href="{base}{href}"{mark}>{word}</a>"#));
@@ -147,17 +147,24 @@ pub async fn homes(_: Admin, State(app): State<App>) -> Html<String> {
     for h in app.homes().unwrap_or_default() {
         let badge = |w: &str| format!(r#"<span class="badge">{w}</span>"#);
         let state = if h.aside { badge("put aside") } else if h.hidden { badge("hidden") } else { String::new() };
+        let seen = if h.seen > 0 { when(&app, h.seen) } else { "never".into() };
         rows.push_str(&format!(
-            r#"<tr><td>{}</td><td><a href="/h/{slug}">{slug}</a></td><td>{state}</td><td>{}</td></tr>"#,
+            r#"<div class="row sys-row">
+  <div class="row">{} <b>{}</b> {state} <small class="hint">Last seen: {seen}</small></div>
+  <div class="row"><a class="btn btn-ghost" href="/p/{slug}">View Blog</a><a class="btn btn-primary" href="/h/{slug}">Manage →</a></div>
+</div>"#,
             dot(&app, &h),
-            if h.seen > 0 { when(&app, h.seen) } else { String::new() },
-            slug = h.slug,
+            esc(&h.slug),
+            slug = esc(&h.slug),
         ));
+    }
+    if rows.is_empty() {
+        rows.push_str(r#"<small class="hint">No sticks paired yet. Click Add a pet to pair your first M5StickC Plus2.</small>"#);
     }
     shared(
         "homes",
         &format!(
-            r#"<div class="scroll"><table class="table">{rows}</table></div><div class="row">{}</div>"#,
+            r#"<section class="card sys-card"><div class="row sys-row"><h3>Your Pets</h3>{}</div>{rows}</section>"#,
             icon_link("/add", "plus", "Add a pet")
         ),
     )
@@ -168,23 +175,23 @@ fn basics_page(app: &App, said: &str) -> Html<String> {
         Some(url) => {
             let (tone, word) = if agent::connected(app) { ("success", "Level 5 · connected") } else { ("warning", "not reachable") };
             format!(
-                r#"<div class="row"><span class="badge badge-{tone}">{word}</span><span>{}</span>{}</div>"#,
+                r#"<div class="row sys-row"><div class="row"><span class="badge badge-{tone}">{word}</span><code>{}</code></div>{}</div>"#,
                 esc(&url),
-                form("/system/basics", &format!(r#"<input type="hidden" name="forget" value="1">{}"#, button("Forget", "secondary")))
+                form("/system/basics", &format!(r#"<input type="hidden" name="forget" value="1">{}"#, button("Disconnect", "secondary")))
             )
         }
-        None => r#"<div class="row"><span class="badge badge-accent">Standalone</span><small>No AgentChan needed. Pair one below only if you want Level 5 (memory, push-to-talk &amp; control).</small></div>"#.into(),
+        None => r#"<div class="row"><span class="badge badge-accent">Standalone</span><small class="hint">No AgentChan needed. Pair one below only for Level 5 (memory, push-to-talk &amp; control).</small></div>"#.into(),
     };
     let find = form(
         "/system/basics",
-        &format!("{}{}", choice("Find new ones", "find", discover::finds(app) as i64, &[(1, "on"), (0, "off")]), button("Save", "secondary")),
+        &format!("{}{}", choice("Auto-discover new sticks", "find", discover::finds(app) as i64, &[(1, "On"), (0, "Off")]), button("Save", "secondary")),
     );
     let url = app.get("public_url").unwrap_or_default();
     let web = form(
         "/system/basics",
         &format!(
             "{}{}",
-            field("Web address", "public_url", "url", &format!(r#"value="{}" placeholder="http://petstick.local:8095""#, esc(&url))),
+            field("Public Hub URL", "public_url", "url", &format!(r#"value="{}" placeholder="http://petstick.local:8095""#, esc(&url))),
             button("Save", "secondary"),
         ),
     );
@@ -198,12 +205,18 @@ fn basics_page(app: &App, said: &str) -> Html<String> {
         ),
     );
     let body = format!(
-        r#"{said}<h2 title="A stick on this network with no server of its own moves in by itself">Sticks</h2>{find}<h2 title="Added as a link to your pet's notifications and messages">Website</h2>{web}<h2 title="So your pet can celebrate with you">Birthday</h2>{birthday}<h2 title="AgentChan or Claude: what it says reaches the homes you tick">Agent</h2>{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form><h2>Password</h2><form method="post" action="/system/basics" class="form">{}{}</form>"#,
-        field("Address", "agent", "text", r#"required autocomplete="off""#),
-        field("Pairing code", "code", "text", r#"required autocomplete="off""#),
-        button("Pair", "primary"),
-        field("New password", "password", "password", r#"required minlength="8" autocomplete="new-password""#),
-        button("Change", "secondary"),
+        r#"{said}<div class="sys-grid">
+  <section class="card sys-card"><h3>AgentChan (Optional · Level 5)</h3>{linked}<small class="hint">1. In AgentChan, open Pairing and copy its address &amp; 8-character code.<br>2. Paste both below (spaces or dashes are formatted automatically).</small><form method="post" action="/system/basics" class="form">{}{}{}</form></section>
+  <section class="card sys-card"><h3>Website &amp; Notifications Link</h3><small class="hint">Added as a clickable deep link inside your pet's notifications and postcards.</small>{web}</section>
+  <section class="card sys-card"><h3>Sticks &amp; Discovery</h3><small class="hint">A stick on your Wi-Fi with no server of its own moves in automatically.</small>{find}</section>
+  <section class="card sys-card"><h3>Owner Birthday</h3><small class="hint">So your pet remembers and celebrates with you.</small>{birthday}</section>
+  <section class="card sys-card"><h3>Hub Password</h3><small class="hint">Changing the password signs out all browsers.</small><form method="post" action="/system/basics" class="form">{}{}</form></section>
+</div>"#,
+        field("AgentChan address", "agent", "text", r#"required autocomplete="off" placeholder="http://agentchan.local:8080""#),
+        field("Pairing code", "code", "text", r#"required autocomplete="off" placeholder="ABCD-EFGH""#),
+        button("Pair AgentChan", "primary"),
+        field("New password (8+ chars)", "password", "password", r#"required minlength="8" autocomplete="new-password""#),
+        button("Change password", "secondary"),
     );
     shared("basics", &body)
 }

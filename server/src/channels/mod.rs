@@ -467,6 +467,9 @@ pub(crate) fn title(kind: &str) -> &'static str {
         "telegram" => "Telegram",
         "ntfy" => "ntfy",
         "discord" => "Discord",
+        "slack" => "Slack",
+        "pushover" => "Pushover",
+        "webhook" => "Webhook / Home Assistant",
         "email" => "Email",
         _ => "Channel",
     }

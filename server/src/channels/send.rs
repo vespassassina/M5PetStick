@@ -88,6 +88,14 @@ pub(crate) async fn send(cfg: &Config, c: &Channel, chat: i64, name: &str, words
                 }
             }
         }
+        "slack" => answered(http.post(&c.key).json(&json!({ "text": format!("*{name}*: {words}") }))).await,
+        "pushover" => {
+            let Some((token, user)) = c.key.split_once(':') else {
+                return Err("Pushover key must be app_token:user_key".into());
+            };
+            answered(http.post("https://api.pushover.net/1/messages.json").form(&[("token", token), ("user", user), ("title", name), ("message", words)])).await
+        }
+        "webhook" => answered(http.post(&c.key).json(&json!({ "pet": name, "text": words }))).await,
         "email" => mail(cfg, c, name, words, picture).await,
         _ => Err("an unknown kind of channel".into()),
     }

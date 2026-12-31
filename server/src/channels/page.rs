@@ -12,7 +12,15 @@ use std::collections::HashMap;
 
 type Fields = Form<HashMap<String, String>>;
 
-const WAYS: [(&str, &str); 4] = [("telegram", "Telegram"), ("ntfy", "ntfy"), ("discord", "Discord"), ("email", "Email")];
+const WAYS: [(&str, &str); 7] = [
+    ("telegram", "Telegram (bot + photos + chat)"),
+    ("email", "Email (Gmail App Password / SMTP)"),
+    ("ntfy", "ntfy (phone push + photos)"),
+    ("discord", "Discord (webhook + photos)"),
+    ("slack", "Slack (incoming webhook)"),
+    ("pushover", "Pushover (phone push)"),
+    ("webhook", "Webhook / Home Assistant"),
+];
 /// name, label, host, port, how it is encrypted
 const PRESETS: [(&str, &str, &str, u16, &str); 6] = [
     ("gmail", "Gmail", "smtp.gmail.com", 587, "starttls"),
@@ -80,19 +88,28 @@ pub(crate) fn tell_tab(app: &App, h: &HomeRow) -> Res<String> {
         s += &card(&action, c);
     }
     s += "</div>";
-    let mut ways = String::from(r#"<label class="field"><span class="label">By</span><select class="input" name="kind">"#);
+    let mut ways = String::from(r#"<label class="field"><span class="label">Channel</span><select class="input" name="kind" id="ch-kind">"#);
     for (key, word) in WAYS {
         ways += &format!(r#"<option value="{key}">{word}</option>"#);
     }
     ways += "</select></label>";
     let add = hidden("do", "add")
         + &ways
-        + &field("Bot token or webhook address", "key", "password", r#"autocomplete="off" title="Telegram: the token BotFather gave. Discord: the webhook address. ntfy and email: leave empty.""#)
-        + &field("Email address", "to", "email", "")
+        + r#"<small id="ch-tip" class="hint">Telegram: create a bot with @BotFather and paste its token below.</small>"#
+        + r#"<div id="ch-key-wrap">"#
+        + &field("Token or webhook URL", "key", "password", r#"autocomplete="off" placeholder="123456:ABC...""#)
+        + "</div>"
+        + r#"<div id="ch-to-wrap" hidden>"#
+        + &field("Recipient email address", "to", "email", r#"placeholder="you@gmail.com""#)
+        + "</div>"
         + &ticks(|_, default| default)
         + &quiet_fields(22, 8)
-        + &button("Add", "primary");
-    Ok(s + &format!("<h2>Add a way to tell you</h2>{}", form(&action, &add)))
+        + &button("Add channel", "primary");
+    let script = r#"<script>(()=>{const sel=document.getElementById('ch-kind'),kw=document.getElementById('ch-key-wrap'),tw=document.getElementById('ch-to-wrap'),tip=document.getElementById('ch-tip'),inp=kw.querySelector('input');
+const T={telegram:['Telegram: create a bot with @BotFather and paste its token.','123456:ABC...'],email:['Email: configure Gmail App Password in System → Channels first.',''],ntfy:['ntfy: a private random topic will be generated automatically — leave blank.',''],discord:['Discord: Channel Settings → Integrations → Webhooks → Copy URL.','https://discord.com/api/webhooks/...'],slack:['Slack: paste your Incoming Webhook URL.','https://hooks.slack.com/services/...'],pushover:['Pushover: enter app_token:user_key separated by a colon.','app_token:user_key'],webhook:['Webhook / Home Assistant: posts JSON {"pet","text"} to your URL.','http://homeassistant.local:8123/api/webhook/...']};
+function sync(){const k=sel.value,t=T[k]||['',''];tip.textContent=t[0];inp.placeholder=t[1];kw.hidden=(k==='email'||k==='ntfy');tw.hidden=(k!=='email');}
+sel.addEventListener('change',sync);sync();})();</script>"#;
+    Ok(s + &format!(r#"<section class="card sys-card"><h3>Add a notification channel</h3><form method="post" action="{}" class="form">{add}</form></section>{script}"#, esc(&action)))
 }
 
 fn checked(f: &HashMap<String, String>) -> Vec<String> {
@@ -133,6 +150,26 @@ fn new_channel(app: &App, home: i64, f: &HashMap<String, String>) -> Res<String>
                 return Err("a Discord webhook address starts with https://discord.com/api/webhooks/".into());
             }
             c.key = get("key").into();
+        }
+        "slack" => {
+            if !get("key").starts_with("https://hooks.slack.com/") {
+                return Err("a Slack webhook address starts with https://hooks.slack.com/".into());
+            }
+            c.key = get("key").into();
+        }
+        "pushover" => {
+            let k = get("key");
+            if !k.contains(':') || k.len() < 10 {
+                return Err("enter Pushover as app_token:user_key".into());
+            }
+            c.key = k.into();
+        }
+        "webhook" => {
+            let k = get("key");
+            if !k.starts_with("http://") && !k.starts_with("https://") {
+                return Err("a webhook address starts with http:// or https://".into());
+            }
+            c.key = k.into();
         }
         "email" => {
             if get("to").parse::<lettre::Address>().is_err() {
@@ -229,28 +266,52 @@ fn system_page(app: &App, above: &str) -> Html<String> {
         presets += &format!(r#"<option value="{key}"{sel}>{word}</option>"#);
     }
     presets += "</select></label>";
-    let kept = |v: &str| if v.is_empty() { "" } else { r#"placeholder="kept""# };
+    let kept = |v: &str| if v.is_empty() { "" } else { r#"placeholder="saved (leave blank to keep)""# };
     let text = |label, name, v: &str| field(label, name, "text", &format!(r#"value="{}" autocomplete="off""#, esc(v)));
+
+    // Overview of every pet's configured channels (Telegram, Discord, Slack, Pushover, ntfy, Email, Webhook)
+    let mut pet_links = String::new();
+    for h in app.homes().unwrap_or_default().into_iter().filter(|h| !h.aside) {
+        let active: Vec<String> = cfg.channels.iter().filter(|c| c.home == h.id).map(|c| format!(r#"<span class="badge badge-success">{}</span>"#, title(&c.kind))).collect();
+        let badges = if active.is_empty() { r#"<span class="badge">none yet</span>"#.into() } else { active.join(" ") };
+        pet_links.push_str(&format!(
+            r#"<div class="row sys-row"><div><b>{}</b> {badges}</div><a class="btn btn-primary" href="/h/{}?tab=tell">Manage channels →</a></div>"#,
+            esc(&h.slug),
+            esc(&h.slug),
+        ));
+    }
+    if pet_links.is_empty() {
+        pet_links.push_str(r#"<small class="hint">Pair a stick first to add Telegram, Discord, Slack, Pushover, ntfy, or Email channels.</small>"#);
+    }
+
     let account = hidden("do", "keys")
         + &presets
-        + &text("User", "user", &m.user)
-        + &field("Password", "password", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&m.password)))
-        + &text("From", "from", &m.from)
-        + &text("Host (Another)", "host", &m.host)
-        + &field("Port (Another)", "port", "number", &format!(r#"value="{}""#, if m.port == 0 { 587 } else { m.port }))
+        + r#"<small class="hint"><b>Gmail:</b> regular passwords will not work. Create a 16-letter <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Google App Password</a> (spaces are removed automatically).</small>"#
+        + &text("Email / User", "user", &m.user)
+        + &field("App Password / SMTP Password", "password", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&m.password)))
+        + &text("From (optional, defaults to User)", "from", &m.from)
+        + &text("SMTP Host (Another only)", "host", &m.host)
+        + &field("SMTP Port (Another only)", "port", "number", &format!(r#"value="{}""#, if m.port == 0 { 587 } else { m.port }))
         + &text("ntfy server", "server", &cfg.ntfy.server)
-        + &field("ntfy token", "token", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&cfg.ntfy.token)))
-        + &button("Save", "primary");
-    s += &form("/system/channels", &account);
-    s += "<h2>Silence</h2>";
+        + &field("ntfy token (optional)", "token", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&cfg.ntfy.token)))
+        + &button("Save mail & ntfy", "primary");
+
+    let mut hush_note = String::new();
     if cfg.quiet_until == i64::MAX {
-        s += &alert("warning", "Silent until you say.");
+        hush_note = alert("warning", "Silent until you say.");
     } else if cfg.quiet_until > now() {
-        s += &alert("warning", &format!("Silent until {}.", when(app, cfg.quiet_until)));
+        hush_note = alert("warning", &format!("Silent until {}.", when(app, cfg.quiet_until)));
     }
     let lengths = [(0, "Off"), (1, "An hour"), (24, "A day"), (-1, "Until I say")];
     let hush = hidden("do", "hush") + &choice("Silence everyone", "hours", 0, &lengths) + &button("Set", "secondary");
-    s += &form("/system/channels", &hush);
+
+    s += &format!(
+        r#"<div class="sys-grid">
+  <section class="card sys-card"><h3>Pet Channels (Telegram, Discord, Slack, Pushover, ntfy, Email, Webhook)</h3><small class="hint">Each pet has its own notification channels so multiple pets never mix.</small>{pet_links}</section>
+  <section class="card sys-card"><h3>Email (Gmail App Password) &amp; ntfy Server</h3><form method="post" action="/system/channels" class="form">{account}</form></section>
+  <section class="card sys-card"><h3>Global Quiet / Silence</h3>{hush_note}<form method="post" action="/system/channels" class="form">{hush}</form></section>
+</div>"#
+    );
     shared("channels", &s)
 }
 
@@ -283,6 +344,8 @@ fn set_shared(app: &App, f: &HashMap<String, String>) -> Res<()> {
     update(app, |cfg| {
         let password = match get("password") {
             "" => std::mem::take(&mut cfg.mail.password),
+            // Gmail App Passwords are often pasted with spaces ("abcd efgh ijkl mnop") — strip whitespace!
+            p if preset.0 == "gmail" => p.chars().filter(|c| !c.is_whitespace()).collect(),
             p => p.to_string(),
         };
         cfg.mail = Mail { preset: preset.0.into(), host, port, tls: tls.into(), user: get("user").into(), password, from: get("from").into() };
