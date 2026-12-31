@@ -96,11 +96,11 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 
 Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](specs/hardware_pokemon.md) and [specs/cardputer_adv.md](specs/cardputer_adv.md):
 
-- [ ] **Sprint 28: sensors and comfort.**
-  - [ ] Face-down stealth mode (IMU Z-axis instant mute + screen off; pick up wakes)
-  - [ ] Wrist-flick fishing (IMU cast & yank on bite)
-  - [ ] PDM mic music beat dance (60–200 BPM detector + headphone dance)
-  - [ ] USB-C Desk Dock mode (always-on desk clock + workshop pet)
+- [x] **Sprint 28: sensors and comfort.**
+  - [x] Face-down stealth mode (IMU Z-axis instant mute + screen off; pick up wakes)
+  - [x] Wrist-flick fishing (IMU cast & yank on bite)
+  - [x] PDM mic music beat dance (60–200 BPM detector + headphone dance)
+  - [x] USB-C Desk Dock mode (always-on desk clock + workshop pet)
 - [ ] **Sprint 29: Pokéwalker, Critter Dex and sky rares.**
   - [ ] Step-driven wild encounters (12 critters, 500-step bank, Save v13) + Hub Critter Dex
   - [ ] Real weather & sky rares (post-rain rainbow, late-night shooting stars + wish, full-moon visitor)

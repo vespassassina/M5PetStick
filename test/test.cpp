@@ -2137,6 +2137,68 @@ static void animalese_voice() {
   emote(g, Emote::Love, "best human");
   CHECK(g.speak_line && !strcmp(g.says, "best human"));
 }
+static void sprint28_sensors_comfort() {
+  // 28.1 Face-Down Stealth Mode
+  FaceDown fd;
+  for (int i = 0; i < 10; i++) CHECK(!face_down(fd, 0.f, 0.f, 1.0f, 0.1f));  // face up
+  bool became_down = false;
+  for (int i = 0; i < 12; i++) became_down |= face_down(fd, 0.05f, -0.05f, -0.95f, 0.1f);
+  CHECK(became_down && fd.down);
+  CHECK(!face_down(fd, 0.f, 0.f, 0.2f, 0.1f) && !fd.down);  // lifted -> wakes immediately
+
+  // 28.2 Wrist-Flick Fishing (cast & yank)
+  Flick fl;
+  CHECK(flick_detect(fl, 0.f, 0.f, 1.f, 0.05f) == FlickEvent::None);
+  CHECK(flick_detect(fl, 2.1f, 0.f, 1.f, 0.05f) == FlickEvent::Cast);
+  for (int i = 0; i < 20; i++) flick_detect(fl, 0.f, 0.f, 1.f, 0.05f);  // cool down
+  CHECK(flick_detect(fl, 0.f, 0.f, 2.4f, 0.05f) == FlickEvent::Yank);
+
+  Game g = island(); g.x = 12;  // near pond
+  Input in; in.hour = 12; in.flick_cast = true;
+  update(g, in, 0.05f);
+  CHECK(g.errand == Go::Fish || g.casts > 0);
+  // Simulate at pond with fish biting -> flick_yank hooks it
+  g.errand = Go::None; g.inside = false; g.x = POND; g.casts = 3; g.bite = 10.f; g.pulls = 0;
+  Input yank; yank.hour = 12; yank.flick_yank = true;
+  update(g, yank, 0.05f);
+  CHECK(g.pulls > 0 || g.haul_t > 0);
+
+  // 28.3 PDM Mic Music Beat Dance (120 BPM triggers; steady noise does not)
+  Beat bt;
+  int16_t quiet[128] = {}, loud[128];
+  for (int i = 0; i < 128; i++) loud[i] = int16_t((i & 1) ? 3500 : -3500);
+  // Steady loud noise -> should NOT trigger beat
+  int steady_bpm = 0;
+  for (int i = 0; i < 40; i++) steady_bpm = std::max(steady_bpm, beat_detect(bt, loud, 128, 0.05f));
+  CHECK(steady_bpm == 0);
+  // 120 BPM pulses (beat every 0.50 s = 10 ticks of 0.05 s)
+  Beat bt2;
+  int detected = 0;
+  for (int tick = 0; tick < 50 && detected == 0; tick++) {
+    const bool hit = (tick % 10 == 0);
+    detected = beat_detect(bt2, hit ? loud : quiet, 128, 0.05f);
+  }
+  CHECK(detected >= 100 && detected <= 140);
+
+  Game d = island();
+  Input beat_in; beat_in.hour = 12; beat_in.beat_bpm = 120;
+  update(d, beat_in, 0.05f);
+  CHECK(d.dance > 3.f && d.headphones && !strcmp(d.says, "jamming!"));
+  // Headphones render differently from plain dance
+  auto with_hp = pic(d);
+  d.headphones = false;
+  CHECK(pic(d) != with_hp);
+
+  // 28.4 USB-C Desk Dock Mode
+  const Power usb_active = power_policy(80, true, 5.f);
+  CHECK(!usb_active.dim && usb_active.sleep_sec == 1800 && !usb_active.dock);
+  const Power usb_dock = power_policy(80, true, 35.f);
+  CHECK(!usb_dock.dim && usb_dock.sleep_sec == 1800 && usb_dock.dock);
+  Game dk = island(); dk.shell_pop = 0;
+  Input dkin; dkin.hour = 14; dkin.now.h = 14; dkin.now.mi = 35; dkin.dated = true; dkin.dock = true;
+  auto plain = pic(dk);
+  CHECK(pic(dk, dkin) != plain);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2147,6 +2209,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort();
   puts("all tests passed");
 }

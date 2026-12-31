@@ -77,6 +77,8 @@ struct Input {
   const uint16_t *thumb = nullptr;   // the one coming out
   const Song *own = nullptr;         // the tune you gave him
   uint8_t owner_mo = 0, owner_day = 0;  // owner's birthday (1..12, 1..31; 0 = unset)
+  bool face_down = false, flick_cast = false, flick_yank = false, dock = false;  // Sprint 28 sensors & Desk Dock
+  int beat_bpm = 0;  // Sprint 28.3: detected music tempo (60..200 BPM)
 };
 struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; uint8_t kind = 0; };  // kind: which food; in: it lies indoors; thrown: by you, so he goes for it
 struct MadeThing { uint8_t kind = 0, w = 0, h = 0; uint8_t px[24 * 24] = {}; };  // Sprint 15: custom hat/toy/furniture from Maker
@@ -231,6 +233,7 @@ struct Game {
   bool invited = false;       // the robot wants to come: when he has time
   Sound sound = Sound::None;
   bool speak_line = false;  // transient: play Animalese for g.says
+  bool headphones = false;  // transient: wearing pixel headphones during music beat dance
   uint8_t turn = 0;                    // whose turn it is among the tunes of one feeling
   float slide = 0;  // px/s, downhill
   int pulls = 0;    // of three, to land the fish
