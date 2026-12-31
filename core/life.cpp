@@ -5,9 +5,13 @@ using namespace inner;
 static constexpr float DAY = 86400;
 static constexpr int SUMS = 3;
 
+// 1 human day = 3 pet months (4 human days = 1 pet year):
+// Baby <1y (4d), Toddler 1..5y (4..20d), Pupil 5..12y (20..48d), Teen 12..18y (48..72d), Grown 18..60y (72..240d), Elder 60y+ (240d+)
+float pet_months(const Game &g) { return float(g.life / DAY * 3.0); }
+float pet_years(const Game &g) { return float(g.life / (4.0 * DAY)); }
 int stage(const Game &g) {
-  const double days = g.life / DAY;
-  return (days >= 1) + (days >= 3) + (days >= 7) + (days >= 12) + (days >= 30);
+  const double yrs = g.life / (4.0 * DAY);
+  return (yrs >= 1.0) + (yrs >= 5.0) + (yrs >= 12.0) + (yrs >= 18.0) + (yrs >= 60.0);
 }
 Kin kin(const Game &g) { return Kin(g.species * COATS + g.l.coat); }
 static int day_of(const Game &g) { return int(g.life / 86400) + 1; }
@@ -405,7 +409,7 @@ void run_errand(Game &g, float dt) {
     case Go::Play: arcade::start(g, arcade::Catch); break;
     case Go::Ride: ride::start(g, ride::Skateboard); break;
     case Go::Visit: begin_scene(g, Scene::FriendHouse); break;
-    case Go::Activity: activity::enter(g, activity::pick(g.rng, 12)); break;
+    case Go::Activity: stir_rng(g, g.id ^ uint32_t(g.life)); activity::enter(g, activity::pick(g.rng, 12)); break;
     default: g.errand = Go::None;
   }
 }
@@ -496,7 +500,7 @@ bool scene_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
 
 Festival festival(const Game &g, const Input &in) {
   if (in.dated && in.owner_mo && in.now.mo == in.owner_mo && in.now.d == in.owner_day) return Festival::OwnerBirthday;
-  if (g.life >= 30.0 * DAY && int(g.life / DAY) % 30 == 0) return Festival::PetBirthday;
+  if (g.life >= 4.0 * DAY && int(g.life / DAY) % 4 == 0) return Festival::PetBirthday;  // every 4 human days = 1 pet year
   if (!in.dated) return Festival::None;
   const int m = in.now.mo, d = in.now.d;
   if (m == 12 && d >= 20 && d <= 26) return Festival::Christmas;

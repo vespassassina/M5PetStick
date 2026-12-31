@@ -44,6 +44,8 @@ struct Input;
 enum class Go : uint8_t;
 enum class Scene : uint8_t;
 int stage(const Game &g);
+float pet_months(const Game &g);  // 1 human day = 3 pet months
+float pet_years(const Game &g);   // 4 human days = 1 pet year
 Kin kin(const Game &g);
 bool can(const Game &g, const Input &in, Go what);   // is it in the bottom button's row
 uint32_t grown_into(const Game &g);  // bit by Go: his, today or not. Told to the Hub

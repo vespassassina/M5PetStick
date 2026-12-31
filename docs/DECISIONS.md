@@ -1,5 +1,13 @@
 # Decisions
 
+- 2026-12-31: Growth rate (1 human day = 3 pet months) and RNG seed mixing:
+  updated `stage()` in `core/life.cpp` so 4 human days = 1 pet year (Baby <1y
+  / 4d, Toddler 1–5y / 4–20d, Pupil 5–12y / 20–48d, Teen 12–18y / 48–72d,
+  Grown 18–60y / 72–240d, Elder 60y+ / 240d+), with pet birthdays every 4 human
+  days. Added `stir_rng(g, entropy)` in `core/game.cpp` (avalanche-mixing
+  `g.rng`, `g.id`, and live entropy/ESP32 TRNG) across boot, offline life, and
+  random activity picks.
+
 - 2026-12-31: 24 daily, common, fun & uncommon activities: added
   `core/activity.h/.cpp`, `Scene::Activity`, `Go::Activity`, and Hub guide
   entry. Covers 4 weighted tiers (Mundane: groceries, bus ride, library,

@@ -442,6 +442,7 @@ extern "C" void app_main() {
   read_clock();
   ESP_LOGI(TAG, "clock %04d-%02d-%02d %02d:%02d", in.now.y, in.now.mo, in.now.d, in.now.h, in.now.mi);
   g.rng = esp_random() | 1;
+  stir_rng(g, g.id ^ uint32_t(g.life));
   load();
   len = sizeof g.made;
   if (!get_blob("made", &g.made, len) || len != sizeof g.made) g.made = {};
