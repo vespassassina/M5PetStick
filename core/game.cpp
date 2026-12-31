@@ -34,9 +34,18 @@ void inner::say(Game &g, Sound s) {
   g.talk = voice_length(s);
 }
 
+void stir_rng(Game &g, uint32_t entropy) {
+  uint32_t x = g.rng ^ g.id ^ entropy ^ 0x9E3779B9u;
+  x ^= x >> 16;
+  x *= 0x85EBCA6Bu;
+  x ^= x >> 13;
+  x *= 0xC2B2AE35u;
+  x ^= x >> 16;
+  g.rng = x ? x : 1u;
+}
 int home_level(const Game &g) {
-  const double days = g.life / 86400;
-  return std::max<int>(g.l.house, (days >= 1) + (days >= 3) + (days >= 7));
+  const int st = stage(g);
+  return std::max<int>(g.l.house, (st >= Toddler) + (st >= Pupil) + (st >= Teen));
 }
 int age(const Game &g) { return (stage(g) > Baby) + (stage(g) >= Grown); }
 
@@ -298,6 +307,7 @@ void elapse(Game &g, float seconds, int hour) {
   // Offline life simulator: when off for 30+ min, pick a memorable activity he did in the meantime!
   g.away_note[0] = 0;
   if (seconds >= 1800 && !pet_night(hour)) {
+    stir_rng(g, g.id ^ uint32_t(seconds) ^ uint32_t(hour * 2654435761u));
     const uint8_t last_act = activity::pick(g.rng, hour);
     snprintf(g.away_note, sizeof g.away_note, "%s", activity::info(last_act).note);
   }

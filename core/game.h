@@ -263,6 +263,7 @@ int skill(uint16_t uses);                        // 0..2
 int island_level(const Game &g);                 // 0..4, from finds
 float liking(const Game &g, Act a);              // 1: as likely as any other
 void seed_traits(Game &g);
+void stir_rng(Game &g, uint32_t entropy);        // mixes pet id + entropy into g.rng for every random event
 int season(int month, bool south);               // 0 winter, 1 spring, 2 summer, 3 autumn
 float wind(const Input &in);                     // 0..1
 bool call_home(Game &g);                          // back from a trip early; false: he is not on one
