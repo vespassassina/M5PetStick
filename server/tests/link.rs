@@ -257,3 +257,24 @@ async fn the_code_of_a_deleted_home_is_dead() {
     s.app.delete_home(h.id, &s.app.homes().unwrap()[0].slug).unwrap();
     assert!(s.pair_with(&code).await.is_none());
 }
+
+#[tokio::test]
+async fn push_to_talk_voice_frame_is_accepted_and_replied() {
+    let s = start().await;
+    let token = s.pair().await;
+    let mut ws = s.connect(&token).await.unwrap();
+    say(&mut ws, pet("pip")).await;
+    assert_eq!(next(&mut ws).await["type"], "want");
+
+    // Valid 8 kHz IMA-ADPCM voice frame -> Hub replies & logs voice note
+    say(&mut ws, json!({ "type": "voice", "rate": 8000, "hex": "0123456789abcdef0123456789abcdef" })).await;
+    let reply = next(&mut ws).await;
+    assert_eq!(reply["type"], "mail");
+    assert!(reply["text"].as_str().unwrap().contains("Heard you"));
+    let h = s.app.homes().unwrap()[0].id;
+    let hist = s.app.home(h).unwrap().history("Voice note", 10).unwrap();
+    assert_eq!(hist.len(), 1);
+
+    // Malformed / oversized voice frame -> safely ignored (no crash)
+    say(&mut ws, json!({ "type": "voice", "rate": 8000, "hex": "zzzz" })).await;
+}

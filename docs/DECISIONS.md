@@ -1,5 +1,14 @@
 # Decisions
 
+- 2027-01-01: Live Radio/Grove drivers (Sprint 34) & Push-to-Talk Voice
+  Streaming (Sprint 35): added `main/radio.h/.cpp` (ESP-NOW RX/TX queue with
+  GPIO19 IR blink feedback and passive Wi-Fi BSSID Travel Radar scan),
+  non-blocking Grove I2C ENV III/IV + RFID/NFC polling in `main/board.cpp`,
+  pure-C++ 4:1 IMA-ADPCM codec + JSON voice framing in `core/voice_stream.h/.cpp`
+  (lazy PSRAM/heap PTT buffer in `main/main.cpp` to preserve `.dram0.bss`), and
+  Hub `"voice"` WebSocket handler in `server/src/link.rs` with AgentChan
+  forwarding and instant pet reply.
+
 - 2026-12-31: Sprint 33 (Cardputer-Adv Port & Plus2 Pokéwalker Ecosystem)
   completed: added `core/cardputer.h/.cpp` (56-key keyboard shortcuts, direct
   offline/online pet chat, typing mini-game, ES8311 16-bit PCM formant
