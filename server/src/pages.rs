@@ -102,12 +102,13 @@ pub(crate) fn profile(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pic
         format!(r#"<a class="btn btn-ghost" href="/p/{slug}{path}"{here}>{}{word}</a>"#, icon(picture))
     };
     format!(
-        r#"<section class="hero card"><div class="who">{face}<div class="who-info"><div class="row">{}<h2>{}</h2>{badge}</div><small class="doing">{}</small></div></div><nav class="tabs pill-tabs">{}{}{}</nav></section>"#,
+        r#"<section class="hero card"><div class="who">{face}<div class="who-info"><div class="row">{}<h2>{}</h2>{badge}</div><small class="doing">{}</small></div></div><nav class="tabs pill-tabs">{}{}{}{}</nav></section>"#,
         dot(app, h),
         esc(name),
         esc(doing),
         tab("", "book", "Diary"),
         tab("/pics", "grid", "Pictures"),
+        tab("/life", "star", "Life"),
         tab("/tree", "tree", "Tree"),
     )
 }

@@ -1,5 +1,12 @@
 # Decisions
 
+- 2026-12-31: Hub Life tab (`/p/<slug>/life`): added `server/src/life.rs` with
+  a scrollable horizontal lifeline bar + range scrubber + auto-play/swipe
+  slideshow of chronological milestones, photo memories, and AI-authored
+  moments. Integrated with Brain (`director::life_summarize` and
+  `director::life_add_moment`), guarded by the System login, off by default,
+  and obeying daily cost limits.
+
 - 2026-12-31: Written postcards (S5.6): added `director::postcard_text()` in
   `server/src/director.rs` (off by default, obeys daily cost limit, max 1 call
   per trip, sanitizes to <= 48 plain ASCII chars) pushing `{"type":"card","text":"..."}`

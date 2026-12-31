@@ -273,6 +273,73 @@ pub async fn postcard_text(app: &App, home_id: i64, place: &str) -> Res<Option<S
     Ok(Some(clean))
 }
 
+/// Shared helper to call the configured Brain model for plain text, respecting off-by-default & daily limits.
+async fn ask_text(app: &App, home_id: i64, prompt: &str, max_tokens: u32, max_chars: usize) -> Res<Option<String>> {
+    let cfg = load(app)?;
+    if !cfg.enabled || cfg.endpoint.trim().is_empty() {
+        return Ok(None);
+    }
+    let day = app.local(now()).format("%Y-%m-%d").to_string();
+    if at_limit(app, &cfg, home_id, &day)? {
+        return Ok(None);
+    }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(8)).build()?;
+    let mut req = client.post(&cfg.endpoint);
+    if cfg.provider == "anthropic" {
+        if !cfg.api_key.is_empty() {
+            req = req.header("x-api-key", &cfg.api_key).header("anthropic-version", "2023-06-01");
+        }
+    } else if !cfg.api_key.is_empty() {
+        req = req.bearer_auth(&cfg.api_key);
+    }
+    let resp = req
+        .json(&json!({"model": cfg.model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": prompt}]}))
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Err(format!("brain HTTP {}", resp.status().as_u16()).into());
+    }
+    let body: Value = resp.json().await?;
+    let in_tok = body["usage"]["input_tokens"].as_u64().or_else(|| body["usage"]["prompt_tokens"].as_u64()).unwrap_or(180);
+    let out_tok = body["usage"]["output_tokens"].as_u64().or_else(|| body["usage"]["completion_tokens"].as_u64()).unwrap_or(60);
+    record_cost(app, home_id, &day, in_tok, out_tok, cost_microcents(&cfg.model, in_tok, out_tok))?;
+    let raw = body["content"][0]["text"]
+        .as_str()
+        .or_else(|| body["choices"][0]["message"]["content"].as_str())
+        .or_else(|| body["text"].as_str())
+        .unwrap_or("");
+    let clean: String = raw.chars().filter(|c| !c.is_control()).take(max_chars).collect::<String>().trim().into();
+    if clean.is_empty() { Ok(None) } else { Ok(Some(clean)) }
+}
+
+/// Summarize a pet's life timeline into a warm 2-3 sentence biography.
+pub async fn life_summarize(app: &App, home_id: i64, name: &str, digest: &str) -> Res<Option<String>> {
+    let prompt = format!(
+        "Write a warm, playful 2-3 sentence biography of a virtual pet named {name} based on these life moments: {digest}. Plain text only, under 320 characters."
+    );
+    ask_text(app, home_id, &prompt, 120, 320).await
+}
+
+/// Generate a new reflective/fun moment to add to the pet's lifeline.
+pub async fn life_add_moment(app: &App, home_id: i64, name: &str, digest: &str) -> Res<Option<(String, String)>> {
+    let prompt = format!(
+        "Invent one short, sweet, fun memory for virtual pet {name} inspired by these moments: {digest}. Reply ONLY JSON: {{\"title\":\"<=32 chars\",\"text\":\"<=140 chars\"}}"
+    );
+    let Some(raw) = ask_text(app, home_id, &prompt, 90, 260).await? else {
+        return Ok(None);
+    };
+    let slice = match (raw.find('{'), raw.rfind('}')) {
+        (Some(a), Some(b)) if b > a => &raw[a..=b],
+        _ => return Ok(Some(("A fond memory".into(), raw.chars().take(140).collect()))),
+    };
+    if let Ok(v) = serde_json::from_str::<Value>(slice) {
+        let title: String = v["title"].as_str().unwrap_or("A fond memory").chars().filter(|c| !c.is_control()).take(32).collect();
+        let text: String = v["text"].as_str().unwrap_or(&raw).chars().filter(|c| !c.is_control()).take(140).collect();
+        return Ok(Some((if title.is_empty() { "A fond memory".into() } else { title }, text)));
+    }
+    Ok(Some(("A fond memory".into(), raw.chars().take(140).collect())))
+}
+
 fn render_page(app: &App, said: &str) -> Html<String> {
     let cfg = load(app).unwrap_or_default();
     let day = app.local(now()).format("%Y-%m-%d").to_string();
