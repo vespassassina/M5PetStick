@@ -4,6 +4,7 @@ pub mod channels;
 pub mod director;
 pub mod discover;
 pub mod guide;
+pub mod life;
 pub mod maker;
 pub mod social;
 mod diary;
@@ -33,6 +34,8 @@ pub fn router(app: App) -> Router {
         .route("/p/{slug}", get(pages::blog))
         .route("/p/{slug}/pics", get(pages::pictures))
         .route("/p/{slug}/tree", get(tree::page))
+        .route("/p/{slug}/life", get(life::page))
+        .route("/p/{slug}/life/ai", post(life::ai_act))
         .route("/p/{slug}/show", get(pages::show))
         .route("/p/{slug}/pic/{file}", get(pages::picture))
         .route("/login", get(system::login_page).post(system::login))
