@@ -340,6 +340,27 @@ pub async fn life_add_moment(app: &App, home_id: i64, name: &str, digest: &str) 
     Ok(Some(("A fond memory".into(), raw.chars().take(140).collect())))
 }
 
+/// Invent a novel, surprising activity or adventure via AI (or return None when Brain is off/at limit).
+pub async fn invent_surprise(app: &App, home_id: i64, prompt: &str) -> Res<Option<(String, String, String)>> {
+    let p = format!(
+        "Invent a fun, novel, surprising activity for a virtual pet inspired by '{prompt}'. Reply ONLY JSON: {{\"title\":\"<=28 chars\",\"say\":\"<=16 ascii\",\"text\":\"<=140 chars\"}}"
+    );
+    let Some(raw) = ask_text(app, home_id, &p, 100, 260).await? else {
+        return Ok(None);
+    };
+    let slice = match (raw.find('{'), raw.rfind('}')) {
+        (Some(a), Some(b)) if b > a => &raw[a..=b],
+        _ => return Ok(Some(("Surprise!".into(), "whoa!".into(), raw.chars().take(140).collect()))),
+    };
+    if let Ok(v) = serde_json::from_str::<Value>(slice) {
+        let title: String = v["title"].as_str().unwrap_or("Surprise!").chars().filter(|c| !c.is_control()).take(28).collect();
+        let say: String = v["say"].as_str().unwrap_or("whoa!").chars().filter(|c| c.is_ascii() && !c.is_control()).take(16).collect();
+        let text: String = v["text"].as_str().unwrap_or(&raw).chars().filter(|c| !c.is_control()).take(140).collect();
+        return Ok(Some((title, if say.is_empty() { "whoa!".into() } else { say }, text)));
+    }
+    Ok(Some(("Surprise!".into(), "whoa!".into(), raw.chars().take(140).collect())))
+}
+
 fn render_page(app: &App, said: &str) -> Html<String> {
     let cfg = load(app).unwrap_or_default();
     let day = app.local(now()).format("%Y-%m-%d").to_string();

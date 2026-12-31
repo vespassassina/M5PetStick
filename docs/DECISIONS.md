@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-31: 72 activities, standalone Hub + Level 5 AgentChan (Push-to-Talk &
+  Control), and AI novel surprises: expanded `core/activity.h/.cpp` to 72
+  activities (VIP encounters, concerts/records, tech/maker/PC/websites/quantum
+  university, nature/camping/paragliding/astronomy, world countries & 7
+  Wonders). Updated `README.md` with "A virtual pet with a very interesting
+  life." and the 5-level model: Hub works 100% standalone (Level 3), AI in Hub
+  (Level 4, including `director::invent_surprise` for novel Maker activities),
+  and optional AgentChan (Level 5: `push_to_talk` with no wake word, `HubMsg::Control`
+  for pet/game/StackChan/Home Assistant control).
+
 - 2026-12-31: Growth rate (1 human day = 3 pet months) and RNG seed mixing:
   updated `stage()` in `core/life.cpp` so 4 human days = 1 pet year (Baby <1y
   / 4d, Toddler 1–5y / 4–20d, Pupil 5–12y / 20–48d, Teen 12–18y / 48–72d,

@@ -103,6 +103,35 @@ pub fn tell(app: &App, home: i64, event: &str, ago: i64) {
     }
 }
 
+/// Level 5 Push-to-Talk (no wake word): relays explicit talk press/release or speech text up to AgentChan.
+pub fn talk(app: &App, home: i64, state: &str, text: &str) {
+    if ticked(app, home) {
+        up(app, json!({ "type": "talk", "home": home, "state": state, "text": text }));
+    }
+}
+
+/// Level 5 Control: AgentChan commands to interact with the pet, games, StackChan, or Home Assistant.
+pub fn parse_ctrl(m: &Value) -> Option<String> {
+    let cmd = m["cmd"].as_str()?;
+    const ALLOWED: [&str; 10] = ["feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha"];
+    if !ALLOWED.contains(&cmd) {
+        return None;
+    }
+    let arg = m["arg"].as_u64().unwrap_or(0).min(65535);
+    let say: String = m["say"].as_str().unwrap_or("").chars().filter(|c| c.is_ascii() && !c.is_control()).take(16).collect();
+    Some(json!({ "type": "ctrl", "cmd": cmd, "arg": arg, "say": say }).to_string())
+}
+
+fn down_ctrl(app: &App, m: &Value) -> Res<()> {
+    let Some(out) = parse_ctrl(m) else { return Ok(()) };
+    for h in app.homes()? {
+        if h.claude && !h.aside {
+            app.push(h.id, Push::Send(out.clone()));
+        }
+    }
+    Ok(())
+}
+
 /// Messages not read yet, oldest first: (id, what goes to the stick).
 fn unread(app: &App) -> Vec<(String, String)> {
     app.get("unread").and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
@@ -184,6 +213,11 @@ async fn link(app: &App, url: &str, token: &str) -> Result<(), tungstenite::Erro
                     Some("text") => {
                         if let Err(e) = down(app, &v) {
                             eprintln!("agent at {}: {e}", now());
+                        }
+                    }
+                    Some("ctrl") => {
+                        if let Err(e) = down_ctrl(app, &v) {
+                            eprintln!("agent ctrl at {}: {e}", now());
                         }
                     }
                     _ => {}

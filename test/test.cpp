@@ -2003,11 +2003,11 @@ static void written_postcard() {  // S5.6: Brain/Hub written postcard caption re
   const char *empty = R"({"type":"card","text":""})";
   CHECK(!read_hub(empty, strlen(empty), m));
 }
-static void daily_activities_24() {  // 24 mundane, common, fun & uncommon activities
-  CHECK(activity::COUNT == 24);
+static void daily_activities_24() {  // 72 mundane, common, fun & uncommon activities
+  CHECK(activity::COUNT == 72);
   uint8_t seen_tier = 0;
   uint32_t rng = 42;
-  for (int i = 0; i < 400; i++) seen_tier |= uint8_t(1u << activity::info(activity::pick(rng, 14)).tier);
+  for (int i = 0; i < 600; i++) seen_tier |= uint8_t(1u << activity::info(activity::pick(rng, 14)).tier);
   CHECK(seen_tier == 0x0F);  // all 4 tiers reachable
   Game g = island();
   Input day; day.hour = 14; day.dated = true; day.now = {2026, 12, 31, 14, 0};
@@ -2027,6 +2027,19 @@ static void daily_activities_24() {  // 24 mundane, common, fun & uncommon activ
   Input exit_c = day; exit_c.c = true;
   update(g, exit_c, 0.05f);
   CHECK(g.scene == Scene::None);
+  // Level 5 AgentChan Push-to-Talk & Control commands (including StackChan & Home Assistant)
+  push_to_talk(g, true); CHECK(g.talking && g.talk_dirty);
+  push_to_talk(g, false); CHECK(!g.talking && g.talk_dirty);
+  HubMsg m;
+  const char *c_act = R"({"type":"ctrl","cmd":"activity","arg":54,"say":""})";
+  CHECK(read_hub(c_act, strlen(c_act), m) && m.kind == HubMsg::Control && apply_ctrl(g, m) && g.scene == Scene::Activity && g.activity.kind == activity::MeetPope);
+  end_scene(g);
+  const char *c_sc = R"({"type":"ctrl","cmd":"stackchan","arg":0,"say":""})";
+  CHECK(read_hub(c_sc, strlen(c_sc), m) && apply_ctrl(g, m) && g.invited);
+  const char *c_ha = R"({"type":"ctrl","cmd":"ha","arg":0,"say":"lights on"})";
+  CHECK(read_hub(c_ha, strlen(c_ha), m) && apply_ctrl(g, m) && !strcmp(g.says, "lights on"));
+  const char *c_bad = R"({"type":"ctrl","cmd":"wipe","arg":0,"say":""})";
+  CHECK(!read_hub(c_bad, strlen(c_bad), m));
 }
 static void growth_rate_and_rng() {  // 1 human day = 3 pet months (4 human days = 1 pet year) + RNG seed mixing
   Game g = island();

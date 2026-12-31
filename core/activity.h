@@ -9,34 +9,82 @@ namespace activity {
 enum Tier : uint8_t { Mundane = 0, Common = 1, Fun = 2, Uncommon = 3 };
 
 enum Kind : uint8_t {
-  // Mundane / daily (0..5)
+  // Mundane / daily (0..17)
   GroceryShop = 0,
   BusRide,
   Library,
   Laundry,
   PostOffice,
   CoffeeBreak,
-  // Common / out & about (6..11)
+  OpenSmileBox,
+  ReceiveMail,
+  SendPostcards,
+  WorkOnPC,
+  MakeWebsite,
+  MakePCPictures,
+  Gardening,
+  CutLawn,
+  ChopTree,
+  WatchBirds,
+  MessageBottle,
+  FleaMarket,
+  // Common / out & about & crafts (18..35)
   Sightseeing,
   Museum,
   Church,
   ParkWalk,
   Cinema,
   FarmersMarket,
-  // Fun / social (12..17)
+  RecordShop,
+  WearBandTee,
+  Painting,
+  Sculpting,
+  Campfire,
+  Camping,
+  Hiking,
+  Sunbathing,
+  Snorkeling,
+  Astronomy,
+  BotanicalGarden,
+  Aquarium,
+  // Fun / social / tech & hobbies (36..53)
   PoolParty,
   Snowboarding,
   TargetRange,
   Casino,
   Bowling,
   Karaoke,
-  // Uncommon / special (18..23)
-  HotAirBalloon,
-  Aquarium,
-  BotanicalGarden,
+  ConcertAutograph,
+  BuildRobot,
+  BuildComputer,
+  SolderElectronics,
+  FlyRCPlane,
+  DriveRCCar,
+  Paragliding,
+  FlyAirplane,
+  QuantumPhysics,
   JazzClub,
   Planetarium,
-  FleaMarket,
+  HotAirBalloon,
+  // Uncommon / world travel, 7 wonders & VIP encounters (54..71)
+  MeetPope,
+  MeetDalaiLama,
+  MeetUSPresident,
+  MeetElonMusk,
+  VisitGreenwich,
+  VisitHawaii,
+  VisitJapan,
+  VisitChina,
+  VisitSpain,
+  VisitFrance,
+  VisitItaly,
+  VisitPortugal,
+  VisitGermany,
+  VisitGreece,
+  VisitEgypt,
+  Visit7Wonders,
+  VisitMachuPicchu,
+  VisitTajMahal,
   COUNT
 };
 
@@ -52,12 +100,12 @@ struct Info {
 struct State {
   uint8_t kind = GroceryShop;
   float t = 0.f;
-  float action_t = 0.f;   // animation pulse when pressing A (shoot, splash, spin, bowl, sing)
-  uint8_t hits = 0;       // score/counter inside the activity
+  float action_t = 0.f;
+  uint8_t hits = 0;
 };
 
 const Info &info(uint8_t kind);
-uint8_t pick(uint32_t &rng, int hour);  // weighted pick across mundane/common/fun/uncommon
+uint8_t pick(uint32_t &rng, int hour);  // weighted pick across all 72 activities
 void enter(Game &g, uint8_t kind);
 bool update(Game &g, const Input &in, float dt, bool a, bool b, bool c);
 

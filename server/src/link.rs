@@ -160,6 +160,7 @@ fn heard(app: &App, id: i64, turn: &mut Turn, m: &Value) -> Res<Vec<Value>> {
         }
         "was_set" => home.set("set", None)?,
         "ack" => agent::ack(app, id, &word(&m["id"], 48)),
+        "talk" => agent::talk(app, id, &word(&m["state"], 16), &word(&m["text"], 200)),
         _ => {}
     }
     Ok(out)

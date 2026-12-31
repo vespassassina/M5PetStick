@@ -167,9 +167,9 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
 
 bool read_hub(const char *p, size_t len, HubMsg &m) {
   m = HubMsg{};
-  char type[8] = {}, act_s[12] = {}, sfx_s[12] = {};
+  char type[8] = {}, act_s[12] = {}, sfx_s[12] = {}, cmd_s[12] = {};
   bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false, has_seed = false;
-  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0, pseed = 0, pwall = 0, pfloor = 0, pacc = 0, pby = 0;
+  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0, pseed = 0, pwall = 0, pfloor = 0, pacc = 0, pby = 0, carg = 0;
   const bool ok = each(p, len, [&](const char *k, Scan &s) {
     if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
     if (!strcmp(k, "seq")) return has_seq = whole(s, seq);
@@ -186,6 +186,8 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     if (!strcmp(k, "by")) { if (!whole(s, pby) || pby > 1) { bad_act = true; return false; } m.place_by = uint8_t(pby); return true; }
     if (!strcmp(k, "name")) return s.text(m.place_name, sizeof m.place_name, cut);
     if (!strcmp(k, "text")) return s.text(m.card_text, sizeof m.card_text, cut);
+    if (!strcmp(k, "cmd")) return s.text(cmd_s, sizeof cmd_s, cut);
+    if (!strcmp(k, "arg")) { if (!whole(s, carg)) return false; m.ctrl_arg = carg; return true; }
     if (!strcmp(k, "px")) {
       if (!s.eat('"')) return false;
       size_t c = 0;
@@ -250,8 +252,49 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     m.kind = HubMsg::Place;
   } else if (!strcmp(type, "card") && m.card_text[0]) {
     m.kind = HubMsg::Card;
+  } else if (!strcmp(type, "ctrl") && cmd_s[0]) {
+    static const char *const CMDS[] = {"feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha"};
+    for (int i = 0; i < 10; i++)
+      if (!strcmp(cmd_s, CMDS[i])) { m.ctrl_cmd = uint8_t(i + 1); m.kind = HubMsg::Control; break; }
   }
   return m.kind != HubMsg::Other;
+}
+
+void push_to_talk(Game &g, bool active) {
+  if (g.talking == active) return;
+  g.talking = active;
+  g.talk_dirty = true;
+  if (active) { g.front = true; g.sound = Sound::Chat; }
+}
+
+bool apply_ctrl(Game &g, const HubMsg &m) {
+  if (m.kind != HubMsg::Control || m.ctrl_cmd == 0) return false;
+  if (g.screen != Screen::Island || g.asleep || g.nap) return false;
+  switch (m.ctrl_cmd) {
+    case 1:  // feed
+      g.hunger = std::max(0.f, g.hunger - 20.f); g.eat = 1.5f; g.sound = Sound::Eat; break;
+    case 2:  // pet
+      g.love = std::max(0.f, g.love - 18.f); g.heart = 2.f; g.sound = Sound::Happy; break;
+    case 3:  // play
+      g.fun = std::max(0.f, g.fun - 18.f); g.cheer = 2.f; g.sound = Sound::Happy; break;
+    case 4:  // dance
+      g.dance = 4.f; g.sound = Sound::Dance; break;
+    case 5:  // activity
+      activity::enter(g, uint8_t(m.ctrl_arg % activity::COUNT)); break;
+    case 6:  // place
+      place::enter(g, uint8_t(m.ctrl_arg % place::COUNT)); break;
+    case 7:  // cave
+      cave::enter(g, m.ctrl_arg ? m.ctrl_arg : 1u); break;
+    case 8:  // say
+      emote(g, Emote::Star, m.say[0] ? m.say : "hi!"); break;
+    case 9:  // stackchan
+      g.invited = true; break;
+    case 10: // ha (Home Assistant)
+      emote(g, Emote::Idea, m.say[0] ? m.say : "home!"); break;
+    default: return false;
+  }
+  g.touched = true;
+  return true;
 }
 
 bool apply_card(Game &g, const HubMsg &m) {

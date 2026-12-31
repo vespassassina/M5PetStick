@@ -1,27 +1,30 @@
 # M5PetStick
 
-A virtual pet that lives on a pixel island inside an M5StickC Plus2, a small stick with a screen, three buttons and a speaker. It never dies.
+**A virtual pet with a very interesting life.**
+
+Lives on a pixel island inside an M5StickC Plus2 (and ready for Stick S3), a small stick with a screen, three buttons and a speaker. It never dies.
 
 <p align="center"><img src="docs/img/island.png" width="720" alt="Scenes from his life on the island"></p>
 
-He gets hungry, tired, bored and lonely, and he tells you. He grows up with you, goes to school, makes friends and has a life of his own. He also knows you are watching.
+He gets hungry, tired, bored and lonely, and he tells you. He grows up with you (1 human day = 3 pet months), goes to school, makes friends, travels the world, builds robots, goes to concerts, and has a life of his own. He also knows you are watching.
 
-No app, no account, no cloud. The stick is the whole game. Wi-Fi, a small server at home and AI are there if you want them. Free and open source, GPL v2.
+No app, no account, no cloud. The stick is the whole game. Wi-Fi, a standalone Hub at home, AI, and optional Level 5 AgentChan are there if you want them. Free and open source, GPL v2.
 
 This page does not tell you everything. Finding out is half the fun.
 
-**[Four ways to play](#four-ways-to-play)** · **[The Hub](#the-hub)** · **[What he does](#what-he-does)** · **[Buttons](#buttons)** · **[How to](#how-to)** · **[Install](#install)** · **[Develop](#develop)**
+**[Five ways to play](#five-ways-to-play)** · **[The Hub](#the-hub)** · **[What he does](#what-he-does)** · **[Buttons](#buttons)** · **[How to](#how-to)** · **[Install](#install)** · **[Develop](#develop)**
 
-## Four ways to play
+## Five ways to play
 
 Each level adds to the one before. Stop where you like.
 
 | Level | You need | You get |
 |---|---|---|
-| **1. The stick** | The stick and a cable to flash it | The whole pet: his life, his games, his pictures. You set the clock by hand |
+| **1. The stick** | The stick and a cable to flash it | The whole pet: his life, 72+ activities, games, rides, caves, pictures. You set the clock by hand |
 | **2. On Wi-Fi** | A 2.4 GHz network | The sky of your town: weather, time, sun, seasons and moon |
-| **3. With the Hub** | A machine at home with Docker | A page for each pet with his diary and pictures, settings, history, backups, and messages on your phone |
-| **4. AI through the Hub** | An [AgentChan](#with-ai) server | Today: what your agent sends reaches him as mail. He does not think with AI yet: that is planned |
+| **3. With the Hub (standalone)** | A machine at home with Docker (no AgentChan needed) | A page for each pet with his Diary, Pictures, scrollable Life tab, Tree, Maker, settings, history, backups, and phone notifications |
+| **4. AI in the Hub** | Optional Brain API key or local model | AI life summaries & moments, Maker places/activities/surprises, Director reactions, written postcards, with daily cost caps |
+| **5. AgentChan** | Optional [AgentChan](#with-ai) server (and Stick S3 for voice) | He remembers and interacts, push-to-talk mode (no wake word), AgentChan can control the pet and games, and talk with StackChan or Home Assistant |
 
 ## The Hub
 
