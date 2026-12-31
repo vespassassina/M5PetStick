@@ -230,6 +230,7 @@ struct Game {
   // For the device to set
   bool invited = false;       // the robot wants to come: when he has time
   Sound sound = Sound::None;
+  bool speak_line = false;  // transient: play Animalese for g.says
   uint8_t turn = 0;                    // whose turn it is among the tunes of one feeling
   float slide = 0;  // px/s, downhill
   int pulls = 0;    // of three, to land the fish

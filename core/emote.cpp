@@ -8,6 +8,7 @@ void emote(Game &g, Emote e, const char *text) {
   g.says[n] = 0;
   g.emote = e;
   g.emote_t = e == Emote::None && !n ? 0 : e == Emote::Shades ? COOL : 2.6f;
+  if (n > 0) g.speak_line = true;
 }
 
 struct Line { Emote e; const char *text; };
