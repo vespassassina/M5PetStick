@@ -1,4 +1,5 @@
 #include "draw.h"
+#include "font.h"
 #include <cmath>
 // Where he goes: the bottom button's pictures, school, space.
 namespace draw {
@@ -53,6 +54,12 @@ void go_icon(Canvas &c, Go what, int x, int y) {
     case Go::Visit:  // friend's house with heart
       cottage(c, x, y + 1);
       c.oval(x + 5, y - 5, 3, 3, C(0xff6fa8));
+      break;
+    case Go::Activity:  // compass / outing star for 24 daily & fun activities
+      c.oval(x, y, 7, 7, YELLOW);
+      c.oval(x, y, 5, 5, C(0x3b477d));
+      c.rect(x - 1, y - 4, 2, 8, RED);
+      c.rect(x - 4, y - 1, 8, 2, WHITE);
       break;
     default: fun_icon(c, what, x, y); break;
   }
@@ -515,6 +522,145 @@ static void cave_draw(Canvas &c, const Game &g) {  // Sprint 19: top-down proced
   if (st.has_key) c.rect(W - 14, 1, 10, 5, YELLOW);
 }
 
+static void activity_draw(Canvas &c, const Game &g, const Input &in) {  // 24 mundane, common, fun & uncommon activities
+  const activity::State &st = g.activity;
+  const uint8_t k = st.kind;
+  const int anim = int(g.t * 4);
+  const bool act = st.action_t > 0.f;
+  uint16_t bg = C(0xf0e4d0), floor_c = C(0xb8966a);
+  if (k == activity::Snowboarding) { bg = C(0x8fd3f4); floor_c = WHITE; }
+  else if (k == activity::PoolParty) { bg = C(0x7ec8f2); floor_c = C(0x28c4d8); }
+  else if (k == activity::BusRide || k == activity::Sightseeing || k == activity::ParkWalk || k == activity::FarmersMarket || k == activity::FleaMarket || k == activity::HotAirBalloon) {
+    bg = C(0x8fd3f4); floor_c = C(0x69b84a);
+  } else if (k == activity::Casino || k == activity::Cinema || k == activity::Karaoke || k == activity::JazzClub || k == activity::Planetarium) {
+    bg = C(0x181c3a); floor_c = C(0x3a2648);
+  } else if (k == activity::Aquarium) { bg = C(0x143868); floor_c = C(0x222b4f); }
+  else if (k == activity::BotanicalGarden) { bg = C(0xd8f4e0); floor_c = C(0x4fae4a); }
+  c.rect(0, 0, W, 94, bg);
+  c.rect(0, 94, W, H - 94, floor_c);
+
+  int px = 92, py = 102;
+  switch (k) {
+    case activity::GroceryShop:
+      for (int i = 0; i < 3; i++) {
+        c.rect(24 + i * 72, 26, 48, 62, C(0xd0c6b4));
+        for (int r = 0; r < 3; r++) c.rect(28 + i * 72, 32 + r * 18, 40, 8, (r + i) % 2 ? RED : C(0x4fae4a));
+      }
+      c.rect(px + 18, 92, 24, 14, C(0x8894a8)); c.oval(px + 22, 109, 3, 3, INK); c.oval(px + 38, 109, 3, 3, INK);
+      break;
+    case activity::BusRide: {
+      c.rect(16, 24, 208, 76, YELLOW); c.rect(16, 62, 208, 8, RED);
+      for (int i = 0; i < 4; i++) {
+        const int wx = 26 + i * 48;
+        c.rect(wx, 32, 36, 24, C(0x8fd3f4));
+        const int bx = wx + ((32 - (anim * 4 + i * 11) % 32));
+        c.rect(bx, 42, 8, 14, C(0x7d8ca4));
+      }
+      c.oval(56, 104, 10, 10, INK); c.oval(184, 104, 10, 10, INK);
+      py = 56; px = 114;
+      break;
+    }
+    case activity::Library:
+      for (int i = 0; i < 4; i++) {
+        c.rect(18 + i * 56, 18, 44, 74, WOOD);
+        for (int r = 0; r < 4; r++) c.rect(22 + i * 56, 24 + r * 16, 36, 10, (r + i) % 3 == 0 ? RED : (r + i) % 3 == 1 ? C(0x3a9bd9) : C(0x4fae4a));
+      }
+      c.rect(px + 16, 98, 16, 8, WHITE);
+      break;
+    case activity::TargetRange: {
+      const int tx = 186, ty = 64;
+      c.oval(tx, ty, 20, 20, WHITE); c.oval(tx, ty, 14, 14, C(0x3a9bd9));
+      c.oval(tx, ty, 8, 8, RED); c.oval(tx, ty, 3, 3, YELLOW);
+      if (act) {
+        const int dx = 110 + int((0.6f - st.action_t) * 120.f);
+        c.rect(dx, ty - 1, 14, 2, YELLOW); c.rect(dx + 12, ty - 2, 4, 4, RED);
+        sparkle(c, tx, ty);
+      }
+      px = 68;
+      break;
+    }
+    case activity::Snowboarding:
+      for (int x = 0; x < W; x += 6) c.rect(x, 76 + x / 10, 6, H, WHITE);
+      c.rect(px - 18, py + 10, 36, 5, RED);
+      for (int i = 0; i < 5; i++) c.rect((i * 47 + anim * 9) % W, (i * 23 + anim * 5) % 90, 2, 2, WHITE);
+      if (act) py -= 12;
+      break;
+    case activity::PoolParty:
+      c.rect(0, 74, W, 61, C(0x28c4d8));
+      for (int i = 0; i < 6; i++) c.rect((i * 42 + anim * 3) % W, 82 + (i % 3) * 14, 16, 2, C(0x88f0ff));
+      c.oval(px, py + 6, 18, 6, C(0xff6fa8));
+      c.oval(176, 86 - (act ? 16 : std::abs(anim % 4 - 2) * 3), 8, 8, YELLOW);
+      c.rect(172, 82 - (act ? 16 : 0), 8, 8, RED);
+      break;
+    case activity::Casino:
+      c.rect(136, 28, 76, 68, C(0xd8483b)); c.rect(144, 42, 60, 24, WHITE);
+      for (int i = 0; i < 3; i++) {
+        const int sym = (act ? anim + i : int(st.hits) + i) % 3;
+        c.oval(156 + i * 18, 54, 5, 5, sym == 0 ? YELLOW : sym == 1 ? RED : C(0x4fae4a));
+      }
+      c.rect(212, 46, 6, 22, YELLOW); c.oval(215, act ? 68 : 44, 5, 5, RED);
+      px = 76;
+      break;
+    case activity::Museum:
+      c.rect(36, 26, 46, 34, C(0xe0a92e)); c.rect(40, 30, 38, 26, C(0x7ec8f2));
+      c.oval(58, 44, 8, 8, YELLOW);
+      c.rect(142, 42, 54, 48, C(0xe6dcc6));
+      for (int i = 0; i < 5; i++) c.rect(152 + i * 8, 56, 4, 18, WHITE);
+      break;
+    case activity::Church:
+      c.oval(120, 44, 24, 24, C(0x3a4a8a));
+      c.oval(120, 44, 16, 16, RED); c.oval(120, 44, 8, 8, YELLOW);
+      for (int i = 0; i < 3; i++) c.rect(26 + i * 78, 30, 14, 64, C(0xd6ccb8));
+      break;
+    case activity::Bowling: {
+      for (int i = 0; i < 4; i++) c.rect(176 + i * 9, 82, 5, 16, WHITE);
+      const int bx = act ? 116 + int((0.6f - st.action_t) * 100.f) : 114;
+      c.oval(bx, 98, 6, 6, INK);
+      px = 74;
+      break;
+    }
+    case activity::Karaoke:
+    case activity::JazzClub:
+      c.oval(120, 100, 56, 10, C(0x4a3878));
+      c.rect(144, 72, 3, 28, C(0x9aa4b8)); c.oval(145, 70, 4, 4, WHITE);
+      for (int i = 0; i < 3; i++) note(c, 156 + i * 16, 44 - ((anim + i * 2) % 10), i % 2 ? YELLOW : C(0xff6fa8));
+      break;
+    case activity::HotAirBalloon:
+      c.oval(120, 42, 26, 28, RED); c.oval(120, 42, 14, 28, YELLOW);
+      c.rect(108, 74, 24, 14, WOOD);
+      c.oval(42, 110, 26, 10, WHITE); c.oval(196, 102, 30, 10, WHITE);
+      px = 120; py = 78;
+      break;
+    case activity::Aquarium:
+      c.rect(24, 22, 192, 66, C(0x2a8fd6));
+      for (int i = 0; i < 4; i++) fish(c, 40 + ((anim * 6 + i * 48) % 160), 36 + i * 12, i % 4, 1);
+      break;
+    case activity::Planetarium:
+      for (int i = 0; i < 16; i++) c.rect((i * 37) % W, 14 + (i * 19) % 72, 2, 2, WHITE);
+      c.oval(166, 44, 12, 12, C(0xffa53b)); c.rect(148, 44, 36, 2, YELLOW);
+      break;
+    default:
+      c.oval(168, 56, 18, 18, k == activity::Cinema ? WHITE : YELLOW);
+      c.rect(144, 76, 48, 20, WOOD);
+      if (act) sparkle(c, 168, 44);
+      break;
+  }
+
+  creature(c, kin(g), px, py, false, act, act, g.t, 1, Face::Smile, stage(g));
+  dress(c, kin(g), px, py, stage(g), false, g.form);
+  wear_all(c, g, px, py, false);
+  c.rect(0, 0, W, 13, NAVY);
+  const char *nm = activity::info(k).name;
+  for (int i = 0; nm[i] && i < 20; i++) {
+    const char ch = nm[i];
+    if (ch >= 32 && ch <= 126)
+      for (int col = 0; col < 5; col++)
+        for (int row = 0; row < 7; row++)
+          if (FONT[ch - 32][col] >> row & 1) c.rect(8 + i * 6 + col, 3 + row, 1, 1, WHITE);
+  }
+  (void)in;
+}
+
 void scene(Canvas &c, const Game &g, const Input &in) {
   if (g.scene == Scene::School) school(c, g);
   else if (g.scene == Scene::Fly) flight(c, g, in);
@@ -526,6 +672,7 @@ void scene(Canvas &c, const Game &g, const Input &in) {
   else if (g.scene == Scene::FriendHouse) friend_house_draw(c, g);
   else if (g.scene == Scene::Place) place_draw(c, g, in);
   else if (g.scene == Scene::Cave) cave_draw(c, g);
+  else if (g.scene == Scene::Activity) activity_draw(c, g, in);
   else space(c, g, in);
 }
 }  // namespace draw

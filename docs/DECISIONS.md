@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-31: 24 daily, common, fun & uncommon activities: added
+  `core/activity.h/.cpp`, `Scene::Activity`, `Go::Activity`, and Hub guide
+  entry. Covers 4 weighted tiers (Mundane: groceries, bus ride, library,
+  laundry, post office, coffee; Common: sightseeing, museum, cathedral, park
+  walk, cinema, farmers market; Fun: pool party, snowboarding, target range,
+  casino, bowling, karaoke; Uncommon: hot air balloon, aquarium, botanical
+  glasshouse, jazz club, planetarium, flea market). Integrated with both
+  interactive stick scenes (`A` interacts, `B` cycles, `C` exits anytime) and
+  the offline life simulator (`elapse()`).
+
 - 2026-12-31: Hub Life tab (`/p/<slug>/life`): added `server/src/life.rs` with
   a scrollable horizontal lifeline bar + range scrubber + auto-play/swipe
   slideshow of chronological milestones, photo memories, and AI-authored

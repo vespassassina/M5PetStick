@@ -416,7 +416,7 @@ static void go(Game &g, Go what, Input i) { g.going = true; g.pick = what; g.too
 static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
 static void bottom() {  // the third button: what you two do
   Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
-  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Village); tap(g); CHECK(g.pick == Go::Play); tap(g); CHECK(g.pick == Go::Visit); tap(g); CHECK(g.pick == Go::Door);
+  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Village); tap(g); CHECK(g.pick == Go::Play); tap(g); CHECK(g.pick == Go::Visit); tap(g); CHECK(g.pick == Go::Activity); tap(g); CHECK(g.pick == Go::Door);
   auto a = pic(g); g.pick = Go::Boat; CHECK(a != pic(g)); g.going = false; CHECK(a != pic(g));
   g = island(); tap(g); const Tool was = g.tool; press(g, false); CHECK(!g.going && g.tool == was); press(g, false); CHECK(g.tool != was);
   // the house, both ways
@@ -2003,6 +2003,31 @@ static void written_postcard() {  // S5.6: Brain/Hub written postcard caption re
   const char *empty = R"({"type":"card","text":""})";
   CHECK(!read_hub(empty, strlen(empty), m));
 }
+static void daily_activities_24() {  // 24 mundane, common, fun & uncommon activities
+  CHECK(activity::COUNT == 24);
+  uint8_t seen_tier = 0;
+  uint32_t rng = 42;
+  for (int i = 0; i < 400; i++) seen_tier |= uint8_t(1u << activity::info(activity::pick(rng, 14)).tier);
+  CHECK(seen_tier == 0x0F);  // all 4 tiers reachable
+  Game g = island();
+  Input day; day.hour = 14; day.dated = true; day.now = {2026, 12, 31, 14, 0};
+  for (uint8_t k = 0; k < activity::COUNT; k++) {
+    activity::enter(g, k);
+    CHECK(g.scene == Scene::Activity && g.activity.kind == k);
+    pic(g);  // every single activity renders cleanly
+  }
+  // A interacts, B switches activity, C exits anytime
+  activity::enter(g, activity::TargetRange);
+  Input press_a = day; press_a.a = true;
+  update(g, press_a, 0.05f); update(g, day, 0.05f);
+  CHECK(g.activity.hits == 1);
+  Input press_b = day; press_b.b = true;
+  update(g, press_b, 0.05f); update(g, day, 0.05f);
+  CHECK(g.activity.kind == activity::Casino);
+  Input exit_c = day; exit_c.c = true;
+  update(g, exit_c, 0.05f);
+  CHECK(g.scene == Scene::None);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2013,6 +2038,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24();
   puts("all tests passed");
 }

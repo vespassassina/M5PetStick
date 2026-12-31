@@ -295,21 +295,11 @@ void elapse(Game &g, float seconds, int hour) {
     if (!sail_on(g, seconds)) return;
   }
   family(g, true);
-  // Offline life simulator: when off for 30+ min, simulate what he did in the meantime!
+  // Offline life simulator: when off for 30+ min, pick a memorable activity he did in the meantime!
   g.away_note[0] = 0;
   if (seconds >= 1800 && !pet_night(hour)) {
-    const int acts = std::min(6, int(seconds / 1800));
-    static const char *const NOTES[] = {"went to cafe!", "saw a friend!", "caught a fish!", "rode around!", "painted!"};
-    int last_ev = 0;
-    for (int k = 0; k < acts; k++) {
-      last_ev = int(rnd(g) * 4.99f);
-      if (last_ev == 0) tree::feed(g, tree::Feed::Out);
-      else if (last_ev == 1) tree::feed(g, tree::Feed::Friend);
-      else if (last_ev == 2) { count(g.caught); tree::feed(g, tree::Feed::Fish); }
-      else if (last_ev == 3) tree::feed(g, tree::Feed::Kite);
-      else tree::feed(g, tree::Feed::Paint);
-    }
-    snprintf(g.away_note, sizeof g.away_note, "%s", NOTES[last_ev]);
+    const uint8_t last_act = activity::pick(g.rng, hour);
+    snprintf(g.away_note, sizeof g.away_note, "%s", activity::info(last_act).note);
   }
   if (pet_night(hour) || g.nap) put(g, true, BED);
   else if (seconds > 600) {  // he did not stand still
