@@ -108,10 +108,10 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
   - [x] Personality-driven branching Grown/Elder forms (Professor, Captain, Rockstar, Astral, Chef)
   - [x] 1-in-64 deterministic Shiny sparkle coat on hatch
   - [x] Hub Collectible Encounter Cards binder + downloadable SVG trading cards
-- [ ] **Sprint 31: offline Beam, StreetPass and Travel Radar.**
-  - [ ] ESP-NOW offline stick-to-stick beam (Visit, Gift, Duel, CoHatch) + GPIO19 IR blink
-  - [ ] BLE StreetPass beacon & peer dedupe ring buffer
-  - [ ] Privacy-safe Wi-Fi BSSID Pocket Travel Radar
+- [x] **Sprint 31: offline Beam, StreetPass and Travel Radar.**
+  - [x] ESP-NOW offline stick-to-stick beam (Visit, Gift, Duel, CoHatch) + GPIO19 IR blink
+  - [x] BLE StreetPass beacon & peer dedupe ring buffer
+  - [x] Privacy-safe Wi-Fi BSSID Pocket Travel Radar
 - [ ] **Sprint 32: IR Magic Wand and Grove add-ons.**
   - [ ] GPIO19 RMT IR Magic Wand / mischievous prank toy
   - [ ] Plug-and-play Grove I2C drivers for ENV III/IV (temp/humidity/pressure) and RFID/NFC Amiibo-style cards

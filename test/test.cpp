@@ -12,6 +12,8 @@
 #include "../core/qr.h"
 #include "../core/sense.h"
 #include "../core/voice.h"
+#include "../core/beam.h"
+#include "../core/radar.h"
 #include "../core/inner.h"
 #include "../core/web.h"
 #include "../core/outside.h"
@@ -2294,6 +2296,62 @@ static void sprint30_evo_shiny() {
   sh.life = 80 * 86400; sh.l.stage = Grown; sh.cooked = 50;
   CHECK(pet_json(sh, sk, js, sizeof js) > 0 && strstr(js, "\"shiny\":true") != nullptr && strstr(js, "\"evo\":\"Chef\"") != nullptr);
 }
+static void sprint31_beam_streetpass_radar() {
+  // 31.1 ESP-NOW Offline Stick-to-Stick Beam
+  BeamPacket p{};
+  p.kind = BeamKind::Visit; p.kin = 5; p.species = 1; p.stage = 3; p.shiny = true;
+  p.arg = 15; p.sender_id = 9999; p.nonce = 42; strncpy(p.name, "Mochi", sizeof(p.name) - 1);
+  uint8_t wire[48] = {};
+  const size_t n = beam_encode(p, wire);
+  CHECK(n > 16 && n <= 48);
+  BeamPacket dec{};
+  CHECK(beam_decode(wire, n, dec) && dec.kind == BeamKind::Visit && dec.kin == 5 && dec.shiny && !strcmp(dec.name, "Mochi"));
+  wire[10] ^= 0x55;
+  CHECK(!beam_decode(wire, n, dec));  // corrupt byte -> CRC rejects
+  wire[10] ^= 0x55;
+
+  Game host = island(); host.id = 1234;
+  BeamGuard guard;
+  CHECK(beam_apply(host, guard, p) && host.guest > 0 && host.who == 5);
+  CHECK(!beam_apply(host, guard, p));  // replay rejected!
+
+  BeamPacket gft = p; gft.kind = BeamKind::Gift; gft.nonce = 43; gft.arg = 20;
+  const uint16_t before_shells = host.shop.shells;
+  CHECK(beam_apply(host, guard, gft) && host.shop.shells == before_shells + 20);
+  BeamPacket duel = p; duel.kind = BeamKind::Duel; duel.nonce = 44;
+  CHECK(beam_apply(host, guard, duel) && host.dance > 0);
+  BeamPacket co = p; co.kind = BeamKind::CoHatch; co.nonce = 45;
+  CHECK(beam_apply(host, guard, co) && host.heart > 2.f);
+
+  // 31.2 BLE StreetPass Beacon
+  Game peer = island(); peer.id = 7;  // shiny
+  uint8_t adv[12] = {};
+  CHECK(streetpass_encode(peer, "Pip", adv) == 12);
+  StreetPass sp{};
+  CHECK(streetpass_decode(adv, 12, sp) && sp.shiny && !strcmp(sp.name, "Pip"));
+  adv[0] = 0x00; CHECK(!streetpass_decode(adv, 12, sp));  // bad magic rejected
+  StreetPassLog splog;
+  CHECK(streetpass_seen(host, splog, sp, 100000));
+  CHECK(!streetpass_seen(host, splog, sp, 100100));  // 6h cooldown blocks repeat
+  CHECK(streetpass_seen(host, splog, sp, 100000 + 22000));  // >6h later allowed
+
+  // 31.3 Pocket Travel Radar (privacy-safe BSSID hashes, >=3 unseen, 2/day cap)
+  TravelRadar tr;
+  const uint8_t m1[6] = {0xAA, 0xBB, 0xCC, 0x01, 0x02, 0x03};
+  const uint8_t m2[6] = {0xAA, 0xBB, 0xCC, 0x01, 0x02, 0x04};
+  const uint32_t home_aps[2] = {bssid_hash(m1), bssid_hash(m2)};
+  CHECK(home_aps[0] != home_aps[1]);
+  CHECK(!radar_scan(host, tr, home_aps, 2, 10000, 1));  // <3 APs -> no discovery
+  const uint32_t cafe_aps[3] = {0x1111, 0x2222, 0x3333};
+  CHECK(radar_scan(host, tr, cafe_aps, 3, 10000, 1) && tr.places_found == 1);
+  CHECK(!radar_scan(host, tr, cafe_aps, 3, 20000, 1));  // same cafe -> already known
+  const uint32_t park_aps[3] = {0x4444, 0x5555, 0x6666};
+  CHECK(!radar_scan(host, tr, park_aps, 3, 11000, 1));  // <2h cooldown -> blocked
+  const uint32_t city_aps[3] = {0x7777, 0x8888, 0x9999};
+  CHECK(radar_scan(host, tr, city_aps, 3, 18000, 1) && tr.places_found == 2);  // 2nd today OK
+  const uint32_t third_aps[3] = {0xAAAA, 0xBBBB, 0xCCCC};
+  CHECK(!radar_scan(host, tr, third_aps, 3, 26000, 1));  // daily cap (2/day) blocks 3rd
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2304,6 +2362,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar();
   puts("all tests passed");
 }

@@ -1,5 +1,12 @@
 # Decisions
 
+- 2026-12-31: Sprint 31 (Offline ESP-NOW Beam, BLE StreetPass & Pocket Travel
+  Radar) completed: added `core/beam.h/.cpp` (32-byte CRC-16 ESP-NOW packet
+  codec with 8-slot replay guard for Visit/Gift/Duel/CoHatch, plus 12-byte BLE
+  StreetPass beacon with 6-hour per-peer cooldown) and `core/radar.h/.cpp`
+  (privacy-safe FNV-1a BSSID hash ring buffer, `>= 3` unseen APs threshold,
+  2-hour cooldown, 2/day cap). Added both to `main/CMakeLists.txt`.
+
 - 2026-12-31: Sprint 30 (Branching Evolutions, 1-in-64 Shiny Variant &
   Collectible Encounter Cards) completed: added deterministic `evolution_form()`
   (Professor, Captain, Rockstar, Astral, Chef) and `is_shiny(id)` (`(id & 63) == 7`,
