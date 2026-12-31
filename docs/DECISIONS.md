@@ -1,5 +1,14 @@
 # Decisions
 
+- 2026-12-31: Sprint 33 (Cardputer-Adv Port & Plus2 Pokéwalker Ecosystem)
+  completed: added `core/cardputer.h/.cpp` (56-key keyboard shortcuts, direct
+  offline/online pet chat, typing mini-game, ES8311 16-bit PCM formant
+  Animalese synthesizer, hostile-input-capped MicroSD mod-pack parser, and
+  atomic CRC-32 chunked ESP-NOW Pet Transfer between Cardputer-Adv and Plus2).
+  Added `sdkconfig.cardputer_adv` and `CONFIG_IDF_TARGET_ESP32S3` pin/ADC
+  guards in `main/board.h/.cpp` so the same codebase builds both `esp32`
+  (M5StickC Plus2) and `esp32s3` (M5Stack Cardputer-Adv) binaries.
+
 - 2026-12-31: Sprint 32 (IR Magic Wand & Grove Add-Ons) completed: added
   `core/addons.h/.cpp` (`nec_frame()`, `trigger_wand()`, `apply_env()` for room
   temp/pressure reactions, and `apply_nfc_tap()` for deterministic Amiibo-style

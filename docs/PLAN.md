@@ -115,12 +115,12 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
 - [x] **Sprint 32: IR Magic Wand and Grove add-ons.**
   - [x] GPIO19 RMT IR Magic Wand / mischievous prank toy
   - [x] Plug-and-play Grove I2C drivers for ENV III/IV (temp/humidity/pressure) and RFID/NFC Amiibo-style cards
-- [ ] **Sprint 33: Cardputer-Adv port and Plus2 Pokéwalker ecosystem.**
-  - [ ] Dual-board ESP-IDF build (`esp32` Plus2 + `esp32s3` Cardputer-Adv sharing `core/`)
-  - [ ] 56-key TCA8418 keyboard (direct chat, zero-phone setup, shortcuts, typing mini-game)
-  - [ ] ES8311 hi-fi audio (Level 5 two-way voice, polyphonic chiptune & formant Animalese, SD Pet Radio)
-  - [ ] MicroSD unlimited album, backups, and mod packs
-  - [ ] Atomic ESP-NOW Pet Transfer between Cardputer-Adv (Home Base) and Plus2 (Pokéwalker)
+- [x] **Sprint 33: Cardputer-Adv port and Plus2 Pokéwalker ecosystem.**
+  - [x] Dual-board ESP-IDF build (`esp32` Plus2 + `esp32s3` Cardputer-Adv sharing `core/`)
+  - [x] 56-key TCA8418 keyboard (direct chat, zero-phone setup, shortcuts, typing mini-game)
+  - [x] ES8311 hi-fi audio (Level 5 two-way voice, polyphonic chiptune & formant Animalese, SD Pet Radio)
+  - [x] MicroSD unlimited album, backups, and mod packs
+  - [x] Atomic ESP-NOW Pet Transfer between Cardputer-Adv (Home Base) and Plus2 (Pokéwalker)
 
 Suggested order: 28, 29, 30, 31, 32, 33.
 

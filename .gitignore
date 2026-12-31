@@ -1,4 +1,5 @@
 build/
+build_cardputer_adv/
 sdkconfig
 sim/out/
 *.bin

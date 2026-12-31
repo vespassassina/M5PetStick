@@ -1,10 +1,16 @@
 #pragma once
 #include <cstdint>
 #include "driver/gpio.h"
-// The M5StickC Plus2 itself.
+// Board pin mapping: M5StickC Plus2 (ESP32) vs Cardputer-Adv (ESP32-S3)
+#if CONFIG_IDF_TARGET_ESP32S3
+#define PIN_A GPIO_NUM_0
+#define PIN_B GPIO_NUM_1
+#define PIN_C GPIO_NUM_2
+#else
 #define PIN_A GPIO_NUM_37
 #define PIN_B GPIO_NUM_39
 #define PIN_C GPIO_NUM_35  // also the power button: held 6 s, the stick is off
+#endif
 void board_init();
 bool pressed(gpio_num_t pin);
 void screen_show(uint16_t *fb);     // swaps the bytes of fb in place
