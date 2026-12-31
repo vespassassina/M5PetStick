@@ -94,7 +94,15 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [x] **Sprint 26: menus you can read.** Sliding menus with an arrow back, bubbles below them, and a guide to his menus on the Hub. Not tried on a stick yet.
 - [x] **Sprint 27: no two alike.** More tunes, and each pet has his own voice, tree, island and manners. Not tried on a stick yet.
 
-Suggested order: 13, 24, 21, 22, 10, 16, 14, 23, 17, 15, 18, 19, 20.
+Hardware, Pokémon & Tamagotchi expansion (proposed, ready for go):
+
+- [ ] **Sprint 28: sensors and comfort.** Face-down stealth mode (instant mute + screen off), wrist-flick fishing (cast & yank), PDM mic music beat dance, and USB-C Desk Dock clock/workshop mode.
+- [ ] **Sprint 29: Pokéwalker, Critter Dex and sky rares.** Step-driven wild encounters (rare beetle, pixel fox, golden crab, firefly) into a Critter Dex on stick + Hub, plus post-rain rainbows, late-night shooting stars, and moon-phase visitors.
+- [ ] **Sprint 30: evolutions, Shiny and Encounter Cards.** Personality-driven branching Grown/Elder evolutions (Professor, Captain, Rockstar, Astral, Chef), 1-in-64 Shiny sparkle coat on hatch, and downloadable pixel-art Collectible Encounter Cards on the Hub.
+- [ ] **Sprint 31: offline Beam, StreetPass and Travel Radar.** ESP-NOW stick-to-stick beam (trade hats/gifts, mini-duels, visits, co-hatch eggs), BLE StreetPass beacon, and privacy-safe Wi-Fi BSSID Pocket Travel Radar.
+- [ ] **Sprint 32: IR Magic Wand and Grove add-ons.** GPIO19 IR Magic Wand / mischievous prank, plus plug-and-play Grove I2C support for M5Stack ENV III/IV (room temp/humidity/pressure) and RFID/NFC Amiibo-style cards.
+
+Suggested order: 28, 29, 30, 31, 32.
 
 ## Later
 [PetGram community photo gallery](specs/petgram.md). (Blow and clap PDM mic driver + stick-to-stick Hub visits built 2026-12-31.)
