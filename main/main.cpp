@@ -26,6 +26,7 @@
 #include "save.h"
 #include "sense.h"
 #include "voice.h"
+#include "addons.h"
 #include "web.h"
 
 static const char *TAG = "stick";
@@ -678,6 +679,10 @@ extern "C" void app_main() {
     }
     if (g.screen == Screen::Mail && before != Screen::Mail && in.mail && audible((now - touch) / 1e6f) && !strummed) {
       speak(in.mail, int(stage(g)), 1);
+    }
+    if (g.ir_fire) {
+      ir_send_nec(nec_frame(0x00, 0x0D));  // Sprint 32.1: GPIO19 IR Magic Wand
+      g.ir_fire = false;
     }
     if (g.sound != Sound::None) {
       if (audible((now - touch) / 1e6f) && !strummed) play(g.sound);

@@ -18,4 +18,5 @@ int battery_mv();                   // 0 = unknown
 void tone_on(int hz);
 void tone_off();
 int mic_read(int16_t *buf, int max_samples);  // M5StickC Plus2 SPM1423 PDM mic (0 if unavailable)
+void ir_send_nec(uint32_t frame);             // Sprint 32.1: GPIO19 38 kHz NEC IR emitter
 void light_sleep(int ms);           // or until a button goes down

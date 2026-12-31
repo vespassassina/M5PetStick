@@ -1,5 +1,11 @@
 # Decisions
 
+- 2026-12-31: Sprint 32 (IR Magic Wand & Grove Add-Ons) completed: added
+  `core/addons.h/.cpp` (`nec_frame()`, `trigger_wand()`, `apply_env()` for room
+  temp/pressure reactions, and `apply_nfc_tap()` for deterministic Amiibo-style
+  NFC rewards with 1/day per UID cooldown). Wired 38 kHz NEC IR emitter on
+  `GPIO19` (`LEDC_TIMER_2`/`LEDC_CHANNEL_2`) in `main/board.cpp` and `main/main.cpp`.
+
 - 2026-12-31: Sprint 31 (Offline ESP-NOW Beam, BLE StreetPass & Pocket Travel
   Radar) completed: added `core/beam.h/.cpp` (32-byte CRC-16 ESP-NOW packet
   codec with 8-slot replay guard for Visit/Gift/Duel/CoHatch, plus 12-byte BLE

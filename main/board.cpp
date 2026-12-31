@@ -21,6 +21,7 @@
 
 #define PIN_HOLD GPIO_NUM_4  // keeps the power on
 #define PIN_BUZZ GPIO_NUM_2
+#define PIN_IR GPIO_NUM_19
 #define PIN_BL GPIO_NUM_27
 
 static SemaphoreHandle_t sent;
@@ -216,6 +217,22 @@ void tone_on(int hz) {
 }
 void tone_off() { ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0); }
 
+static void ir_mark(int us) {
+  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_2, 85);  // ~33% duty at 38 kHz
+  ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_2);
+  esp_rom_delay_us(us);
+  ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_2, 0);
+}
+void ir_send_nec(uint32_t frame) {
+  ir_mark(9000);
+  esp_rom_delay_us(4500);
+  for (int i = 0; i < 32; i++) {
+    ir_mark(560);
+    esp_rom_delay_us((frame >> i) & 1u ? 1690 : 560);
+  }
+  ir_mark(560);
+}
+
 bool pressed(gpio_num_t pin) {
   if (gpio_get_level(pin)) return false;
   esp_rom_delay_us(200);  // B's pin dips by itself now and then
@@ -251,4 +268,5 @@ void board_init() {
   mic_init();
   pwm(LEDC_TIMER_0, LEDC_CHANNEL_0, PIN_BUZZ, 1000);
   pwm(LEDC_TIMER_1, LEDC_CHANNEL_1, PIN_BL, 1000);
+  pwm(LEDC_TIMER_2, LEDC_CHANNEL_2, PIN_IR, 38000);
 }
