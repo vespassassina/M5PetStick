@@ -52,6 +52,7 @@ struct Outside {                // the weather and the time where he is
 struct Input {
   bool a = false, b = false, c = false;  // held; c is the bottom button
   bool shake = false;
+  bool clap = false, blow = false;       // mic reactions (StickC Plus2 / Stick S3)
   float tilt = 0;             // -1..1, positive = right side down
   int hour = 12;              // local
   Clock now;                  // local

@@ -1439,6 +1439,11 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
       if (away || !g.inside) air(c, g, in);
       line_mark(c, in);
     }
+    if (g.talking) {  // Level 5 Push-to-Talk listening indicator
+      c.rect(6, 6, 36, 14, RED);
+      if (int(g.t * 4) % 2 == 0) c.oval(13, 13, 3, 3, WHITE);
+      small_text(c, "MIC", 20, 10, WHITE, 3);
+    }
     if (g.shell_pop > 0) {  // shell coin flies to top-right corner for 2s
       c.rect(172, 6, 62, 18, NAVY);
       shell_icon(c, 183, 15);

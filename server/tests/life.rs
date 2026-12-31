@@ -122,4 +122,10 @@ async fn life_tab_renders_scrollable_lifeline_and_ai_summarize_and_add() {
     assert!(res2.contains("Gelato in Pisa"));
     assert!(res2.contains("Shared a giant lemon gelato"));
     assert_eq!(add_hits.load(Ordering::SeqCst), 1);
+
+    // Pet's own published retro mini-website (`/p/{slug}/site`)
+    let site = c.get(s.url(&format!("/p/{}/site", home.slug))).send().await.unwrap().text().await.unwrap();
+    assert!(site.contains("Home Page!"));
+    assert!(site.contains("Visitor #000001"));
+    assert!(site.contains("<svg"));
 }

@@ -2,6 +2,7 @@
 #include "emote.h"
 #include "brain.h"
 #include "inner.h"
+#include "hub.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -1124,15 +1125,21 @@ void update(Game &g, const Input &in, float dt) {
     }
   }
   if (in.a && in.b) {
-    if (g.screen != Screen::Eggs && g.screen != Screen::Hatch && g.scene == Scene::None && (g.hold += dt) >= 3) {  // calls the ship, or sends it away
-      g.hold = -1e9f;  // once for each press
-      if (g.screen == Screen::Mail) g.screen = Screen::Island;
-      g.l.ship = !g.l.ship || stage(g) == Elder;
-      g.touched = true;
-      if (!g.asleep) say(g, g.l.ship ? Sound::Gift : Sound::No);
+    if (g.screen != Screen::Eggs && g.screen != Screen::Hatch && g.scene == Scene::None) {
+      g.hold += dt;
+      if (g.hold >= 0.6f && g.hold < 3.f && g.screen == Screen::Island) push_to_talk(g, true);
+      if (g.hold >= 3.f) {  // calls the ship, or sends it away
+        push_to_talk(g, false);
+        g.hold = -1e9f;  // once for each press
+        if (g.screen == Screen::Mail) g.screen = Screen::Island;
+        g.l.ship = !g.l.ship || stage(g) == Elder;
+        g.touched = true;
+        if (!g.asleep) say(g, g.l.ship ? Sound::Gift : Sound::No);
+      }
     }
     return;
   }
+  if (g.talking) push_to_talk(g, false);
   switch (g.screen) {
     case Screen::Eggs:
       if (!g.laid) lay(g);
@@ -1148,6 +1155,10 @@ void update(Game &g, const Input &in, float dt) {
       if (g.shoot > 0 && (g.shoot -= dt) <= 0) { g.shot = Snap::Him; say(g, Sound::Snap); }
       island_update(g, in, dt, a, let, c);
       if (g.trip <= 0 && g.scene == Scene::None) follow(g, dt);
+      if (!g.asleep && !g.nap && g.trip <= 0 && g.scene == Scene::None) {
+        if (in.clap) { g.front = true; g.dance = 2.5f; emote(g, Emote::Music, "clap!"); say(g, Sound::Happy); }
+        else if (in.blow) { g.greet = 1.5f; add(g.fun, -5); emote(g, Emote::Wow, "whoosh!"); say(g, Sound::Chat); }
+      }
       camera(g, a || let || in.shake, dt);
       if (g.screen == Screen::Mail) break;
       if (held(g, in, dt) || in.a || in.b) return;

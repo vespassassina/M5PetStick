@@ -2056,6 +2056,16 @@ static void growth_rate_and_rng() {  // 1 human day = 3 pet months (4 human days
   Game a = island(), b = island(); a.id = 101; b.id = 202;
   stir_rng(a, 7); stir_rng(b, 7);
   CHECK(a.rng != b.rng);
+  // Clap & blow mic reactions + A+B Push-to-Talk hold/release + MIC HUD indicator
+  Game m = island(); m.fun = 50;
+  Input cl = day; cl.clap = true; update(m, cl, 0.05f); CHECK(m.dance > 2.f && !strcmp(m.says, "clap!"));
+  Input bl = day; bl.blow = true; update(m, bl, 0.05f); CHECK(m.greet > 1.f && !strcmp(m.says, "whoosh!"));
+  auto no_mic = pic(m);
+  Input ab = day; ab.a = ab.b = true;
+  for (int i = 0; i < 15; i++) update(m, ab, 0.05f);  // hold 0.75s -> Push-to-Talk ON
+  CHECK(m.talking && pic(m) != no_mic);
+  update(m, day, 0.05f);  // release -> Push-to-Talk OFF
+  CHECK(!m.talking);
 }
 int main() {
   claude(); colleague();

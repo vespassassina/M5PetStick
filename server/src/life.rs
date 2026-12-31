@@ -233,7 +233,10 @@ fn render_life(app: &App, h: &HomeRow, above: &str) -> Res<Html<String>> {
         ));
     }
 
-    // AI Storyteller controls
+    // AI Storyteller controls + link to his own published mini-website
+    body.push_str(&format!(
+        r#"<section class="card"><div class="row"><h3>Made on his PC</h3><a class="btn btn-ghost" href="/p/{slug}/site">Visit his website →</a></div><small>A retro pixel homepage he built and published himself.</small></section>"#
+    ));
     if ai_cfg.enabled {
         body.push_str(&format!(
             r#"<section class="card life-ai"><div class="row"><h3>AI Storyteller</h3><span class="badge badge-success">Brain On</span></div>
@@ -254,6 +257,44 @@ fn render_life(app: &App, h: &HomeRow, above: &str) -> Res<Html<String>> {
 pub async fn page(State(app): State<App>, Path(slug): Path<String>) -> Response {
     let Some(h) = shown(&app, &slug) else { return missing() };
     answer(&h, render_life(&app, &h, ""))
+}
+
+/// Retro pixel-art mini-website built and "published" by the pet on his PC (`/p/{slug}/site`).
+pub async fn site(State(app): State<App>, Path(slug): Path<String>) -> Response {
+    let Some(h) = shown(&app, &slug) else { return missing() };
+    let out = (|| -> Res<Html<String>> {
+        let home = app.home(h.id)?;
+        let (pets, pictures, name) = gathered(&home, &h.slug)?;
+        let bio = summary(&home)?.unwrap_or_else(|| format!("Hi! I am {name}. I made this website on my PC between adventures!"));
+        let hits: u64 = home.get("site_hits")?.and_then(|s| s.parse().ok()).unwrap_or(0) + 1;
+        let _ = home.set("site_hits", Some(&hits.to_string()));
+        // Deterministic 12x8 pixel-art masterpiece drawn by the pet on his PC
+        let mut seed: u32 = (h.id as u32).wrapping_mul(2654435761) ^ 0x5A17;
+        let pal = ["#1c2238", "#ffd447", "#e06a3b", "#4fae4a", "#7ec8f2", "#ff6fa8", "#ffffff"];
+        let mut rects = String::new();
+        for y in 0..8 {
+            for x in 0..6 {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                let col = pal[((seed >> 24) as usize) % pal.len()];
+                rects.push_str(&format!(r#"<rect x="{x}" y="{y}" width="1" height="1" fill="{col}"/><rect x="{}" y="{y}" width="1" height="1" fill="{col}"/>"#, 11 - x));
+            }
+        }
+        let art = format!(r#"<svg viewBox="0 0 12 8" style="width:180px;height:120px;border-radius:10px;border:3px solid var(--gold);image-rendering:pixelated" shape-rendering="crispEdges">{rects}</svg>"#);
+        let body = format!(
+            r#"<section class="card" style="text-align:center;display:grid;gap:var(--space-4);justify-items:center">
+  <span class="badge badge-accent">★ Made by {} on his PC ★</span>
+  <h2>Welcome to {}'s Home Page!</h2>
+  <p style="max-width:48ch">{}</p>
+  <div><h4>My Latest PC Pixel Art</h4>{art}</div>
+  <div class="row"><span class="badge">Visitor #{hits:06}</span><a class="btn btn-primary" href="/p/{slug}/life">← Back to Life</a></div>
+</section>"#,
+            esc(&name),
+            esc(&name),
+            esc(&bio),
+        );
+        Ok(pet_page(&h, pets.first(), &format!("{name}'s Site"), &pictures, &body))
+    })();
+    answer(&h, out)
 }
 
 pub async fn ai_act(_: Admin, State(app): State<App>, Path(slug): Path<String>, Form(f): Form<HashMap<String, String>>) -> Response {
