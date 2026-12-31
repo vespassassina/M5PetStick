@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include "clock.h"
 #include "driver/i2c_master.h"
+#include "driver/i2s_pdm.h"
 #include "driver/ledc.h"
 #include "driver/spi_master.h"
 #include "driver/uart.h"
@@ -27,6 +28,31 @@ static esp_lcd_panel_handle_t panel;
 static i2c_master_dev_handle_t imu, rtc;
 static adc_oneshot_unit_handle_t adc;
 static adc_cali_handle_t cali;
+static i2s_chan_handle_t mic_rx = nullptr;
+
+static void mic_init() {
+  // M5StickC Plus2 SPM1423 PDM microphone: CLK = GPIO0, DATA = GPIO34
+  i2s_chan_config_t ch = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+  ch.dma_desc_num = 4;
+  ch.dma_frame_num = 128;
+  if (i2s_new_channel(&ch, nullptr, &mic_rx) != ESP_OK) { mic_rx = nullptr; return; }
+  i2s_pdm_rx_config_t cfg = {
+      .clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(16000),
+      .slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
+      .gpio_cfg = {.clk = GPIO_NUM_0, .din = GPIO_NUM_34, .invert_flags = {.clk_inv = false}},
+  };
+  if (i2s_channel_init_pdm_rx_mode(mic_rx, &cfg) != ESP_OK || i2s_channel_enable(mic_rx) != ESP_OK) {
+    i2s_del_channel(mic_rx);
+    mic_rx = nullptr;
+  }
+}
+
+int mic_read(int16_t *buf, int max_samples) {
+  if (!mic_rx || !buf || max_samples <= 0) return 0;
+  size_t got = 0;
+  if (i2s_channel_read(mic_rx, buf, size_t(max_samples) * sizeof(int16_t), &got, 5) != ESP_OK) return 0;
+  return int(got / sizeof(int16_t));
+}
 
 static bool on_sent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t *, void *) {
   BaseType_t woken = pdFALSE;
@@ -222,6 +248,7 @@ void board_init() {
   screen_init();
   i2c_init();
   battery_init();
+  mic_init();
   pwm(LEDC_TIMER_0, LEDC_CHANNEL_0, PIN_BUZZ, 1000);
   pwm(LEDC_TIMER_1, LEDC_CHANNEL_1, PIN_BL, 1000);
 }

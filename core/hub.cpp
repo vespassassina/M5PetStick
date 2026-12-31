@@ -155,7 +155,7 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
   Out o{out, cap};
   o.add("{\"type\":\"pet\",\"gen\":%d,\"name\":\"%s\",\"stage\":\"%s\"", int(g.l.pasts), NAMES[g.species % SPECIES], STAGES[g.l.stage % 6]);
   o.add(",\"doing\":\"%s\"", g.asleep ? "asleep" : journey::active(g) ? "on holiday" : g.trip > 0 ? "at sea" : g.inside ? "at home" : "out");
-  o.add(",\"has\":%lu", (unsigned long)grown_into(g));
+  o.add(",\"has\":%lu,\"kin\":%d", (unsigned long)grown_into(g), int(kin(g)));
   o.add(",\"battery\":%d,\"fw\":", k.battery);
   o.text(k.fw);
   o.add(",\"bright\":%d,\"sound\":%d,\"sleep\":%d,\"claude\":%d,\"weather\":%d,\"clock\":%d", int(s.bright), int(s.sound), int(s.sleep), int(s.claude), int(s.weather), int(s.clock));
@@ -168,8 +168,8 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
 bool read_hub(const char *p, size_t len, HubMsg &m) {
   m = HubMsg{};
   char type[8] = {}, act_s[12] = {}, sfx_s[12] = {}, cmd_s[12] = {};
-  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false, has_seed = false;
-  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0, pseed = 0, pwall = 0, pfloor = 0, pacc = 0, pby = 0, carg = 0;
+  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false, has_seed = false, has_kin = false;
+  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0, pseed = 0, pwall = 0, pfloor = 0, pacc = 0, pby = 0, carg = 0, vkin = 0;
   const bool ok = each(p, len, [&](const char *k, Scan &s) {
     if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
     if (!strcmp(k, "seq")) return has_seq = whole(s, seq);
@@ -188,6 +188,7 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     if (!strcmp(k, "text")) return s.text(m.card_text, sizeof m.card_text, cut);
     if (!strcmp(k, "cmd")) return s.text(cmd_s, sizeof cmd_s, cut);
     if (!strcmp(k, "arg")) { if (!whole(s, carg)) return false; m.ctrl_arg = carg; return true; }
+    if (!strcmp(k, "kin")) { if (!whole(s, vkin) || vkin >= uint32_t(SPECIES * COATS)) { bad_act = true; return false; } m.visit_kin = uint8_t(vkin); has_kin = true; return true; }
     if (!strcmp(k, "px")) {
       if (!s.eat('"')) return false;
       size_t c = 0;
@@ -256,8 +257,20 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     static const char *const CMDS[] = {"feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha"};
     for (int i = 0; i < 10; i++)
       if (!strcmp(cmd_s, CMDS[i])) { m.ctrl_cmd = uint8_t(i + 1); m.kind = HubMsg::Control; break; }
+  } else if (!strcmp(type, "visit") && has_kin) {
+    m.kind = HubMsg::Visit;
   }
   return m.kind != HubMsg::Other;
+}
+
+bool apply_visit(Game &g, const HubMsg &m) {
+  if (m.kind != HubMsg::Visit || m.visit_kin >= SPECIES * COATS) return false;
+  if (g.screen != Screen::Island || g.asleep || g.nap || g.trip > 0 || journey::active(g) || g.scene != Scene::None) return false;
+  visit(g, false, Kin(m.visit_kin));
+  if (m.place_name[0]) emote(g, Emote::Love, m.place_name);
+  else emote(g, Emote::Love, "friend!");
+  g.touched = true;
+  return true;
 }
 
 void push_to_talk(Game &g, bool active) {

@@ -404,8 +404,21 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
         }
         "stick" => {
             let seen = if h.seen > 0 { when(app, h.seen) } else { "never".into() };
+            let others: Vec<_> = app.homes().unwrap_or_default().into_iter().filter(|o| o.id != h.id && !o.aside).collect();
+            let visit_card = if others.is_empty() {
+                String::new()
+            } else {
+                let mut btns = String::new();
+                for o in others {
+                    btns.push_str(&form(
+                        &format!("{base}/visit_stick"),
+                        &format!(r#"<input type="hidden" name="target" value="{}">{}"#, esc(&o.slug), button(&format!("Visit {}", esc(&o.slug)), "primary")),
+                    ));
+                }
+                format!(r#"<div class="card"><h4>Visit another stick</h4><div class="row">{btns}</div></div>"#)
+            };
             format!(
-                r#"<div class="card"><table class="table"><tr><th>Now</th><td>{}</td></tr><tr><th>Last seen</th><td>{seen}</td></tr><tr><th>Battery</th><td>{} %</td></tr><tr><th>Firmware</th><td>{}</td></tr></table></div>{}"#,
+                r#"<div class="card"><table class="table"><tr><th>Now</th><td>{}</td></tr><tr><th>Last seen</th><td>{seen}</td></tr><tr><th>Battery</th><td>{} %</td></tr><tr><th>Firmware</th><td>{}</td></tr></table></div>{visit_card}{}"#,
                 dot(app, h),
                 state["battery"].as_i64().map_or("?".into(), |b| b.to_string()),
                 esc(state["fw"].as_str().unwrap_or("?")),
@@ -526,6 +539,26 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
                 let clean = app.home(h.id)?.rename(get("name"))?;
                 app.log(&format!("{slug}: renamed to {clean}"));
                 back("settings")
+            }
+            "visit_stick" => {
+                // Stick-to-stick visit: send this pet (kin + name) to visit another home's stick
+                let target_slug = get("target");
+                let Some(target) = app.by_slug(target_slug).filter(|t| t.id != h.id && !t.aside) else {
+                    return Err("target stick not found".into());
+                };
+                let src_home = app.home(h.id)?;
+                let src_pet = src_home.pet()?;
+                let (kin, name) = match &src_pet {
+                    Some(p) => (p.state["kin"].as_u64().unwrap_or(0).min(31), p.name.clone()),
+                    None => (0, h.slug.clone()),
+                };
+                let msg = serde_json::json!({"type": "visit", "kin": kin, "name": name}).to_string();
+                app.push(target.id, crate::app::Push::Send(msg));
+                let tnow = now();
+                let _ = src_home.add_news(tnow, tnow, "friend", &format!("Visited {}!", target.slug), "", 0, "");
+                let _ = app.home(target.id)?.add_news(tnow, tnow, "friend", &format!("{name} came to visit!"), "", 0, "");
+                app.log(&format!("{slug}: visited {}", target.slug));
+                back("stick")
             }
             "settings" => {
                 let mut change = serde_json::Map::new();
