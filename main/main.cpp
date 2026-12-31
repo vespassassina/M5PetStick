@@ -267,6 +267,8 @@ static void hub_tick() {
       if (apply_place(g, m)) set_blob("cplace", &g.custom_place, sizeof g.custom_place);
     } else if (m.kind == HubMsg::Card) {
       apply_card(g, m);
+    } else if (m.kind == HubMsg::Control) {
+      apply_ctrl(g, m);
     } else if (m.kind == HubMsg::Load) {
       static Game was;
       was = g;
@@ -278,6 +280,10 @@ static void hub_tick() {
       } else g = was;
       net_hub_say(ok ? "{\"type\":\"loaded\",\"ok\":true}" : "{\"type\":\"loaded\",\"ok\":false}");
     }
+  }
+  if (g.talk_dirty) {
+    g.talk_dirty = false;
+    net_hub_say(g.talking ? "{\"type\":\"talk\",\"state\":\"start\"}" : "{\"type\":\"talk\",\"state\":\"stop\"}");
   }
   if (now - at < SEC) return;
   at = now;

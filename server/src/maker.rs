@@ -378,7 +378,7 @@ pub(crate) fn tab_html(app: &App, h: &HomeRow) -> Res<String> {
 <h3>His places ({}/{MAX_PLACES})</h3><div class="cards">{places_html}</div>"#,
         hidden("do", "ask"),
         field("What should we make?", "prompt", "text", r#"required placeholder="a red pirate hat or crystal cave""#),
-        choice("Kind", "kind", 0, &[(0, "Clothes (hat)"), (1, "Toy"), (2, "Furniture"), (3, "Place (fly/sail)")]),
+        choice("Kind", "kind", 0, &[(0, "Clothes (hat)"), (1, "Toy"), (2, "Furniture"), (3, "Place (fly/sail)"), (4, "Surprise / Activity")]),
         button("Make 3 tries", "primary"),
         items.len(),
         places.len(),
@@ -389,7 +389,24 @@ pub async fn act(_: Admin, State(app): State<App>, Path(slug): Path<String>, For
     let Some(h) = app.by_slug(&slug) else { return missing() };
     let get = |k: &str| f.get(k).map(String::as_str).unwrap_or("");
     let res: Res<String> = match get("do") {
-        "ask" => (|| {
+        "ask" => async {
+            if get("kind") == "4" {
+                let prompt = get("prompt").trim();
+                let (title, say, text) = match crate::director::invent_surprise(&app, h.id, prompt).await? {
+                    Some(v) => v,
+                    None => {
+                        let clean: String = prompt.chars().filter(|c| !c.is_control()).take(24).collect();
+                        let t = if clean.is_empty() { "Mystery surprise".into() } else { clean };
+                        (t.clone(), "surprise!".into(), format!("Tried something new and unexpected: {t}!"))
+                    }
+                };
+                let at = now();
+                let date = app.local(at).format("%Y-%m-%d").to_string();
+                let home = app.home(h.id)?;
+                crate::life::save_ai_moment(&home, crate::life::Moment { at, date, kind: "ai".into(), title: title.clone(), text, pic_id: None, ai: true })?;
+                app.push(h.id, Push::Send(json!({"type":"ctrl","cmd":"say","arg":0,"say":say}).to_string()));
+                return Ok(alert("success", &format!("Added '{title}' to his Life tab and sent to stick!")));
+            }
             if get("kind") == "3" {
                 let tries = generate_places(get("prompt"));
                 app.home(h.id)?.set("maker_place_tries", Some(&serde_json::to_string(&tries)?))?;
@@ -405,7 +422,8 @@ pub async fn act(_: Admin, State(app): State<App>, Path(slug): Path<String>, For
             app.home(h.id)?.set("maker_tries", Some(&serde_json::to_string(&tries)?))?;
             app.home(h.id)?.set("maker_place_tries", None)?;
             Ok(alert("success", "Three tries ready below."))
-        })(),
+        }
+        .await,
         "give_place" => (|| {
             let place = CustomPlace {
                 name: get("name").trim().chars().take(24).collect(),

@@ -27,7 +27,7 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap);  // 0: there
 int tree_json(const Game &g, char *out, size_t cap);                 // his shown twigs; 0: no one, or no room
 
 struct HubMsg {
-  enum Kind : uint8_t { Other, Hello, WantSave, WantShot, Got, Have, Set, Load, Come, Act, Made, Place, Card } kind = Other;
+  enum Kind : uint8_t { Other, Hello, WantSave, WantShot, Got, Have, Set, Load, Come, Act, Made, Place, Card, Control } kind = Other;
   uint32_t n = 0;                                       // seq or n
   int bright = -1, sound = -1, sleep = -1, claude = -1, weather = -1, clock = -1;  // -1: not sent
   uint8_t act = 0, emote = 0, sfx = 0;                  // for Kind::Act (fixed list)
@@ -39,6 +39,8 @@ struct HubMsg {
   uint8_t place_by = 0;
   char place_name[25] = {};
   char card_text[49] = {};                              // for Kind::Card (S5.6)
+  uint8_t ctrl_cmd = 0;                                 // for Kind::Control (Level 5 AgentChan)
+  uint32_t ctrl_arg = 0;
   uint8_t data[SAVE_SIZE] = {};
   size_t len = 0;
 };
@@ -48,6 +50,8 @@ bool apply_act(Game &g, const HubMsg &m);             // SV7: executes only when
 bool apply_made(Game &g, const HubMsg &m);            // SV9: equips/places a Maker item
 bool apply_place(Game &g, const HubMsg &m);           // Sprint 20: launches verified solvable AI place
 bool apply_card(Game &g, const HubMsg &m);            // S5.6: sets written postcard caption
+bool apply_ctrl(Game &g, const HubMsg &m);            // Level 5: AgentChan game/pet/StackChan/HA control
+void push_to_talk(Game &g, bool active);              // Level 5: explicit Push-to-Talk (no wake word)
 
 constexpr size_t CHUNK = 1024, CHUNK_HEAD = 9;
 int shot_json(const Shot &s, char *out, size_t cap);

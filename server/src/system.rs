@@ -166,14 +166,14 @@ pub async fn homes(_: Admin, State(app): State<App>) -> Html<String> {
 fn basics_page(app: &App, said: &str) -> Html<String> {
     let linked = match agent::address(app) {
         Some(url) => {
-            let (tone, word) = if agent::connected(app) { ("success", "connected") } else { ("warning", "not reachable") };
+            let (tone, word) = if agent::connected(app) { ("success", "Level 5 · connected") } else { ("warning", "not reachable") };
             format!(
                 r#"<div class="row"><span class="badge badge-{tone}">{word}</span><span>{}</span>{}</div>"#,
                 esc(&url),
                 form("/system/basics", &format!(r#"<input type="hidden" name="forget" value="1">{}"#, button("Forget", "secondary")))
             )
         }
-        None => String::new(),
+        None => r#"<div class="row"><span class="badge badge-accent">Standalone</span><small>No AgentChan needed. Pair one below only if you want Level 5 (memory, push-to-talk &amp; control).</small></div>"#.into(),
     };
     let find = form(
         "/system/basics",

@@ -205,6 +205,8 @@ struct Game {
   bool made_dirty = false;
   CustomPlace custom_place;       // Sprint 20: latest AI place (persisted in NVS "cplace")
   char card_note[49] = {};        // S5.6: optional written postcard caption from Brain/Hub
+  bool talking = false;           // Level 5 Push-to-Talk active (explicit press, no wake word)
+  bool talk_dirty = false;        // set when talking state changes for device to notify Hub/AgentChan
   place::State walk;              // Sprint 18: walking in Paris, Rome, Pisa
   cave::State cave;               // Sprint 19: daily procedural cave
   activity::State activity;       // 24 mundane, common, fun & uncommon activities

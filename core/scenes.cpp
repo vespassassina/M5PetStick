@@ -636,8 +636,57 @@ static void activity_draw(Canvas &c, const Game &g, const Input &in) {  // 24 mu
       for (int i = 0; i < 4; i++) fish(c, 40 + ((anim * 6 + i * 48) % 160), 36 + i * 12, i % 4, 1);
       break;
     case activity::Planetarium:
+    case activity::Astronomy:
       for (int i = 0; i < 16; i++) c.rect((i * 37) % W, 14 + (i * 19) % 72, 2, 2, WHITE);
       c.oval(166, 44, 12, 12, C(0xffa53b)); c.rect(148, 44, 36, 2, YELLOW);
+      break;
+    case activity::OpenSmileBox:  // cardboard box with smiling arrow face!
+      c.rect(140, 62, 52, 36, C(0xc98a4a)); c.rect(136, 56, 60, 8, C(0xdba262));
+      for (int i = 0; i < 24; i++) c.rect(154 + i, 80 + (i < 12 ? i / 4 : (24 - i) / 4), 2, 2, INK);
+      if (act) sparkle(c, 166, 48);
+      break;
+    case activity::WorkOnPC:
+    case activity::MakeWebsite:
+    case activity::MakePCPictures:
+    case activity::BuildComputer:
+    case activity::SolderElectronics:
+    case activity::QuantumPhysics:  // desk with glowing monitor / PCB / blackboard
+      c.rect(132, 76, 84, 20, WOOD);
+      c.rect(148, 36, 52, 34, INK); c.rect(152, 40, 44, 26, k == activity::SolderElectronics ? C(0x2e8b57) : C(0x3a9bd9));
+      c.rect(156, 46, 24, 3, YELLOW); c.rect(156, 52, 32, 3, WHITE);
+      c.rect(168, 70, 12, 6, C(0x7d8ca4));
+      if (act) sparkle(c, 174, 48);
+      break;
+    case activity::BuildRobot:  // cute friendly robot companion on workbench
+      c.rect(154, 42, 32, 24, C(0x9aa4b8)); c.rect(160, 50, 6, 6, YELLOW); c.rect(174, 50, 6, 6, YELLOW);
+      c.rect(168, 32, 4, 10, RED); c.rect(150, 68, 40, 26, C(0x7d8ca4));
+      if (act) sparkle(c, 170, 28);
+      break;
+    case activity::ConcertAutograph:
+    case activity::RecordShop:
+    case activity::WearBandTee:  // vinyl records + stage + autograph star
+      c.oval(172, 54, 22, 22, INK); c.oval(172, 54, 8, 8, RED); c.oval(172, 54, 2, 2, WHITE);
+      for (int i = 0; i < 3; i++) note(c, 134 + i * 24, 26 + (anim + i) % 6, YELLOW);
+      break;
+    case activity::MeetPope:
+    case activity::MeetDalaiLama:
+    case activity::MeetUSPresident:
+    case activity::MeetElonMusk:  // VIP red carpet + podium + star
+      c.rect(0, 94, W, H - 94, RED);
+      c.rect(150, 64, 36, 30, WOOD);
+      c.oval(168, 48, 12, 12, k == activity::MeetPope ? WHITE : k == activity::MeetDalaiLama ? C(0xd8483b) : C(0x3a4a8a));
+      sparkle(c, 168, 26);
+      break;
+    case activity::Campfire:
+    case activity::Camping:  // tent + glowing campfire
+      for (int i = 0; i < 28; i++) c.rect(144 + i / 2, 94 - i, 44 - i, 1, C(0xe06a3b));
+      c.oval(122, 92, 8, 6, RED); c.oval(122, 88 - (anim & 1) * 2, 5, 5, YELLOW);
+      break;
+    case activity::Paragliding:
+    case activity::FlyAirplane:
+    case activity::FlyRCPlane:  // wing / plane soaring in blue sky
+      c.oval(146, 34, 34, 10, RED); c.rect(132, 34, 28, 6, YELLOW);
+      c.oval(54, 72, 24, 8, WHITE); c.oval(192, 64, 28, 9, WHITE);
       break;
     default:
       c.oval(168, 56, 18, 18, k == activity::Cinema ? WHITE : YELLOW);
