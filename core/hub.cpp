@@ -155,7 +155,9 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
   Out o{out, cap};
   o.add("{\"type\":\"pet\",\"gen\":%d,\"name\":\"%s\",\"stage\":\"%s\"", int(g.l.pasts), NAMES[g.species % SPECIES], STAGES[g.l.stage % 6]);
   o.add(",\"doing\":\"%s\"", g.asleep ? "asleep" : journey::active(g) ? "on holiday" : g.trip > 0 ? "at sea" : g.inside ? "at home" : "out");
-  o.add(",\"has\":%lu,\"kin\":%d,\"critters\":%u,\"wishes\":%u", (unsigned long)grown_into(g), int(kin(g)), unsigned(g.critters), unsigned(g.wishes));
+  o.add(",\"has\":%lu,\"kin\":%d,\"critters\":%u,\"wishes\":%u,\"shiny\":%s,\"evo\":\"%s\"",
+        (unsigned long)grown_into(g), int(kin(g)), unsigned(g.critters), unsigned(g.wishes),
+        is_shiny(g.id) ? "true" : "false", evo_name(evolution_form(g)));
   o.add(",\"battery\":%d,\"fw\":", k.battery);
   o.text(k.fw);
   o.add(",\"bright\":%d,\"sound\":%d,\"sleep\":%d,\"claude\":%d,\"weather\":%d,\"clock\":%d", int(s.bright), int(s.sound), int(s.sleep), int(s.claude), int(s.weather), int(s.clock));

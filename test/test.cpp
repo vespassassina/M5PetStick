@@ -2260,6 +2260,40 @@ static void sprint29_pokewalker_sky() {
   update(fm, full, 0.05f);
   CHECK(fm.moon_spirit);
 }
+static void sprint30_evo_shiny() {
+  // 30.1 Branching Evolutions: <Grown returns None; Grown/Elder maps cleanly to all 5 archetypes
+  Game baby = island(); baby.life = 1 * 86400;
+  CHECK(evolution_form(baby) == Evo::None);
+
+  auto grown = [] { Game g = island(); g.life = 80 * 86400; g.l.stage = Grown; return g; };
+  Game prof = grown(); prof.l.caps = 6; prof.trait[2] = 90;
+  Game capt = grown(); capt.trips = 25; capt.l.cities = 0xFF; capt.trait[0] = 90;
+  Game rock = grown(); rock.l.hobby[int(Hobby::Guitar)] = 30; rock.fond[int(Hobby::Guitar)] = 90; rock.trait[1] = 90;
+  Game astr = grown(); astr.l.hobby[int(Hobby::Stars)] = 30; astr.wishes = 5; astr.l.ship = 1;
+  Game chef = grown(); chef.cooked = 40; chef.fed = 200; chef.l.house = 3;
+
+  CHECK(evolution_form(prof) == Evo::Professor && !strcmp(evo_name(Evo::Professor), "Professor"));
+  CHECK(evolution_form(capt) == Evo::Captain && !strcmp(evo_name(Evo::Captain), "Captain"));
+  CHECK(evolution_form(rock) == Evo::Rockstar && !strcmp(evo_name(Evo::Rockstar), "Rockstar"));
+  CHECK(evolution_form(astr) == Evo::Astral && !strcmp(evo_name(Evo::Astral), "Astral"));
+  CHECK(evolution_form(chef) == Evo::Chef && !strcmp(evo_name(Evo::Chef), "Chef"));
+  // Distinct visual rendering for evolved forms
+  CHECK(pic(prof) != pic(chef) && pic(capt) != pic(rock) && pic(astr) != pic(prof));
+
+  // 30.2 1-in-64 Shiny variant: deterministic and exact 1/64 distribution across 1024 IDs
+  CHECK(!is_shiny(0) && is_shiny(7) && !is_shiny(8));
+  int shinies = 0;
+  for (uint32_t id = 1; id <= 1024; id++) if (is_shiny(id)) shinies++;
+  CHECK(shinies == 16);  // 1024 / 64 == 16
+  Game norm = island(); norm.id = 8;
+  Game sh = norm; sh.id = 7;
+  CHECK(pic(sh) != pic(norm));
+
+  // pet_json includes shiny and evo
+  Settings st; Stick sk{90, "test", &st, 0}; char js[512];
+  sh.life = 80 * 86400; sh.l.stage = Grown; sh.cooked = 50;
+  CHECK(pet_json(sh, sk, js, sizeof js) > 0 && strstr(js, "\"shiny\":true") != nullptr && strstr(js, "\"evo\":\"Chef\"") != nullptr);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2270,6 +2304,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny();
   puts("all tests passed");
 }

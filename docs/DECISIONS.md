@@ -1,5 +1,13 @@
 # Decisions
 
+- 2026-12-31: Sprint 30 (Branching Evolutions, 1-in-64 Shiny Variant &
+  Collectible Encounter Cards) completed: added deterministic `evolution_form()`
+  (Professor, Captain, Rockstar, Astral, Chef) and `is_shiny(id)` (`(id & 63) == 7`,
+  exact 1-in-64) in `core/life.h/.cpp` with distinct pixel gear and sparkle aura
+  in `core/render.cpp`, exposed via `pet_json()`. Added `server/src/cards.rs`
+  minting Legendary/Epic/Rare Collectible Encounter Cards at `/p/{slug}/cards`
+  and standalone downloadable SVG trading cards at `/p/{slug}/card/{id}.svg`.
+
 - 2026-12-31: Sprint 29 (Pokéwalker, Critter Dex & Sky Rares) completed: bumped
   save format to v13 (`SAVE_SIZE = 824`, keeping v1–v12 loading cleanly) to
   persist `critters` (12-bit Critter Dex bitmask), `walk_bank`, and `wishes`.

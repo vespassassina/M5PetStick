@@ -1336,6 +1336,46 @@ void island(Canvas &c, const Game &g, const Input &in) {
     sparkle(c, cx, cy - 9);
   }
   if (g.greet > 0 && !g.asleep && g.emote_t <= 0) heart(c, px, 66);
+  if (!g.asleep) {
+    // Sprint 30.1: Personality-driven branching Grown/Elder evolution gear
+    switch (evolution_form(g)) {
+      case Evo::Professor:
+        c.rect(px - 8, py - 24, 17, 2, NAVY);
+        c.rect(px - 5, py - 26, 11, 2, NAVY);
+        c.rect(px - 7, py - 15, 5, 3, C(0x7ec8f2));
+        c.rect(px + 2, py - 15, 5, 3, C(0x7ec8f2));
+        c.rect(px - 2, py - 14, 4, 1, NAVY);
+        break;
+      case Evo::Captain:
+        c.rect(px - 9, py - 23, 19, 3, NAVY);
+        c.rect(px - 7, py - 26, 15, 3, WHITE);
+        c.rect(px - 2, py - 25, 4, 2, YELLOW);
+        break;
+      case Evo::Rockstar:
+        c.rect(px - 8, py - 16, 6, 4, NAVY);
+        c.rect(px + 2, py - 16, 6, 4, NAVY);
+        c.rect(px - 2, py - 15, 4, 1, YELLOW);
+        sparkle(c, px, py - 27);
+        break;
+      case Evo::Astral:
+        c.oval(px, py - 27, 8, 2, C(0x7ec8f2));
+        c.oval(px, py - 27, 5, 1, YELLOW);
+        break;
+      case Evo::Chef:
+        c.oval(px - 4, py - 26, 4, 4, WHITE);
+        c.oval(px + 4, py - 26, 4, 4, WHITE);
+        c.oval(px, py - 28, 5, 4, WHITE);
+        c.rect(px - 7, py - 23, 15, 3, WHITE);
+        break;
+      case Evo::None: break;
+    }
+    // Sprint 30.2: 1-in-64 Shiny sparkle aura
+    if (is_shiny(g.id)) {
+      const int ph = int(g.t * 4.f) % 4;
+      sparkle(c, px - 16 + ph * 2, py - 22 + (ph % 2) * 8);
+      sparkle(c, px + 16 - ph * 2, py - 14 - (ph % 2) * 8);
+    }
+  }
   if (g.sulk > 0 && !g.asleep) {  // a small dark cloud of its own
     c.oval(px, 70, 11, 5, C(0x59627a));
     c.oval(px + 6, 66, 7, 5, C(0x59627a));

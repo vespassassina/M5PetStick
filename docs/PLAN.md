@@ -104,10 +104,10 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
 - [x] **Sprint 29: Pokéwalker, Critter Dex and sky rares.**
   - [x] Step-driven wild encounters (12 critters, 500-step bank, Save v13) + Hub Critter Dex
   - [x] Real weather & sky rares (post-rain rainbow, late-night shooting stars + wish, full-moon visitor)
-- [ ] **Sprint 30: evolutions, Shiny and Encounter Cards.**
-  - [ ] Personality-driven branching Grown/Elder forms (Professor, Captain, Rockstar, Astral, Chef)
-  - [ ] 1-in-64 deterministic Shiny sparkle coat on hatch
-  - [ ] Hub Collectible Encounter Cards binder + downloadable SVG trading cards
+- [x] **Sprint 30: evolutions, Shiny and Encounter Cards.**
+  - [x] Personality-driven branching Grown/Elder forms (Professor, Captain, Rockstar, Astral, Chef)
+  - [x] 1-in-64 deterministic Shiny sparkle coat on hatch
+  - [x] Hub Collectible Encounter Cards binder + downloadable SVG trading cards
 - [ ] **Sprint 31: offline Beam, StreetPass and Travel Radar.**
   - [ ] ESP-NOW offline stick-to-stick beam (Visit, Gift, Duel, CoHatch) + GPIO19 IR blink
   - [ ] BLE StreetPass beacon & peer dedupe ring buffer

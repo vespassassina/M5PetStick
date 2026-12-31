@@ -87,3 +87,7 @@ void begin_scene(Game &g, Scene s);
 void end_scene(Game &g);
 enum class Festival : uint8_t { None, NewYear, Valentine, SpringBreak, Easter, BeachDay, Halloween, Harvest, Christmas, PetBirthday, OwnerBirthday };
 Festival festival(const Game &g, const Input &in);
+enum class Evo : uint8_t { None, Professor, Captain, Rockstar, Astral, Chef };
+Evo evolution_form(const Game &g);
+const char *evo_name(Evo e);
+bool is_shiny(uint32_t id);
