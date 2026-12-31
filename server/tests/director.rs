@@ -121,3 +121,39 @@ async fn daily_limit_stops_pet_a_without_stopping_pet_b_and_shows_on_page() {
     let page = c.get(s.url("/system/brain")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
     assert!(page.contains("At daily limit"), "page must show daily limit reached");
 }
+
+#[tokio::test]
+async fn postcard_text_off_by_default_and_pushes_when_enabled() {
+    // S5.6: off by default (0 calls); when enabled, pushes sanitized <=48 char caption to stick
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    hello(&mut ws, "pip").await;
+    let id = s.app.homes().unwrap()[0].id;
+
+    let (url, hits) = mock_ai(json!({
+        "content": [{"text": "Sunny view from Pisa tower!"}],
+        "usage": {"input_tokens": 50, "output_tokens": 12}
+    }))
+    .await;
+
+    assert!(director::postcard_text(&s.app, id, "Pisa").await.unwrap().is_none());
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+
+    director::save(
+        &s.app,
+        &director::Config {
+            enabled: true,
+            provider: "anthropic".into(),
+            endpoint: url,
+            api_key: "sk-test".into(),
+            model: "claude-haiku-4-5".into(),
+            daily_limit_cents: 10,
+            global_limit_cents: 20,
+        },
+    )
+    .unwrap();
+    let got = director::postcard_text(&s.app, id, "Pisa").await.unwrap().unwrap();
+    assert_eq!(got, "Sunny view from Pisa tower!");
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+}

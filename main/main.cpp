@@ -265,6 +265,8 @@ static void hub_tick() {
       if (apply_made(g, m)) { set_blob("made", &g.made, sizeof g.made); g.made_dirty = false; }
     } else if (m.kind == HubMsg::Place) {
       if (apply_place(g, m)) set_blob("cplace", &g.custom_place, sizeof g.custom_place);
+    } else if (m.kind == HubMsg::Card) {
+      apply_card(g, m);
     } else if (m.kind == HubMsg::Load) {
       static Game was;
       was = g;

@@ -203,6 +203,7 @@ struct Game {
   MadeThing made;                 // Sprint 15: active Maker item (persisted in NVS "made")
   bool made_dirty = false;
   CustomPlace custom_place;       // Sprint 20: latest AI place (persisted in NVS "cplace")
+  char card_note[49] = {};        // S5.6: optional written postcard caption from Brain/Hub
   place::State walk;              // Sprint 18: walking in Paris, Rome, Pisa
   cave::State cave;               // Sprint 19: daily procedural cave
   uint16_t place_finds = 0;       // 3 bits per walkable place (saved in V12)

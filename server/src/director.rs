@@ -229,6 +229,50 @@ pub async fn ask(app: &App, home_id: i64, event: &str) -> Res<Option<Directive>>
     Ok(Some(dir))
 }
 
+/// S5.6: Optional AI-written postcard caption (max 1 call per trip, off by default, obeys daily limit).
+pub async fn postcard_text(app: &App, home_id: i64, place: &str) -> Res<Option<String>> {
+    let cfg = load(app)?;
+    if !cfg.enabled || cfg.endpoint.trim().is_empty() {
+        return Ok(None);
+    }
+    let day = app.local(now()).format("%Y-%m-%d").to_string();
+    if at_limit(app, &cfg, home_id, &day)? {
+        return Ok(None);
+    }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(4)).build()?;
+    let prompt = format!("Write a cheerful 1-line virtual pet postcard from {place} (<=48 plain ASCII chars, no quotes).");
+    let mut req = client.post(&cfg.endpoint);
+    if cfg.provider == "anthropic" {
+        if !cfg.api_key.is_empty() {
+            req = req.header("x-api-key", &cfg.api_key).header("anthropic-version", "2023-06-01");
+        }
+    } else if !cfg.api_key.is_empty() {
+        req = req.bearer_auth(&cfg.api_key);
+    }
+    let resp = req
+        .json(&json!({"model": cfg.model, "max_tokens": 40, "messages": [{"role": "user", "content": prompt}]}))
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Err(format!("postcard HTTP {}", resp.status().as_u16()).into());
+    }
+    let body: Value = resp.json().await?;
+    let in_tok = body["usage"]["input_tokens"].as_u64().or_else(|| body["usage"]["prompt_tokens"].as_u64()).unwrap_or(80);
+    let out_tok = body["usage"]["output_tokens"].as_u64().or_else(|| body["usage"]["completion_tokens"].as_u64()).unwrap_or(20);
+    record_cost(app, home_id, &day, in_tok, out_tok, cost_microcents(&cfg.model, in_tok, out_tok))?;
+    let raw = body["content"][0]["text"]
+        .as_str()
+        .or_else(|| body["choices"][0]["message"]["content"].as_str())
+        .or_else(|| body["text"].as_str())
+        .unwrap_or("");
+    let clean: String = raw.chars().filter(|c| c.is_ascii() && !c.is_control() && *c != '"').take(48).collect::<String>().trim().into();
+    if clean.is_empty() {
+        return Ok(None);
+    }
+    app.push(home_id, Push::Send(json!({"type": "card", "text": clean}).to_string()));
+    Ok(Some(clean))
+}
+
 fn render_page(app: &App, said: &str) -> Html<String> {
     let cfg = load(app).unwrap_or_default();
     let day = app.local(now()).format("%Y-%m-%d").to_string();
