@@ -60,3 +60,41 @@ Power power_policy(int battery, bool on_usb, float idle_sec) {
   else if (battery >= 15) sleep_sec = 30 + (battery - 15) * (600 - 30) / 35;  // proportional 15..50%
   return {dim, fps, sleep_sec};
 }
+
+MicEvent mic_detect(Mic &m, const short *pcm, int count, float dt) {
+  if (m.cool > 0.f) m.cool = std::max(0.f, m.cool - dt);
+  if (!pcm || count <= 0) return MicEvent::None;
+  long mean = 0;
+  for (int i = 0; i < count; i++) mean += pcm[i];
+  mean /= count;
+  long sum_abs = 0;
+  int peak = 0;
+  for (int i = 0; i < count; i++) {
+    const int v = std::abs(int(pcm[i]) - int(mean));
+    sum_abs += v;
+    if (v > peak) peak = v;
+  }
+  const float level = float(sum_abs) / float(count);
+  const float floor_lvl = std::max(250.f, m.avg);
+  m.avg += (level - m.avg) * std::min(1.f, dt * 1.5f);
+  if (m.cool > 0.f) return MicEvent::None;
+
+  // Sharp impulse (high crest factor) -> Clap
+  if (peak > 4500 && float(peak) > level * 2.8f && float(peak) > floor_lvl * 5.f) {
+    m.blow_s = 0.f;
+    m.cool = 0.8f;
+    return MicEvent::Clap;
+  }
+  // Sustained breath/wind noise -> Blow
+  if (level > std::max(1400.f, floor_lvl * 2.2f) && float(peak) <= level * 3.2f) {
+    m.blow_s += dt;
+    if (m.blow_s >= 0.25f) {
+      m.blow_s = 0.f;
+      m.cool = 1.0f;
+      return MicEvent::Blow;
+    }
+  } else {
+    m.blow_s = std::max(0.f, m.blow_s - dt * 2.f);
+  }
+  return MicEvent::None;
+}

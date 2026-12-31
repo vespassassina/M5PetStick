@@ -26,3 +26,8 @@ bool audible(float since);
 // Battery-adaptive screen & sleep policy (USB vs battery >50%, 15..50%, <15%).
 struct Power { bool dim; int fps; int sleep_sec; };
 Power power_policy(int battery, bool on_usb, float idle_sec);
+
+// Blow & clap detector from short 16-bit PCM blocks (M5StickC Plus2 PDM mic).
+struct Mic { float avg = 400.f; float blow_s = 0.f; float cool = 0.f; };
+enum class MicEvent : unsigned char { None, Clap, Blow };
+MicEvent mic_detect(Mic &m, const short *pcm, int count, float dt);

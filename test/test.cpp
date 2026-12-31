@@ -2066,6 +2066,27 @@ static void growth_rate_and_rng() {  // 1 human day = 3 pet months (4 human days
   CHECK(m.talking && pic(m) != no_mic);
   update(m, day, 0.05f);  // release -> Push-to-Talk OFF
   CHECK(!m.talking);
+  // Real PDM mic detector (blow & clap) + stick-to-stick visits (HubMsg::Visit)
+  Mic mic;
+  int16_t quiet[128] = {};
+  CHECK(mic_detect(mic, quiet, 128, 0.05f) == MicEvent::None);
+  int16_t clap_pcm[128] = {}; clap_pcm[20] = 12000; clap_pcm[21] = -9000;
+  CHECK(mic_detect(mic, clap_pcm, 128, 0.05f) == MicEvent::Clap);
+  // Wait out cooldown, then sustained blow
+  for (int i = 0; i < 20; i++) mic_detect(mic, quiet, 128, 0.05f);
+  int16_t blow_pcm[128];
+  for (int i = 0; i < 128; i++) blow_pcm[i] = int16_t((i & 1) ? 2600 : -2600);
+  MicEvent be = MicEvent::None;
+  for (int i = 0; i < 8 && be == MicEvent::None; i++) be = mic_detect(mic, blow_pcm, 128, 0.05f);
+  CHECK(be == MicEvent::Blow);
+  // Stick-to-stick visit: another real stick's pet arrives on screen
+  HubMsg vm;
+  const char *vjson = R"({"type":"visit","kin":9,"name":"Mochi"})";
+  CHECK(read_hub(vjson, strlen(vjson), vm) && vm.kind == HubMsg::Visit && vm.visit_kin == 9);
+  Game host = island();
+  CHECK(apply_visit(host, vm) && host.guest > 0 && host.who == 9 && !strcmp(host.says, "Mochi"));
+  const char *vbad = R"({"type":"visit","kin":99,"name":"Bad"})";
+  CHECK(!read_hub(vbad, strlen(vbad), vm));
 }
 int main() {
   claude(); colleague();

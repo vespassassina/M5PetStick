@@ -17,4 +17,5 @@ bool usb_line();                    // the USB chip holds our RX line up; withou
 int battery_mv();                   // 0 = unknown
 void tone_on(int hz);
 void tone_off();
+int mic_read(int16_t *buf, int max_samples);  // M5StickC Plus2 SPM1423 PDM mic (0 if unavailable)
 void light_sleep(int ms);           // or until a button goes down

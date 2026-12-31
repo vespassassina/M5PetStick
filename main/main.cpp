@@ -269,6 +269,8 @@ static void hub_tick() {
       apply_card(g, m);
     } else if (m.kind == HubMsg::Control) {
       apply_ctrl(g, m);
+    } else if (m.kind == HubMsg::Visit) {
+      apply_visit(g, m);
     } else if (m.kind == HubMsg::Load) {
       static Game was;
       was = g;
@@ -530,8 +532,18 @@ extern "C" void app_main() {
     const bool c = pressed(PIN_C);
     float a[3];
     in.shake = false;
+    in.clap = false;
+    in.blow = false;
     in.tilt = 0;
     in.steps = 0;
+    static Mic mic;
+    static int16_t pcm[128];
+    const int got_pcm = mic_read(pcm, 128);
+    if (got_pcm > 0) {
+      const MicEvent me = mic_detect(mic, pcm, got_pcm, dt);
+      in.clap = me == MicEvent::Clap;
+      in.blow = me == MicEvent::Blow;
+    }
     bool moved = false;
     if (motion(a)) {
       in.shake = now - woke > 1500000 && std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) > 2.0f;

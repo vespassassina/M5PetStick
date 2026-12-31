@@ -1,5 +1,13 @@
 # Decisions
 
+- 2026-12-31: Hardware PDM mic driver for Blow & Clap + Visits between two
+  sticks: added pure-C++ `mic_detect()` in `core/sense.h/.cpp` (distinguishes
+  sharp clap impulses from sustained wind blows with ambient floor tracking and
+  cooldown) wired to M5StickC Plus2's SPM1423 PDM mic (`GPIO0`/`GPIO34`,
+  `esp_driver_i2s`) in `main/board.cpp` + `main/main.cpp`. Added stick-to-stick
+  visits via Hub (`HubMsg::Visit` + `apply_visit()` in `core/hub.h/.cpp`,
+  `kin` in `pet_json()`, and `POST /h/<slug>/visit_stick` in `server/src/system.rs`).
+
 - 2026-12-31: Pet-published mini-website (`/p/<slug>/site`), blow & clap mic
   reactions (`Input::clap`, `Input::blow`), and Push-to-Talk hold (`A`+`B` for
   0.6 s with pulsing `MIC` HUD indicator, no wake word) added across `core/`
