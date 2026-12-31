@@ -158,6 +158,18 @@ fn heard(app: &App, id: i64, turn: &mut Turn, m: &Value) -> Res<Vec<Value>> {
         "loaded" => {
             home.log(if m["ok"] == true { "a save was put back" } else { "the stick would not take the save: try another" });
         }
+        "voice" => {
+            // Sprint 35: Push-to-Talk 8 kHz IMA-ADPCM voice frame from stick
+            let hex = m["hex"].as_str().unwrap_or("");
+            if !hex.is_empty() && hex.len() <= 32_768 && hex.len() % 2 == 0 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                let bytes = hex.len() / 2;
+                let rate = number(&m["rate"]).clamp(4000, 16000);
+                let ms = (bytes as i64 * 2 * 1000) / rate;
+                home.add_news(now(), 0, "voice", &format!("Voice note ({ms} ms)"), "", 0, "")?;
+                agent::tell(app, id, "pet_voice", 0);
+                out.push(json!({ "type": "mail", "text": "Heard you! Let's play!" }));
+            }
+        }
         "was_set" => home.set("set", None)?,
         "ack" => agent::ack(app, id, &word(&m["id"], 48)),
         "talk" => agent::talk(app, id, &word(&m["state"], 16), &word(&m["text"], 200)),

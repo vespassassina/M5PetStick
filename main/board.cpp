@@ -32,6 +32,8 @@
 #define PIN_LCD_RST GPIO_NUM_33
 #define PIN_I2C_SDA GPIO_NUM_8
 #define PIN_I2C_SCL GPIO_NUM_9
+#define PIN_GROVE_SDA GPIO_NUM_2
+#define PIN_GROVE_SCL GPIO_NUM_1
 #define PIN_MIC_CLK GPIO_NUM_43
 #define PIN_MIC_DATA GPIO_NUM_46
 #else
@@ -47,6 +49,8 @@
 #define PIN_LCD_RST GPIO_NUM_12
 #define PIN_I2C_SDA GPIO_NUM_21
 #define PIN_I2C_SCL GPIO_NUM_22
+#define PIN_GROVE_SDA GPIO_NUM_32
+#define PIN_GROVE_SCL GPIO_NUM_33
 #define PIN_MIC_CLK GPIO_NUM_0
 #define PIN_MIC_DATA GPIO_NUM_34
 #endif
@@ -54,6 +58,8 @@
 static SemaphoreHandle_t sent;
 static esp_lcd_panel_handle_t panel;
 static i2c_master_dev_handle_t imu, rtc;
+static i2c_master_bus_handle_t grove_bus = nullptr;
+static i2c_master_dev_handle_t grove_sht = nullptr, grove_nfc = nullptr;
 static adc_oneshot_unit_handle_t adc;
 static adc_cali_handle_t cali;
 static i2s_chan_handle_t mic_rx = nullptr;
@@ -269,6 +275,54 @@ void ir_send_nec(uint32_t frame) {
   ir_mark(560);
 }
 
+static void grove_init() {
+  i2c_master_bus_config_t bus = {};
+  bus.i2c_port = I2C_NUM_1;
+  bus.sda_io_num = PIN_GROVE_SDA;
+  bus.scl_io_num = PIN_GROVE_SCL;
+  bus.clk_source = I2C_CLK_SRC_DEFAULT;
+  bus.flags.enable_internal_pullup = true;
+  if (i2c_new_master_bus(&bus, &grove_bus) != ESP_OK) { grove_bus = nullptr; return; }
+  i2c_device_config_t dev = {};
+  dev.scl_speed_hz = 100000;
+  if (i2c_master_probe(grove_bus, 0x44, 20) == ESP_OK) {  // SHT30 / SHT40 (ENV III / IV)
+    dev.device_address = 0x44;
+    i2c_master_bus_add_device(grove_bus, &dev, &grove_sht);
+  }
+  if (i2c_master_probe(grove_bus, 0x28, 20) == ESP_OK) {  // MFRC522 / WS1850S (M5Stack RFID2)
+    dev.device_address = 0x28;
+    i2c_master_bus_add_device(grove_bus, &dev, &grove_nfc);
+  }
+}
+
+bool grove_env_read(float &temp_c, float &hum_pct, float &hpa) {
+  if (!grove_sht) return false;
+  const uint8_t cmd[2] = {0x2C, 0x06};  // SHT30 single-shot high repeatability
+  uint8_t r[6] = {};
+  if (i2c_master_transmit(grove_sht, cmd, 2, 30) != ESP_OK) return false;
+  esp_rom_delay_us(15000);
+  if (i2c_master_receive(grove_sht, r, 6, 30) != ESP_OK) return false;
+  const uint16_t rt = (uint16_t(r[0]) << 8) | r[1];
+  const uint16_t rh = (uint16_t(r[3]) << 8) | r[4];
+  temp_c = -45.f + 175.f * float(rt) / 65535.f;
+  hum_pct = 100.f * float(rh) / 65535.f;
+  hpa = 1013.f;
+  return true;
+}
+
+int grove_nfc_poll(uint8_t uid[10]) {
+  if (!grove_nfc || !uid) return 0;
+  // Lightweight MFRC522 FIFO level check (0 if no card present)
+  const uint8_t reg = 0x0A;
+  uint8_t lvl = 0;
+  if (i2c_master_transmit_receive(grove_nfc, &reg, 1, &lvl, 1, 10) != ESP_OK) return 0;
+  lvl &= 0x7F;
+  if (lvl < 4 || lvl > 10) return 0;
+  const uint8_t fifo = 0x09;
+  if (i2c_master_transmit_receive(grove_nfc, &fifo, 1, uid, lvl, 10) != ESP_OK) return 0;
+  return int(lvl);
+}
+
 bool pressed(gpio_num_t pin) {
   if (gpio_get_level(pin)) return false;
   esp_rom_delay_us(200);  // B's pin dips by itself now and then
@@ -300,6 +354,7 @@ void board_init() {
   for (auto p : {PIN_A, PIN_B, PIN_C}) gpio_set_direction(p, GPIO_MODE_INPUT);  // the board has pull-ups
   screen_init();
   i2c_init();
+  grove_init();
   battery_init();
   mic_init();
   pwm(LEDC_TIMER_0, LEDC_CHANNEL_0, PIN_BUZZ, 1000);

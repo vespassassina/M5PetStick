@@ -27,6 +27,10 @@
 #include "sense.h"
 #include "voice.h"
 #include "addons.h"
+#include "beam.h"
+#include "radar.h"
+#include "voice_stream.h"
+#include "radio.h"
 #include "web.h"
 
 static const char *TAG = "stick";
@@ -571,14 +575,40 @@ extern "C" void app_main() {
     static Beat beat;
     static FaceDown fdown;
     static Flick flick;
+    static BeamGuard bguard;
+    static NfcLog nfc_log;
+    static float prev_hpa = 0.f;
+    static AdpcmState ptt_enc;
+    static uint8_t *ptt_buf = nullptr;
+    static constexpr size_t PTT_CAP = 2048;
+    static size_t ptt_len = 0;
     static int16_t pcm[128];
     const int got_pcm = mic_read(pcm, 128);
     if (got_pcm > 0) {
-      const MicEvent me = mic_detect(mic, pcm, got_pcm, dt);
-      in.clap = me == MicEvent::Clap;
-      in.blow = me == MicEvent::Blow;
-      in.beat_bpm = beat_detect(beat, pcm, got_pcm, dt);
+      if (g.talking) {
+        if (!ptt_buf) ptt_buf = (uint8_t *)heap_caps_malloc(PTT_CAP, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        // Sprint 35: decimate 16 kHz -> 8 kHz and encode 4:1 IMA-ADPCM while A+B Push-to-Talk is held
+        if (ptt_buf) {
+          int16_t half[64];
+          int nh = 0;
+          for (int i = 0; i < got_pcm && nh < 64; i += 2) half[nh++] = pcm[i];
+          ptt_len += adpcm_encode(ptt_enc, half, nh, ptt_buf + ptt_len, PTT_CAP - ptt_len);
+        }
+      } else {
+        if (ptt_len > 0) {
+          ptt_enc = AdpcmState{};
+          ptt_len = 0;
+        }
+        const MicEvent me = mic_detect(mic, pcm, got_pcm, dt);
+        in.clap = me == MicEvent::Clap;
+        in.blow = me == MicEvent::Blow;
+        in.beat_bpm = beat_detect(beat, pcm, got_pcm, dt);
+      }
     }
+    BeamPacket bp{};
+    if (radio_beam_poll(bp)) beam_apply(g, bguard, bp);
+    uint8_t nfc_uid[10];
+    if (const int ulen = grove_nfc_poll(nfc_uid); ulen > 0) apply_nfc_tap(g, nfc_log, nfc_uid, ulen, today(g, in));
     bool moved = false;
     if (motion(a)) {
       in.face_down = face_down(fdown, a[0], a[1], a[2], dt);
@@ -598,6 +628,12 @@ extern "C" void app_main() {
     if (g.screen == Screen::Setup || g.casts > 0 || strummed) active = now;  // stays lit while he fishes or you hear him play
     if (now - minute > 60 * SEC) {
       read_battery(false);
+      EnvReading env{};
+      if (grove_env_read(env.temp_c, env.hum_pct, env.hpa)) {
+        env.valid = true;
+        apply_env(g, env, prev_hpa);
+        prev_hpa = env.hpa;
+      }
       ESP_LOGI(TAG, "slowest picture %d us", slowest);
       slowest = 0;
       minute = now;

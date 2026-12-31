@@ -25,4 +25,6 @@ void tone_on(int hz);
 void tone_off();
 int mic_read(int16_t *buf, int max_samples);  // M5StickC Plus2 SPM1423 PDM mic (0 if unavailable)
 void ir_send_nec(uint32_t frame);             // Sprint 32.1: GPIO19 38 kHz NEC IR emitter
+bool grove_env_read(float &temp_c, float &hum_pct, float &hpa);  // Sprint 34: Grove I2C ENV III/IV (false if absent)
+int grove_nfc_poll(uint8_t uid[10]);                             // Sprint 34: Grove I2C RFID/NFC UID len (0 if absent)
 void light_sleep(int ms);           // or until a button goes down

@@ -16,6 +16,7 @@
 #include "../core/radar.h"
 #include "../core/addons.h"
 #include "../core/cardputer.h"
+#include "../core/voice_stream.h"
 #include "../core/inner.h"
 #include "../core/web.h"
 #include "../core/outside.h"
@@ -2437,6 +2438,26 @@ static void sprint33_cardputer_adv() {
   transfer_rx_chunk(bad, pkt0, n0);
   CHECK(!transfer_rx_finish(bad, out_save, SAVE_SIZE, ack_token));
 }
+static void sprint35_voice_stream() {
+  // IMA-ADPCM 4:1 encode/decode roundtrip on a 440 Hz sine wave at 8 kHz
+  int16_t src[160], dst[160] = {};
+  for (int i = 0; i < 160; i++) src[i] = int16_t(12000.f * std::sin(2.f * 3.14159f * 440.f * i / 8000.f));
+  AdpcmState enc, dec;
+  uint8_t packed[80] = {};
+  const size_t nbytes = adpcm_encode(enc, src, 160, packed, sizeof packed);
+  CHECK(nbytes == 80);
+  const int nsamp = adpcm_decode(dec, packed, nbytes, dst, 160);
+  CHECK(nsamp == 160);
+  long err = 0;
+  for (int i = 10; i < 160; i++) err += std::abs(int(src[i]) - int(dst[i]));
+  CHECK(err / 150 < 1500);  // faithful 4-bit ADPCM reconstruction
+
+  // JSON frame encoding + strict size cap
+  char js[512] = {};
+  const int jlen = voice_frame_json(packed, nbytes, 8000, js, sizeof js);
+  CHECK(jlen > 40 && strstr(js, "\"type\":\"voice\"") && strstr(js, "\"rate\":8000") && strstr(js, "\"hex\":\""));
+  CHECK(voice_frame_json(packed, nbytes, 8000, js, 20) == 0);  // buffer too small -> safely rejected
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2447,6 +2468,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream();
   puts("all tests passed");
 }
