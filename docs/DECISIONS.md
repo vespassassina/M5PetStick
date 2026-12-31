@@ -1,5 +1,9 @@
 # Decisions
 
+- 2026-12-31: Parked PetGram community gallery spec in `docs/specs/petgram.md`
+  and `docs/PLAN.md` (`## Later`), comparing GitHub Pages + Actions vs.
+  Cloudflare Workers + R2 + Pages (recommended when built).
+
 - 2026-12-31: 72 activities, standalone Hub + Level 5 AgentChan (Push-to-Talk &
   Control), and AI novel surprises: expanded `core/activity.h/.cpp` to 72
   activities (VIP encounters, concerts/records, tech/maker/PC/websites/quantum

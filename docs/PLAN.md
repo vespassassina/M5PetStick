@@ -97,7 +97,7 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 Suggested order: 13, 24, 21, 22, 10, 16, 14, 23, 17, 15, 18, 19, 20.
 
 ## Later
-Blow and clap, visits between two sticks.
+Blow and clap, visits between two sticks, [PetGram community photo gallery](specs/petgram.md).
 
 ## Risks
 | Risk | Answer |
