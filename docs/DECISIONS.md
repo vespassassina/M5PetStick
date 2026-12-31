@@ -1,5 +1,10 @@
 # Decisions
 
+- 2026-12-31: Pet-published mini-website (`/p/<slug>/site`), blow & clap mic
+  reactions (`Input::clap`, `Input::blow`), and Push-to-Talk hold (`A`+`B` for
+  0.6 s with pulsing `MIC` HUD indicator, no wake word) added across `core/`
+  and `server/src/life.rs`.
+
 - 2026-12-31: Parked PetGram community gallery spec in `docs/specs/petgram.md`
   and `docs/PLAN.md` (`## Later`), comparing GitHub Pages + Actions vs.
   Cloudflare Workers + R2 + Pages (recommended when built).
