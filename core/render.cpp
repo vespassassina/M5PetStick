@@ -5,6 +5,7 @@
 #include "qr.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <utility>
 #include <cstdlib>
 
@@ -263,6 +264,14 @@ void text(Canvas &c, const char *s, int x, int y, uint16_t col) {
     for (int k = 0; k < 5; k++)
       for (int d = 0; d < 8; d++)
         if (FONT[*s - 32][k] >> d & 1) c.rect(x + k * 2, y + d * 2, 2, 2, col);
+  }
+}
+static void small_text(Canvas &c, const char *s, int x, int y, uint16_t col, int max_chars) {
+  for (int i = 0; *s && i < max_chars; s++, i++, x += 6) {
+    if (*s < 32 || *s > 126) continue;
+    for (int k = 0; k < 5; k++)
+      for (int d = 0; d < 8; d++)
+        if (FONT[*s - 32][k] >> d & 1) c.rect(x + k, y + d, 1, 1, col);
   }
 }
 void mail_face(Canvas &c, const Game &g, const Input &in) {
@@ -1110,6 +1119,11 @@ void postcard(Canvas &c, const Game &g) {  // what he brought back
   if (city >= 0) souvenir(c, city, 152, 107);
   else find(c, g.card - 1, 152, 107);
   c.zoom = 1;
+  if (g.card_note[0]) {  // S5.6: written postcard caption from Brain/Hub
+    c.rect(L + 4, T + Q - 26, P - 12, 18, C(0xfff4d6));
+    small_text(c, g.card_note, L + 7, T + Q - 24, INK, 24);
+    if (strlen(g.card_note) > 24) small_text(c, g.card_note + 24, L + 7, T + Q - 16, INK, 24);
+  }
   c.x0 = c.y0 = 0; c.x1 = W; c.y1 = H;
   if (gold_frame) {
     sparkle(c, L, T);

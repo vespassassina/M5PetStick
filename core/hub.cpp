@@ -185,6 +185,7 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     if (!strcmp(k, "acc")) { if (!whole(s, pacc)) return false; m.place_acc = uint16_t(pacc); return true; }
     if (!strcmp(k, "by")) { if (!whole(s, pby) || pby > 1) { bad_act = true; return false; } m.place_by = uint8_t(pby); return true; }
     if (!strcmp(k, "name")) return s.text(m.place_name, sizeof m.place_name, cut);
+    if (!strcmp(k, "text")) return s.text(m.card_text, sizeof m.card_text, cut);
     if (!strcmp(k, "px")) {
       if (!s.eat('"')) return false;
       size_t c = 0;
@@ -247,8 +248,17 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     m.kind = HubMsg::Made;
   } else if (!strcmp(type, "place") && has_seed && m.place_seed != 0) {
     m.kind = HubMsg::Place;
+  } else if (!strcmp(type, "card") && m.card_text[0]) {
+    m.kind = HubMsg::Card;
   }
   return m.kind != HubMsg::Other;
+}
+
+bool apply_card(Game &g, const HubMsg &m) {
+  if (m.kind != HubMsg::Card || !m.card_text[0]) return false;
+  strncpy(g.card_note, m.card_text, sizeof(g.card_note) - 1);
+  g.card_note[sizeof(g.card_note) - 1] = 0;
+  return true;
 }
 
 bool apply_place(Game &g, const HubMsg &m) {

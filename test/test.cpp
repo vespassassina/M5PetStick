@@ -1992,6 +1992,17 @@ static void ai_place() {  // Sprint 20: AI place goes through cave::solvable() c
   const char *bad_by = R"({"type":"place","seed":5,"wall":100,"floor":50,"acc":200,"by":9,"name":"Nowhere"})";
   CHECK(!read_hub(bad_by, strlen(bad_by), m));
 }
+static void written_postcard() {  // S5.6: Brain/Hub written postcard caption renders visibly on postcard
+  Game g = island(); g.card = FINDS + 1;
+  auto plain = pic(g);
+  HubMsg m;
+  const char *msg = R"({"type":"card","text":"Sunny view from Paris!"})";
+  CHECK(read_hub(msg, strlen(msg), m) && m.kind == HubMsg::Card && !strcmp(m.card_text, "Sunny view from Paris!"));
+  CHECK(apply_card(g, m) && !strcmp(g.card_note, "Sunny view from Paris!"));
+  CHECK(pic(g) != plain);  // caption strip visibly drawn on postcard
+  const char *empty = R"({"type":"card","text":""})";
+  CHECK(!read_hub(empty, strlen(empty), m));
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2002,6 +2013,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard();
   puts("all tests passed");
 }

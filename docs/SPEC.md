@@ -78,7 +78,7 @@ Not confirmed on the device: tilt direction, sound.
 - S5.4 Six moments go to the brain: hatched, grew, sailed, returned, found, misses you. Nothing else leaves the stick. They go over the desk's own line as `{"type":"event","event":"pet_grew","data":{"ago":13}}`, one of each kind waiting at most, lost when the stick is switched off.
 - S5.4a "Misses you": untouched for 24 h, on USB, awake and at home. Once per absence.
 - S5.5 StackChan visits: the message `/stackchan` invites it. The robot stands beside him for a minute, his company and fun get better. It waits until he is awake and free. The real one reacts through an event rule.
-- S5.6 The brain may write the postcard text. One model call per trip at most, off by default, cost shown first. **Not built:** it needs a change in AgentChan and paid calls.
+- S5.6 The brain may write the postcard text. One model call per trip at most, off by default, cost shown first. Built via Hub Brain (`director::postcard_text`) and `HubMsg::Card`.
 - S5.7 Brain gone, wrong token, garbage or a 1 MB message: the pet plays on.
 - S5.8 On USB it stays connected. On battery it connects when picked up, for 20 s at most.
 - S5.9 On USB, mail, a visit or his return lights the screen for 20 s, as if picked up. Never at his bedtime, nor in the first hour of a nap.

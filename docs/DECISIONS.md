@@ -1,5 +1,11 @@
 # Decisions
 
+- 2026-12-31: Written postcards (S5.6): added `director::postcard_text()` in
+  `server/src/director.rs` (off by default, obeys daily cost limit, max 1 call
+  per trip, sanitizes to <= 48 plain ASCII chars) pushing `{"type":"card","text":"..."}`
+  to the stick. Added `HubMsg::Card` and `apply_card()` in `core/hub.h/.cpp`
+  and a 2-line caption strip in `core/render.cpp` `postcard()`.
+
 - 2026-12-31: Places by AI (Sprint 20): extended `server/src/maker.rs` with the
   4th Maker kind (`Place`, max 8 per pet in `made_places`) generating 3 themed
   destinations (plane or boat, 32-bit cave seed, RGB565 wall/floor/accent
