@@ -14,6 +14,7 @@
 #include "../core/voice.h"
 #include "../core/beam.h"
 #include "../core/radar.h"
+#include "../core/addons.h"
 #include "../core/inner.h"
 #include "../core/web.h"
 #include "../core/outside.h"
@@ -2352,6 +2353,34 @@ static void sprint31_beam_streetpass_radar() {
   const uint32_t third_aps[3] = {0xAAAA, 0xBBBB, 0xCCCC};
   CHECK(!radar_scan(host, tr, third_aps, 3, 26000, 1));  // daily cap (2/day) blocks 3rd
 }
+static void sprint32_ir_grove() {
+  // 32.1 IR Magic Wand & NEC frame encoding
+  const uint32_t f = nec_frame(0x00, 0x0D);  // standard NEC Mute
+  CHECK((f & 0xFF) == 0x00 && ((f >> 8) & 0xFF) == 0xFF && ((f >> 16) & 0xFF) == 0x0D && ((f >> 24) & 0xFF) == 0xF2);
+  Game g = island(); g.fun = 50;
+  trigger_wand(g);
+  CHECK(g.ir_fire && g.wand_t > 1.f && !strcmp(g.says, "zap!"));
+
+  // 32.2 Grove ENV III/IV room reactions
+  EnvReading e{15.5f, 45.f, 1012.f, true};
+  CHECK(apply_env(g, e, 1012.f) == RoomFeel::Chilly);
+  e.temp_c = 30.2f;
+  CHECK(apply_env(g, e, 1012.f) == RoomFeel::Hot);
+  e.temp_c = 22.0f; e.hpa = 1005.f;
+  CHECK(apply_env(g, e, 1012.f) == RoomFeel::StormComing);
+  CHECK(apply_env(g, e, 1006.f) == RoomFeel::Cozy);
+
+  // 32.2 Grove RFID/NFC Amiibo-style cards (deterministic + 1/day per UID cooldown)
+  NfcLog nlog;
+  const uint8_t uid1[4] = {0x04, 0xA1, 0xB2, 0xC3};
+  const uint8_t uid2[7] = {0x04, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  const NfcGift r1 = apply_nfc_tap(g, nlog, uid1, 4, 10);
+  CHECK(r1 != NfcGift::None);
+  CHECK(apply_nfc_tap(g, nlog, uid1, 4, 10) == NfcGift::None);  // same day blocked
+  CHECK(apply_nfc_tap(g, nlog, uid1, 4, 11) == r1);             // next day deterministic!
+  CHECK(apply_nfc_tap(g, nlog, uid2, 7, 10) != NfcGift::None);  // different card works same day
+  CHECK(apply_nfc_tap(g, nlog, nullptr, 0, 10) == NfcGift::None);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2362,6 +2391,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove();
   puts("all tests passed");
 }

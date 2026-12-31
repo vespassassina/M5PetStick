@@ -243,6 +243,8 @@ struct Game {
   int8_t last_sky = -1;
   float rainbow_t = 0.f, star_t = 0.f, star_x = 0.f;
   bool moon_spirit = false;
+  bool ir_fire = false;     // Sprint 32.1: transient trigger for GPIO19 IR Magic Wand
+  float wand_t = 0.f;       // Sprint 32.1: wand sparkle animation timer
   uint8_t turn = 0;                    // whose turn it is among the tunes of one feeling
   float slide = 0;  // px/s, downhill
   int pulls = 0;    // of three, to land the fish

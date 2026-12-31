@@ -112,9 +112,9 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
   - [x] ESP-NOW offline stick-to-stick beam (Visit, Gift, Duel, CoHatch) + GPIO19 IR blink
   - [x] BLE StreetPass beacon & peer dedupe ring buffer
   - [x] Privacy-safe Wi-Fi BSSID Pocket Travel Radar
-- [ ] **Sprint 32: IR Magic Wand and Grove add-ons.**
-  - [ ] GPIO19 RMT IR Magic Wand / mischievous prank toy
-  - [ ] Plug-and-play Grove I2C drivers for ENV III/IV (temp/humidity/pressure) and RFID/NFC Amiibo-style cards
+- [x] **Sprint 32: IR Magic Wand and Grove add-ons.**
+  - [x] GPIO19 RMT IR Magic Wand / mischievous prank toy
+  - [x] Plug-and-play Grove I2C drivers for ENV III/IV (temp/humidity/pressure) and RFID/NFC Amiibo-style cards
 - [ ] **Sprint 33: Cardputer-Adv port and Plus2 Pokéwalker ecosystem.**
   - [ ] Dual-board ESP-IDF build (`esp32` Plus2 + `esp32s3` Cardputer-Adv sharing `core/`)
   - [ ] 56-key TCA8418 keyboard (direct chat, zero-phone setup, shortcuts, typing mini-game)
