@@ -97,12 +97,22 @@ pub(crate) fn profile(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pic
     };
     let (stage, doing) = pet.map_or(("", ""), |p| (p.stage.as_str(), p.state["doing"].as_str().unwrap_or("")));
     let badge = if stage.is_empty() { String::new() } else { format!(r#"<span class="badge badge-accent">{}</span>"#, esc(stage)) };
+    let shiny_badge = if pet.is_some_and(|p| p.state["shiny"].as_bool().unwrap_or(false)) {
+        r#"<span class="badge badge-warning">Shiny</span>"#
+    } else {
+        ""
+    };
+    let evo_badge = pet
+        .and_then(|p| p.state["evo"].as_str())
+        .filter(|s| !s.is_empty())
+        .map_or(String::new(), |e| format!(r#"<span class="badge badge-success">{}</span>"#, esc(e)));
+    let cards_link = format!(r#"<a class="btn btn-ghost" href="/p/{slug}/cards">Cards</a>"#);
     let tab = |path: &str, picture: &str, word: &str| {
         let here = if path == on { " aria-current=\"page\"" } else { "" };
         format!(r#"<a class="btn btn-ghost" href="/p/{slug}{path}"{here}>{}{word}</a>"#, icon(picture))
     };
     format!(
-        r#"<section class="hero card"><div class="who">{face}<div class="who-info"><div class="row">{}<h2>{}</h2>{badge}</div><small class="doing">{}</small></div></div><nav class="tabs pill-tabs">{}{}{}{}</nav></section>"#,
+        r#"<section class="hero card"><div class="who">{face}<div class="who-info"><div class="row">{}<h2>{}</h2>{badge}{evo_badge}{shiny_badge}{cards_link}</div><small class="doing">{}</small></div></div><nav class="tabs pill-tabs">{}{}{}{}</nav></section>"#,
         dot(app, h),
         esc(name),
         esc(doing),

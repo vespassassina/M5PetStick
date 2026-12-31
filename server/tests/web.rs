@@ -131,3 +131,28 @@ async fn renaming_a_pet_sticks_across_reconnects() {
     let page = reqwest::get(s.url("/p/pip")).await.unwrap().text().await.unwrap();
     assert!(page.contains("Mochi Star"), "renamed pet name should appear on his page");
 }
+
+#[tokio::test]
+async fn encounter_cards_and_svg_download() {
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    let mut p = pet("pip");
+    p["shiny"] = serde_json::json!(true);
+    p["evo"] = serde_json::json!("Professor");
+    p["critters"] = serde_json::json!(0b101);
+    say(&mut ws, p).await;
+    assert_eq!(next(&mut ws).await["type"], "want");
+    news(&mut ws, 1, "pet_wed", "Got married!").await;
+
+    let page = reqwest::get(s.url("/p/pip")).await.unwrap().text().await.unwrap();
+    assert!(page.contains("Shiny") && page.contains("Professor") && page.contains("Critter Dex"));
+
+    let cards = reqwest::get(s.url("/p/pip/cards")).await.unwrap().text().await.unwrap();
+    assert!(cards.contains("Shiny Hatch") && cards.contains("Professor Evolution") && cards.contains("Wedding Day"));
+
+    let svg = reqwest::get(s.url("/p/pip/card/0.svg")).await.unwrap();
+    assert_eq!(svg.headers()["content-type"], "image/svg+xml; charset=utf-8");
+    let body = svg.text().await.unwrap();
+    assert!(body.contains("<svg") && body.contains("LEGENDARY") && body.contains("Shiny Hatch"));
+}

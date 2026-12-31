@@ -1,5 +1,6 @@
 pub mod agent;
 mod app;
+pub mod cards;
 pub mod channels;
 pub mod director;
 pub mod discover;
@@ -35,6 +36,8 @@ pub fn router(app: App) -> Router {
         .route("/p/{slug}/pics", get(pages::pictures))
         .route("/p/{slug}/tree", get(tree::page))
         .route("/p/{slug}/life", get(life::page))
+        .route("/p/{slug}/cards", get(cards::page))
+        .route("/p/{slug}/card/{file}", get(cards::svg))
         .route("/p/{slug}/site", get(life::site))
         .route("/p/{slug}/life/ai", post(life::ai_act))
         .route("/p/{slug}/show", get(pages::show))

@@ -514,6 +514,28 @@ Festival festival(const Game &g, const Input &in) {
   return Festival::None;
 }
 
+bool is_shiny(uint32_t id) { return id != 0 && (id & 63u) == 7u; }
+
+const char *evo_name(Evo e) {
+  static constexpr const char *NAMES[] = {"", "Professor", "Captain", "Rockstar", "Astral", "Chef"};
+  return NAMES[int(e) < 6 ? int(e) : 0];
+}
+
+Evo evolution_form(const Game &g) {
+  if (stage(g) < Grown) return Evo::None;
+  auto bits = [](uint8_t m) { int n = 0; for (; m; m &= m - 1) n++; return n; };
+  const int score[5] = {
+      int(g.l.caps) * 20 + int(g.trait[2]) + int(g.l.stars) * 4,                         // Professor
+      int(g.trips) * 5 + bits(g.l.cities) * 18 + int(g.trait[0]),                        // Captain
+      int(g.l.hobby[int(Hobby::Guitar)]) * 6 + int(g.fond[int(Hobby::Guitar)]) + int(g.trait[1]),  // Rockstar
+      int(g.l.hobby[int(Hobby::Stars)]) * 6 + int(g.wishes) * 25 + int(g.l.ship) * 40,   // Astral
+      int(g.cooked) * 5 + int(g.fed) / 4 + int(g.l.house) * 15,                          // Chef
+  };
+  int best = 0;
+  for (int i = 1; i < 5; i++) if (score[i] > score[best]) best = i;
+  return score[best] >= 30 ? Evo(best + 1) : Evo::None;
+}
+
 void celebrate(Game &g) {
   const int now = stage(g);
   if (!g.form && now >= Grown) g.form = g.trips + g.caught / 3 >= 7 ? 1 : 2;  // who did he become?
