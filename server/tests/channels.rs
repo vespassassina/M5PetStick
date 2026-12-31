@@ -497,3 +497,37 @@ async fn notifications_and_messages_include_deep_link_to_website() {
     channels::talk::once(&s.app, ch, at(1, 14, 0)).await.unwrap();
     assert!(fake.sent().last().unwrap().body.contains("https://pets.example.com/p/pip"));
 }
+
+#[tokio::test]
+async fn hub_overhaul_gmail_app_password_and_new_channels() {
+    let s = start().await;
+    let (_id, _ws) = home(&s, "pip").await;
+    let c = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+    let r = c.post(s.url("/login")).form(&[("password", "correct horse")]).send().await.unwrap();
+    let session = r.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
+    let post = |path: &str, fields: &[(&str, &str)]| c.post(s.url(path)).header("cookie", &session).form(fields).send();
+
+    // Gmail App Password pasted with spaces is stripped automatically
+    post("/system/channels", &[("preset", "gmail"), ("user", "me@gmail.com"), ("password", "abcd efgh ijkl mnop"), ("server", "https://ntfy.sh"), ("token", "")]).await.unwrap();
+    let cfg = channels::load(&s.app).unwrap();
+    assert_eq!(cfg.mail.password, "abcdefghijklmnop");
+
+    // Slack, Pushover, and Webhook channels can be added and validated
+    post("/h/pip/tell", &[("do", "add"), ("kind", "slack"), ("key", "https://hooks.slack.com/services/T0/B0/SECRET")]).await.unwrap();
+    post("/h/pip/tell", &[("do", "add"), ("kind", "pushover"), ("key", "app123456:user123456")]).await.unwrap();
+    post("/h/pip/tell", &[("do", "add"), ("kind", "webhook"), ("key", "http://homeassistant.local:8123/api/webhook/pet")]).await.unwrap();
+    let bad_slack = post("/h/pip/tell", &[("do", "add"), ("kind", "slack"), ("key", "http://evil.local/hook")]).await.unwrap();
+    assert!(bad_slack.text().await.unwrap().contains("hooks.slack.com"));
+
+    let cfg = channels::load(&s.app).unwrap();
+    assert_eq!(cfg.channels.len(), 3);
+
+    // /system/channels lists pet channels overview and Gmail App Password guidance
+    let ch_html = c.get(s.url("/system/channels")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    assert!(ch_html.contains("myaccount.google.com/apppasswords"), "Gmail App Password link");
+    assert!(ch_html.contains("Manage channels") && ch_html.contains("Slack") && ch_html.contains("Pushover"), "pet channel badges");
+
+    // /system/basics shows Standalone & Level 5 AgentChan card
+    let basics_html = c.get(s.url("/system/basics")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    assert!(basics_html.contains("Standalone") && basics_html.contains("AgentChan") && basics_html.contains("ABCD-EFGH"));
+}

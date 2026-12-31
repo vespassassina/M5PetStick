@@ -59,12 +59,14 @@ pub async fn pair(app: &App, url: &str, code: &str) -> Res<()> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(10))
         .build()?;
+    let clean_code: String = code.trim().to_uppercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let formatted_code = if clean_code.len() == 8 { format!("{}-{}", &clean_code[..4], &clean_code[4..]) } else { code.trim().to_uppercase() };
     let r = http
         .post(format!("{url}/api/desk/pair"))
-        .json(&json!({ "code": code.trim().to_uppercase() }))
+        .json(&json!({ "code": formatted_code }))
         .send()
         .await
-        .map_err(|_| "nothing answers at that address")?;
+        .map_err(|_| "nothing answers at that address — check host and port")?;
     if !r.status().is_success() {
         return Err("it did not take that code: ask it for a new one".into());
     }

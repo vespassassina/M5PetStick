@@ -1,5 +1,15 @@
 # Decisions
 
+- 2026-12-31: Hub UI/UX, Channels & AgentChan Pairing Overhaul: rebuilt System
+  pages (`/system`, `/system/basics`, `/system/channels`) into a responsive
+  `.sys-grid` of `.sys-card` panels with horizontal scrollable `.sys-tabs` and
+  fixed `.pill-tabs` to 4 columns (`Diary | Pictures | Life | Tree`). Expanded
+  pet notification channels from 4 to 7 (Telegram, Email, ntfy, Discord, Slack,
+  Pushover, Webhook / Home Assistant) with dynamic per-channel form tips,
+  surfaced every pet's channels directly on `/system/channels`, enforced Gmail
+  App Password guidance with automatic whitespace stripping, and simplified
+  AgentChan pairing with 2-step instructions and auto-formatted pairing codes.
+
 - 2026-12-31: Hardware PDM mic driver for Blow & Clap + Visits between two
   sticks: added pure-C++ `mic_detect()` in `core/sense.h/.cpp` (distinguishes
   sharp clap impulses from sustained wind blows with ambient floor tracking and

@@ -235,7 +235,7 @@ main {
 .tabs a { text-decoration: none; min-height: var(--control-h); }
 .pill-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 4px;
   border-radius: var(--radius-lg);
   background: var(--surface-active);
@@ -294,7 +294,26 @@ main {
 div.card.nothing { min-height: 12rem; }
 
 /* Forms & System */
-.form { display: grid; gap: var(--space-4); max-width: 26rem; width: 100%; }
+[hidden] { display: none !important; }
+.form { display: grid; gap: var(--space-4); max-width: 28rem; width: 100%; }
+.sys-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-active);
+  scrollbar-width: none;
+}
+.sys-tabs::-webkit-scrollbar { display: none; }
+.sys-tabs a { flex: 0 0 auto; white-space: nowrap; border-radius: var(--radius-md); font-weight: 600; }
+.sys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--space-4); align-items: start; }
+.sys-card { display: grid; gap: var(--space-3); align-content: start; box-shadow: var(--elev-sm); }
+.sys-card h3 { margin: 0; }
+.sys-row { justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
+.sys-row:first-of-type { border-top: 0; padding-top: 0; }
+.hint { display: block; color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.45; }
+.hint a { color: var(--accent-text); text-decoration: underline; }
 select.input { appearance: auto; }
 .code { font-family: var(--font-mono); font-size: var(--fs-4xl); line-height: var(--lh-4xl); letter-spacing: 0.1em; user-select: all; }
 .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -464,6 +483,7 @@ main:has(.with-guide) { max-width: 80rem; }
   main { padding: var(--space-3) var(--space-3) calc(var(--space-6) + env(safe-area-inset-bottom)); gap: var(--space-4); }
   .bar { padding: var(--space-2) var(--space-3); }
   .cards { grid-template-columns: 1fr; }
+  .sys-grid { grid-template-columns: 1fr; }
   .hero { padding: var(--space-4); gap: var(--space-3); }
   .face { width: 4.5rem; height: 4.5rem; }
   .pill-tabs a { padding: 0 var(--space-2); font-size: var(--fs-sm); }
