@@ -2088,6 +2088,55 @@ static void growth_rate_and_rng() {  // 1 human day = 3 pet months (4 human days
   const char *vbad = R"({"type":"visit","kin":99,"name":"Bad"})";
   CHECK(!read_hub(vbad, strlen(vbad), vm));
 }
+static void animalese_voice() {
+  // Empty / whitespace / null -> silent
+  CHECK(animalese_length(nullptr) == 0.f && animalese_length("") == 0.f && animalese_length("   ") == 0.f);
+  CHECK(animalese("", 0, 0, 0, 0.f) == 0 && animalese(nullptr, 0, 0, 0, 0.f) == 0);
+
+  // Real text produces crisp syllables in piezo sweet spot [250, 5500] Hz with pauses and ends cleanly
+  const float len = animalese_length("hello world!");
+  CHECK(len > 0.4f && len < 2.5f);
+  std::vector<int> wave;
+  bool has_tone = false, has_gap = false;
+  for (float t = 0; t < len; t += 0.01f) {
+    const int hz = animalese("hello world!", 0, 2, 12345, t, 0);
+    CHECK(hz == 0 || (hz >= 250 && hz <= 5500));
+    if (hz > 0) has_tone = true; else has_gap = true;
+    wave.push_back(hz);
+  }
+  CHECK(has_tone && has_gap && animalese("hello world!", 0, 2, 12345, len + 0.02f, 0) == 0);
+
+  // Different words sound different; same word + pet is deterministic
+  std::vector<int> other;
+  for (float t = 0; t < animalese_length("pizza?"); t += 0.01f)
+    other.push_back(animalese("pizza?", 0, 2, 12345, t, 0));
+  CHECK(other != wave);
+  CHECK(animalese("hello world!", 0, 2, 12345, 0.02f, 0) == wave[2]);
+
+  // Question '?' rises in pitch at the end compared to a flat statement
+  const float qlen = animalese_length("really?");
+  const float flen = animalese_length("really.");
+  int q_end = 0, f_end = 0;
+  for (float t = qlen - 0.12f; t < qlen; t += 0.005f) q_end = std::max(q_end, animalese("really?", 0, 2, 0, t, 0));
+  for (float t = flen - 0.12f; t < flen; t += 0.005f) f_end = std::max(f_end, animalese("really.", 0, 2, 0, t, 0));
+  CHECK(q_end > f_end);
+
+  // Baby (stage 0) is higher-pitched than Elder (stage 5); happy (+1) > grumpy (-1)
+  CHECK(animalese("hi", 0, 0, 0, 0.02f, 0) > animalese("hi", 0, 5, 0, 0.02f, 0));
+  CHECK(animalese("hi", 0, 2, 0, 0.02f, 1) > animalese("hi", 0, 2, 0, 0.02f, -1));
+
+  // Long text is capped cleanly (never exceeds ~3.0s)
+  const char *long_msg = "This is a very long postcard message that should be capped nicely!";
+  CHECK(animalese_length(long_msg) > 1.0f && animalese_length(long_msg) <= 3.0f);
+
+  // Emoting with text sets g.speak_line; empty emote does not
+  Game g = island();
+  g.speak_line = false;
+  emote(g, Emote::Star, "");
+  CHECK(!g.speak_line);
+  emote(g, Emote::Love, "best human");
+  CHECK(g.speak_line && !strcmp(g.says, "best human"));
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2098,6 +2147,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice();
   puts("all tests passed");
 }

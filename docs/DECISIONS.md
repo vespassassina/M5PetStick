@@ -1,5 +1,12 @@
 # Decisions
 
+- 2026-12-31: Animalese character voice synthesizer: added pure-C++
+  `animalese()` and `animalese_length()` in `core/voice.h/.cpp` that turns pet
+  speech bubbles (`g.says`) and opened mail into melodic piezo syllable blips
+  tuned to `species`, `stage`, `Gene::Voice`, `mood`, and punctuation prosody
+  (`?` rises, `!` bounces, spaces/commas pause), capped at 32 chars and wired
+  into the 10 ms `sing` timer in `main/main.cpp`.
+
 - 2026-12-31: Hub UI/UX, Channels & AgentChan Pairing Overhaul: rebuilt System
   pages (`/system`, `/system/basics`, `/system/channels`) into a responsive
   `.sys-grid` of `.sys-card` panels with horizontal scrollable `.sys-tabs` and

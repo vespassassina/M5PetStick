@@ -145,6 +145,9 @@ static esp_timer_handle_t singing;
 static Sound said;
 static uint32_t phrase;
 static uint32_t own_voice;
+static char spoken[40];
+static int spoken_stage;
+static int spoken_mood;
 static int64_t said_at;
 static int note;
 static const Song *volatile strummed;  // the guitar: nothing else sounds meanwhile
@@ -158,6 +161,15 @@ static void sing(void *) {
     note = hz;
     if (t >= song_length(*s)) {
       strummed = nullptr;
+      esp_timer_stop(singing);
+    }
+  } else if (spoken[0]) {
+    const float t = (esp_timer_get_time() - said_at) / 1e6f;
+    const int hz = animalese(spoken, g.species, spoken_stage, own_voice, t, spoken_mood);
+    if (hz != note) hz ? tone_on(hz) : tone_off();
+    note = hz;
+    if (t >= animalese_length(spoken)) {
+      spoken[0] = 0;
       esp_timer_stop(singing);
     }
   } else if (said != Sound::None) {
@@ -176,10 +188,25 @@ static void hush() {
   esp_timer_stop(singing);  // an error only says it was not running
   xSemaphoreTake(mouth, portMAX_DELAY);
   said = Sound::None;
+  spoken[0] = 0;
   strummed = nullptr;
   note = 0;
   tone_off();
   xSemaphoreGive(mouth);
+}
+static void speak(const char *line, int st, int mood) {
+  if (!line || !*line || !S.sound) return;
+  if (animalese_length(line) <= 0.f) return;
+  hush();
+  xSemaphoreTake(mouth, portMAX_DELAY);
+  std::strncpy(spoken, line, sizeof(spoken) - 1);
+  spoken[sizeof(spoken) - 1] = 0;
+  spoken_stage = st;
+  spoken_mood = mood;
+  own_voice = gene(g, Gene::Voice);
+  said_at = esp_timer_get_time();
+  xSemaphoreGive(mouth);
+  ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_start_periodic(singing, 10000));
 }
 static void play(Sound s) {
   hush();
@@ -623,6 +650,22 @@ extern "C" void app_main() {
     if (g.strum) {
       if (audible((now - touch) / 1e6f)) strum(g.song);
       g.strum = false;
+    }
+    if (g.speak_line) {
+      const bool speech_sfx = g.sound == Sound::None || g.sound == Sound::Chat || g.sound == Sound::Hello ||
+                              g.sound == Sound::Happy || g.sound == Sound::No;
+      if (speech_sfx && audible((now - touch) / 1e6f) && !strummed) {
+        const int mood = (g.emote == Emote::Love || g.emote == Emote::Laugh || g.emote == Emote::Star ||
+                          g.emote == Emote::Music || g.emote == Emote::Wow) ? 1
+                       : (g.emote == Emote::Angry || g.emote == Emote::Tear || g.emote == Emote::Sweat ||
+                          g.emote == Emote::Stuffed) ? -1 : 0;
+        speak(g.says, int(stage(g)), mood);
+        g.sound = Sound::None;
+      }
+      g.speak_line = false;
+    }
+    if (g.screen == Screen::Mail && before != Screen::Mail && in.mail && audible((now - touch) / 1e6f) && !strummed) {
+      speak(in.mail, int(stage(g)), 1);
     }
     if (g.sound != Sound::None) {
       if (audible((now - touch) / 1e6f) && !strummed) play(g.sound);

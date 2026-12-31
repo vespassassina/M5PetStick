@@ -76,3 +76,81 @@ int voice(Sound s, int species, uint32_t seed, float t, uint32_t own) {
   }
   return 0;
 }
+
+namespace {
+constexpr int MAX_SPEAK_CHARS = 32;
+constexpr float STAGE_PITCH[6] = {1.20f, 1.11f, 1.04f, 0.98f, 0.93f, 0.87f};
+// Pentatonic-weighted frequency table (Hz) for letters a..z so syllables sound melodic on a piezo.
+constexpr uint16_t LETTER_HZ[26] = {
+    1320, 1050, 1180, 1100, 1480, 1240, 990,  1390, 1650, 1140, 1280, 1420, 1020,
+    1160, 1560, 1360, 940,  1220, 1460, 1300, 1520, 1080, 1000, 1340, 1600, 960};
+
+inline bool is_vowel(char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' || c == 'y'; }
+inline char lower_ascii(char c) { return (c >= 'A' && c <= 'Z') ? char(c + 32) : c; }
+
+int char_ms(char raw) {
+  const char c = lower_ascii(raw);
+  if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) return is_vowel(c) ? 72 : 60;
+  if (c == ' ') return 42;
+  if (c == ',' || c == '.' || c == ';' || c == ':') return 68;
+  return 0;  // '!', '?', '\'' modify inflection without adding dead silence
+}
+}  // namespace
+
+float animalese_length(const char *text) {
+  if (!text) return 0.f;
+  int ms = 0, spoken = 0, count = 0;
+  for (const char *p = text; *p && count < MAX_SPEAK_CHARS; ++p, ++count) {
+    const int d = char_ms(*p);
+    if (d > 0) {
+      ms += d;
+      const char c = lower_ascii(*p);
+      if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) spoken++;
+    }
+  }
+  return spoken ? ms / 1000.f : 0.f;
+}
+
+int animalese(const char *text, int species, int stage, uint32_t own, float t, int mood) {
+  if (!text || t < 0.f) return 0;
+  int len = 0, last_voiced = -1;
+  bool question = false, excited = false;
+  for (; text[len] && len < MAX_SPEAK_CHARS; ++len) {
+    const char c = lower_ascii(text[len]);
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) last_voiced = len;
+    if (c == '?') question = true;
+    if (c == '!') excited = true;
+  }
+  if (last_voiced < 0) return 0;
+
+  float ms = t * 1000.f;
+  for (int i = 0; i < len; ++i) {
+    const int d = char_ms(text[i]);
+    if (d == 0) continue;
+    if (ms >= d) { ms -= d; continue; }
+    const char c = lower_ascii(text[i]);
+    const bool alpha = (c >= 'a' && c <= 'z');
+    const bool digit = (c >= '0' && c <= '9');
+    if (!alpha && !digit) return 0;  // natural pause
+
+    // Crisp consonant gap at the end of each syllable so the piezo articulates clearly.
+    const float tone_ms = d - 13.f;
+    if (ms >= tone_ms) return 0;
+    const float u = ms / tone_ms;  // 0..1 within syllable
+
+    float base = alpha ? float(LETTER_HZ[c - 'a']) : float(1100 + (c - '0') * 65);
+    // Gentle syllable pitch contour: vowels arch smoothly, consonants punch slightly upward.
+    float contour = is_vowel(c) ? (1.0f + 0.08f * std::sin(u * 3.14159f)) : (0.94f + 0.12f * u);
+    // Phrase-final prosody for '?' (rising question) and '!' (bright emphasis).
+    if (i == last_voiced) {
+      if (question) contour *= (1.0f + 0.30f * u);
+      else if (excited) contour *= (1.12f + 0.10f * std::sin(u * 3.14159f));
+    }
+    const float sp = PITCH[((species % SPECIES) + SPECIES) % SPECIES];
+    const float st = STAGE_PITCH[std::clamp(stage, 0, 5)];
+    const float mine = own ? (0.88f + float(dice(own, 1) % 25) / 100.f) : 1.0f;
+    const float mf = mood > 0 ? 1.09f : (mood < 0 ? (0.88f - 0.05f * u) : 1.0f);
+    return std::clamp(int(base * contour * sp * st * mine * mf), 250, 5500);
+  }
+  return 0;
+}
