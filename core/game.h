@@ -39,7 +39,8 @@ enum class Sound : uint8_t { None, Egg, Eat, Happy, No, Hungry, Tired, Bored, Lo
 enum class Act : uint8_t { Sofa, Fire, Shelf, Stove, Out, Dance, Count };  // what he can learn to like
 enum class Moment : uint8_t { Hatched, Grew, Sailed, Returned, Found, Misses, Wed, Baby, Party, Space, Count };  // what a friend hears of
 enum class Emote : uint8_t { None, Shades, Love, Star, Laugh, Wow, Angry, Tear, Sweat, Music, Question, Idea, Stuffed, Count };
-constexpr int SAYS = 16, EVENTS = 16;  // letters he can say at once; kinds of Event, see emote.h
+constexpr int SAYS = 16, EVENTS = 16, CRITTERS = 12;  // letters he can say at once; kinds of Event; Pokéwalker critters
+extern const char *const CRITTER_NAME[CRITTERS];
 constexpr float COOL = 3.5f;           // seconds with the glasses on
 enum class Scene : uint8_t { None, School, Space, Fly, Shop, Wardrobe, Village, Arcade, Ride, FriendHouse, Place, Cave, Activity };
 enum class Keep : uint8_t { Egg, Apple, Ball, Heart, Storm, Snow, Star, Photo };  // on his shelf
@@ -234,6 +235,14 @@ struct Game {
   Sound sound = Sound::None;
   bool speak_line = false;  // transient: play Animalese for g.says
   bool headphones = false;  // transient: wearing pixel headphones during music beat dance
+  uint16_t critters = 0;    // Sprint 29.1: 12-bit Critter Dex bitmask (Save v13)
+  uint16_t walk_bank = 0;   // Sprint 29.1: steps banked toward next 500-step wild encounter (Save v13)
+  uint8_t wishes = 0;       // Sprint 29.2: shooting star wishes made (Save v13)
+  int8_t wild_critter = -1; // transient: active wild critter index (0..11) or -1
+  float wild_t = 0.f;       // transient: seconds left to befriend wild critter
+  int8_t last_sky = -1;
+  float rainbow_t = 0.f, star_t = 0.f, star_x = 0.f;
+  bool moon_spirit = false;
   uint8_t turn = 0;                    // whose turn it is among the tunes of one feeling
   float slide = 0;  // px/s, downhill
   int pulls = 0;    // of three, to land the fish

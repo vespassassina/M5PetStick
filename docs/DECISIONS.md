@@ -1,5 +1,13 @@
 # Decisions
 
+- 2026-12-31: Sprint 29 (Pokéwalker, Critter Dex & Sky Rares) completed: bumped
+  save format to v13 (`SAVE_SIZE = 824`, keeping v1–v12 loading cleanly) to
+  persist `critters` (12-bit Critter Dex bitmask), `walk_bank`, and `wishes`.
+  Every 500 real steps spawns a wild critter (`A` befriends + shells), exposed
+  in `pet_json()` and rendered as a **Critter Dex (`X / 12`)** card on the Hub.
+  Added post-rain pixel rainbow, late-night shooting stars (`A` to wish), and
+  full-moon Moon Spirit visitors.
+
 - 2026-12-31: Sprint 28 (Sensors & Comfort) completed: added pure-C++
   `face_down()`, `flick_detect()`, and `beat_detect()` in `core/sense.h/.cpp`
   plus `Power::dock` in `power_policy()`. Wired Face-Down Stealth Mode (instant

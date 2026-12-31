@@ -101,9 +101,9 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
   - [x] Wrist-flick fishing (IMU cast & yank on bite)
   - [x] PDM mic music beat dance (60–200 BPM detector + headphone dance)
   - [x] USB-C Desk Dock mode (always-on desk clock + workshop pet)
-- [ ] **Sprint 29: Pokéwalker, Critter Dex and sky rares.**
-  - [ ] Step-driven wild encounters (12 critters, 500-step bank, Save v13) + Hub Critter Dex
-  - [ ] Real weather & sky rares (post-rain rainbow, late-night shooting stars + wish, full-moon visitor)
+- [x] **Sprint 29: Pokéwalker, Critter Dex and sky rares.**
+  - [x] Step-driven wild encounters (12 critters, 500-step bank, Save v13) + Hub Critter Dex
+  - [x] Real weather & sky rares (post-rain rainbow, late-night shooting stars + wish, full-moon visitor)
 - [ ] **Sprint 30: evolutions, Shiny and Encounter Cards.**
   - [ ] Personality-driven branching Grown/Elder forms (Professor, Captain, Rockstar, Astral, Chef)
   - [ ] 1-in-64 deterministic Shiny sparkle coat on hatch
