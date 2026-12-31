@@ -159,8 +159,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 13; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 12;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 14; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 13;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -550,7 +550,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 12 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 13 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -1122,7 +1122,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(80), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 12 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 13 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 250 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1371,7 +1371,7 @@ static void quirks() {  // S7.5
 }
 static void saving_habits() {  // S7.7
   Game g = island(); g.id = 9; g.habit[1] = 40; g.fond[2] = 60; g.item[0] = 4; g.item[2] = 3; g.praised_day = true;
-  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 12);
+  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 13);
   Game h; int64_t when = 0; CHECK(unpack(b, sizeof b, h, when));
   CHECK(h.habit[1] == 40 && h.fond[2] == 60 && h.item[0] == 4 && h.item[2] == 3 && h.praised_day && h.id == 9);
   b[0] = 7; h = Game{}; CHECK(unpack(b, 144, h, when) && h.habit[1] == 40 && h.fond[2] == 0 && h.item[0] == 0);
@@ -1555,7 +1555,7 @@ static void old_saves() {  // PE5
   CHECK(!strcmp(tree::why(*tree::find(q, tree::id::fire)), "from before the tree") && tree::find(q, tree::id::fire)->day() == 21);
   const size_t LEN[] = {16, 40, 48, 64, 80, 136, 144, 160, 440, 776};
   for (int v = 1; v <= 10; v++) { pack(g, 3, b); b[0] = v; Game r; CHECK(unpack(b, LEN[v - 1], r, w)); CHECK(r.screen == Screen::Island && tree::find(r, 0)); }
-  Game again; pack(q, 4, b); CHECK(b[0] == 12 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
+  Game again; pack(q, 4, b); CHECK(b[0] == 13 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
 }
 static void long_trip_plan() {  // TR1: 7-day trip, each day different, no activity twice in a row, meals at mealtimes, asleep at night
   Game g = island(); g.id = 42; g.life = 80 * 86400; g.l.stage = Grown; tree::born(g);
@@ -2199,6 +2199,67 @@ static void sprint28_sensors_comfort() {
   auto plain = pic(dk);
   CHECK(pic(dk, dkin) != plain);
 }
+static void sprint29_pokewalker_sky() {
+  // 29.1 Pokéwalker: 500 steps spawns a wild critter; pressing A befriends it and saves in v13
+  Game g = island(); g.inside = false; g.id = 42;
+  Input walk_in; walk_in.hour = 14; walk_in.steps = 500;
+  update(g, walk_in, 0.05f);
+  CHECK(g.wild_critter >= 0 && g.wild_critter < CRITTERS && g.wild_t > 15.f);
+  auto with_critter = pic(g);
+  const int8_t found = g.wild_critter;
+  Input press_a; press_a.hour = 14; press_a.a = true;
+  update(g, press_a, 0.05f);
+  CHECK(g.wild_critter == -1 && (g.critters & (1u << found)) != 0);
+  CHECK(pic(g) != with_critter);
+
+  // Save v13 roundtrip preserves critters, walk_bank, wishes; v12 still loads
+  g.walk_bank = 234; g.wishes = 3;
+  uint8_t buf[SAVE_SIZE];
+  pack(g, 1700000000, buf);
+  CHECK(buf[0] == 13);
+  Game loaded; int64_t when = 0;
+  CHECK(unpack(buf, SAVE_SIZE, loaded, when));
+  CHECK(loaded.critters == g.critters && loaded.walk_bank == 234 && loaded.wishes == 3);
+  // V12 backwards compatibility
+  uint8_t old12[816] = {};
+  memcpy(old12, buf, 816);
+  old12[0] = 12;
+  Game from12;
+  CHECK(unpack(old12, sizeof old12, from12, when) && from12.critters == 0);
+
+  // pet_json includes critters bitmask
+  Settings st; Stick sk{85, "test", &st, 0}; char js[512];
+  CHECK(pet_json(g, sk, js, sizeof js) > 0 && strstr(js, "\"critters\":") != nullptr);
+
+  // 29.2 Sky Rares: Rain -> Clear spawns rainbow
+  Game sky = island(); sky.inside = false;
+  Input rain; rain.hour = 14; rain.sky = Sky::Rain;
+  update(sky, rain, 0.05f);
+  CHECK(sky.rainbow_t == 0.f);
+  Input clear; clear.hour = 14; clear.sky = Sky::Clear;
+  auto before_rb = pic(sky, clear);
+  update(sky, clear, 0.05f);
+  CHECK(sky.rainbow_t > 800.f);
+  CHECK(pic(sky, clear) != before_rb);
+
+  // Shooting star + wish on press A
+  Game night = island(); night.inside = false; night.asleep = false;
+  night.star_t = 3.0f; night.star_x = 120.f;
+  Input nclear; nclear.hour = 23; nclear.sky = Sky::Clear;
+  auto with_star = pic(night, nclear);
+  night.star_t = 0.f;
+  CHECK(pic(night, nclear) != with_star);
+  night.star_t = 3.0f;
+  Input wish_a = nclear; wish_a.a = true;
+  update(night, wish_a, 0.05f);
+  CHECK(night.wishes == 1 && night.star_t == 0.f);
+
+  // Full moon visitor
+  Game fm = island(); fm.inside = false; fm.asleep = false;
+  Input full; full.hour = 22; full.sky = Sky::Clear; full.dated = true; full.now = {2026, 1, 3, 22, 0};  // full moon
+  update(fm, full, 0.05f);
+  CHECK(fm.moon_spirit);
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2209,6 +2270,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky();
   puts("all tests passed");
 }

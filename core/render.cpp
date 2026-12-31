@@ -1304,6 +1304,37 @@ void island(Canvas &c, const Game &g, const Input &in) {
       note(c, sx(g.x) + (i % 2 ? 24 : -24) + int(5 * std::sin(k * 6 + i)), 98 - int(k * 50), TINT[i]);
     }
   }
+  if (g.rainbow_t > 0.f) {  // Sprint 29.2: post-rain pixel rainbow arc
+    static constexpr uint16_t RB[4] = {C(0xff5a5a), C(0xffd447), C(0x5ec250), C(0x64b5f6)};
+    for (int b = 0; b < 4; b++)
+      for (int x = 24; x <= 216; x += 2) {
+        const float u = (x - 120) / 96.f;
+        const int y = 16 + b * 2 + int(u * u * 34.f);
+        c.rect(x, y, 2, 2, RB[b]);
+      }
+  }
+  if (g.star_t > 0.f) {  // Sprint 29.2: streaking shooting star
+    const float p = 1.f - g.star_t / 4.f;
+    const int sx0 = int(g.star_x + p * 70.f), sy0 = 14 + int(p * 26.f);
+    for (int k = 0; k < 14; k++) c.rect(sx0 - k * 2, sy0 - k, 1, 1, k < 4 ? WHITE : YELLOW);
+    c.rect(sx0 - 1, sy0 - 1, 3, 3, WHITE);
+  }
+  if (g.moon_spirit) {  // Sprint 29.2: full-moon glowing visitor on the shore
+    const int mx = sx(470), my = 96 + int(3 * std::sin(g.t * 3.f));
+    c.oval(mx, my, 6, 7, C(0xc8f4ff));
+    c.oval(mx, my - 1, 4, 4, WHITE);
+    c.rect(mx - 2, my - 1, 1, 1, NAVY);
+    c.rect(mx + 2, my - 1, 1, 1, NAVY);
+  }
+  if (g.wild_critter >= 0) {  // Sprint 29.1: Pokéwalker wild critter bouncing beside pet
+    static constexpr uint16_t CT[4] = {YELLOW, C(0xe06a3b), C(0x5ec250), C(0x7ec8f2)};
+    const int cx = px + (g.dir >= 0 ? 28 : -28);
+    const int cy = 112 - std::abs(int(5 * std::sin(g.t * 7.f)));
+    c.oval(cx, cy, 6, 5, CT[g.wild_critter % 4]);
+    c.rect(cx - 2, cy - 1, 1, 1, NAVY);
+    c.rect(cx + 2, cy - 1, 1, 1, NAVY);
+    sparkle(c, cx, cy - 9);
+  }
   if (g.greet > 0 && !g.asleep && g.emote_t <= 0) heart(c, px, 66);
   if (g.sulk > 0 && !g.asleep) {  // a small dark cloud of its own
     c.oval(px, 70, 11, 5, C(0x59627a));

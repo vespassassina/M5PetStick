@@ -50,6 +50,10 @@ int home_level(const Game &g) {
 }
 int age(const Game &g) { return (stage(g) > Baby) + (stage(g) >= Grown); }
 
+const char *const CRITTER_NAME[CRITTERS] = {
+    "Firefly", "Pixel Fox", "Golden Crab", "Stag Beetle", "Moss Frog", "Cloud Moth",
+    "Sand Gecko", "Starfish", "Red Panda", "Paper Crane", "Crystal Snail", "Moon Owl"};
+
 bool fishing(const Game &g) { return g.casts > 0 && !g.inside && g.x == POND; }
 int skill(uint16_t uses) { return (uses >= 5) + (uses >= 15); }
 int island_level(const Game &g) {
@@ -919,12 +923,39 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.asleep) goodbye(g);
   const bool leaves = g.guest > 0 && g.guest <= dt;
   if (leaves) goodbye(g);
-  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t, &g.toy_t, &g.pet_t, &g.sweep, &g.shell_pop, &g.undo_t, &g.buzz_t}) *v = std::max(0.f, *v - dt);
+  for (float *v : {&g.eat, &g.heart, &g.refuse, &g.smile, &g.greet, &g.tools, &g.found, &g.talk, &g.fade, &g.haul_t, &g.pull_t, &g.lost, &g.taught, &g.learnt, &g.guest, &g.cheer, &g.stuffed, &g.emote_t, &g.toy_t, &g.pet_t, &g.sweep, &g.shell_pop, &g.undo_t, &g.buzz_t, &g.wild_t, &g.rainbow_t, &g.star_t}) *v = std::max(0.f, *v - dt);
+  if (g.wild_t <= 0.f) g.wild_critter = -1;
   if (g.gift_box >= 0 && (g.gift_t -= dt) <= 0) shop::open_gift(g);
   if (in.steps > 0) {
     g.step_acc = uint16_t(std::min(60000, int(g.step_acc) + in.steps));
     while (g.step_acc >= 1000) { g.step_acc -= 1000; shop::earn(g, in, shop::Steps); }
+    // Sprint 29.1: Pokéwalker 500-step wild critter encounter
+    g.walk_bank = uint16_t(std::min(5000, int(g.walk_bank) + in.steps));
+    if (g.walk_bank >= 500 && g.wild_critter < 0 && !g.asleep && !g.inside) {
+      g.walk_bank -= 500;
+      stir_rng(g, uint32_t(in.steps) ^ uint32_t(in.hour * 37));
+      const bool dark_hr = in.hour >= 20 || in.hour < 6;
+      const uint8_t idx = dark_hr ? uint8_t((g.rng % 3 == 0) ? 0 : (g.rng % 3 == 1) ? 5 : 11)
+                                  : uint8_t(g.rng % CRITTERS);
+      g.wild_critter = int8_t(idx);
+      g.wild_t = 20.f;
+      emote(g, Emote::Wow, CRITTER_NAME[idx]);
+      say(g, Sound::Happy);
+    }
   }
+  // Sprint 29.2: Real Weather & Sky Rares (post-rain rainbow, shooting stars, full-moon visitor)
+  if ((g.last_sky == int(Sky::Rain) || g.last_sky == int(Sky::Storm)) && (in.sky == Sky::Clear || in.sky == Sky::Clouds)) {
+    g.rainbow_t = 900.f;
+    add(g.fun, -8);
+  }
+  g.last_sky = int8_t(in.sky);
+  const bool late_clear = (in.hour >= 22 || in.hour < 4) && in.sky == Sky::Clear && !g.inside && !g.asleep;
+  if (late_clear && g.star_t <= 0.f && ((g.rng = g.rng * 1664525u + 1013904223u) % 1200 == 0)) {
+    g.star_t = 4.f;
+    g.star_x = float(40 + (g.rng % 150));
+  }
+  g.moon_spirit = in.dated && !g.inside && !g.asleep && (in.hour >= 21 || in.hour < 4) &&
+                  moon_phase(in.now) >= 0.45f && moon_phase(in.now) <= 0.55f;
   if (!night && !g.asleep) shop::earn(g, in, shop::Hello);  // first hello of the day (5 shells, once/day)
   if (leaves) { g.heart = 1.5f; if (!night) say(g, Sound::Happy); }
   g.full = std::max(0.f, g.full - .4f * dt);
@@ -949,6 +980,27 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     g.tools = 3;
   } else if (a && g.going && g.tools > 0) {
     go(g, in);
+  } else if (a && g.wild_critter >= 0 && g.tools == 0) {
+    // Sprint 29.1: befriend wild critter into Critter Dex
+    g.critters |= uint16_t(1u << g.wild_critter);
+    g.wild_critter = -1;
+    g.wild_t = 0.f;
+    g.shop.shells = uint16_t(std::min(9999, int(g.shop.shells) + 8));
+    g.shell_pop = 2.f;
+    g.heart = 2.f;
+    emote(g, Emote::Love, "befriended!");
+    say(g, Sound::Gift);
+    g.touched = true;
+  } else if (a && g.star_t > 0.f && g.tools == 0) {
+    // Sprint 29.2: wish on a shooting star
+    g.wishes = uint8_t(std::min(255, int(g.wishes) + 1));
+    g.star_t = 0.f;
+    g.shop.shells = uint16_t(std::min(9999, int(g.shop.shells) + 10));
+    g.shell_pop = 2.f;
+    g.heart = 2.f;
+    emote(g, Emote::Star, "made a wish!");
+    say(g, Sound::Gift);
+    g.touched = true;
   } else if (a && in.mail && g.tools == 0) {
     open_mail(g);
   } else if (a || b) {

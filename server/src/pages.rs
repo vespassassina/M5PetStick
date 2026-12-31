@@ -186,6 +186,22 @@ pub async fn blog(State(app): State<App>, Path(slug): Path<String>) -> Response 
         let mut news = home.history("", 600)?;
         news.retain(|n| n.gen == now_gen);
         let mut body = profile(&app, &h, pets.first(), &name, &mine, "");
+        if let Some(mask) = pets.first().and_then(|p| p.state["critters"].as_u64()).filter(|&m| m > 0) {
+            const NAMES: [&str; 12] = [
+                "Firefly", "Pixel Fox", "Golden Crab", "Stag Beetle", "Moss Frog", "Cloud Moth",
+                "Sand Gecko", "Starfish", "Red Panda", "Paper Crane", "Crystal Snail", "Moon Owl",
+            ];
+            let found = (mask & 0x0FFF).count_ones();
+            let mut chips = String::new();
+            for (i, cname) in NAMES.iter().enumerate() {
+                if (mask & (1u64 << i)) != 0 {
+                    chips.push_str(&format!(r#"<span class="badge badge-success">{cname}</span> "#));
+                } else {
+                    chips.push_str(r#"<span class="badge">???</span> "#);
+                }
+            }
+            body.push_str(&format!(r#"<details class="card"><summary><b>Critter Dex</b> ({found} / 12)</summary><div class="row" style="margin-top:8px">{chips}</div></details>"#));
+        }
         body.push_str(r#"<div class="feed">"#);
         body.push_str(&days(&app, &slug, &news, &mine));
         for past in pets.iter().skip(1) {
