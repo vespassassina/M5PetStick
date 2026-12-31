@@ -1,5 +1,14 @@
 # Decisions
 
+- 2026-12-31: Specced and planned Sprints 28–33 in `docs/specs/hardware_pokemon.md`,
+  `docs/specs/cardputer_adv.md`, and `docs/PLAN.md`: Sensors & Comfort (28),
+  Pokéwalker/Critter Dex/Sky Rares (29), Branching Evolutions/Shiny/Encounter
+  Cards (30), Offline ESP-NOW Beam/BLE StreetPass/Travel Radar (31), IR Magic
+  Wand & Grove ENV/RFID (32), and the dual-board Cardputer-Adv (`esp32s3`) port
+  with atomic Plus2 Pokéwalker transfer (33). Chose ESP-NOW for offline
+  stick-to-stick beam because M5StickC Plus2 has an IR TX LED (GPIO19) with no
+  onboard IR receiver.
+
 - 2026-12-31: Animalese character voice synthesizer: added pure-C++
   `animalese()` and `animalese_length()` in `core/voice.h/.cpp` that turns pet
   speech bubbles (`g.says`) and opened mail into melodic piezo syllable blips

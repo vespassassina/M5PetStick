@@ -94,15 +94,35 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [x] **Sprint 26: menus you can read.** Sliding menus with an arrow back, bubbles below them, and a guide to his menus on the Hub. Not tried on a stick yet.
 - [x] **Sprint 27: no two alike.** More tunes, and each pet has his own voice, tree, island and manners. Not tried on a stick yet.
 
-Hardware, Pokémon & Tamagotchi expansion (proposed, ready for go):
+Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](specs/hardware_pokemon.md) and [specs/cardputer_adv.md](specs/cardputer_adv.md):
 
-- [ ] **Sprint 28: sensors and comfort.** Face-down stealth mode (instant mute + screen off), wrist-flick fishing (cast & yank), PDM mic music beat dance, and USB-C Desk Dock clock/workshop mode.
-- [ ] **Sprint 29: Pokéwalker, Critter Dex and sky rares.** Step-driven wild encounters (rare beetle, pixel fox, golden crab, firefly) into a Critter Dex on stick + Hub, plus post-rain rainbows, late-night shooting stars, and moon-phase visitors.
-- [ ] **Sprint 30: evolutions, Shiny and Encounter Cards.** Personality-driven branching Grown/Elder evolutions (Professor, Captain, Rockstar, Astral, Chef), 1-in-64 Shiny sparkle coat on hatch, and downloadable pixel-art Collectible Encounter Cards on the Hub.
-- [ ] **Sprint 31: offline Beam, StreetPass and Travel Radar.** ESP-NOW stick-to-stick beam (trade hats/gifts, mini-duels, visits, co-hatch eggs), BLE StreetPass beacon, and privacy-safe Wi-Fi BSSID Pocket Travel Radar.
-- [ ] **Sprint 32: IR Magic Wand and Grove add-ons.** GPIO19 IR Magic Wand / mischievous prank, plus plug-and-play Grove I2C support for M5Stack ENV III/IV (room temp/humidity/pressure) and RFID/NFC Amiibo-style cards.
+- [ ] **Sprint 28: sensors and comfort.**
+  - [ ] Face-down stealth mode (IMU Z-axis instant mute + screen off; pick up wakes)
+  - [ ] Wrist-flick fishing (IMU cast & yank on bite)
+  - [ ] PDM mic music beat dance (60–200 BPM detector + headphone dance)
+  - [ ] USB-C Desk Dock mode (always-on desk clock + workshop pet)
+- [ ] **Sprint 29: Pokéwalker, Critter Dex and sky rares.**
+  - [ ] Step-driven wild encounters (12 critters, 500-step bank, Save v13) + Hub Critter Dex
+  - [ ] Real weather & sky rares (post-rain rainbow, late-night shooting stars + wish, full-moon visitor)
+- [ ] **Sprint 30: evolutions, Shiny and Encounter Cards.**
+  - [ ] Personality-driven branching Grown/Elder forms (Professor, Captain, Rockstar, Astral, Chef)
+  - [ ] 1-in-64 deterministic Shiny sparkle coat on hatch
+  - [ ] Hub Collectible Encounter Cards binder + downloadable SVG trading cards
+- [ ] **Sprint 31: offline Beam, StreetPass and Travel Radar.**
+  - [ ] ESP-NOW offline stick-to-stick beam (Visit, Gift, Duel, CoHatch) + GPIO19 IR blink
+  - [ ] BLE StreetPass beacon & peer dedupe ring buffer
+  - [ ] Privacy-safe Wi-Fi BSSID Pocket Travel Radar
+- [ ] **Sprint 32: IR Magic Wand and Grove add-ons.**
+  - [ ] GPIO19 RMT IR Magic Wand / mischievous prank toy
+  - [ ] Plug-and-play Grove I2C drivers for ENV III/IV (temp/humidity/pressure) and RFID/NFC Amiibo-style cards
+- [ ] **Sprint 33: Cardputer-Adv port and Plus2 Pokéwalker ecosystem.**
+  - [ ] Dual-board ESP-IDF build (`esp32` Plus2 + `esp32s3` Cardputer-Adv sharing `core/`)
+  - [ ] 56-key TCA8418 keyboard (direct chat, zero-phone setup, shortcuts, typing mini-game)
+  - [ ] ES8311 hi-fi audio (Level 5 two-way voice, polyphonic chiptune & formant Animalese, SD Pet Radio)
+  - [ ] MicroSD unlimited album, backups, and mod packs
+  - [ ] Atomic ESP-NOW Pet Transfer between Cardputer-Adv (Home Base) and Plus2 (Pokéwalker)
 
-Suggested order: 28, 29, 30, 31, 32.
+Suggested order: 28, 29, 30, 31, 32, 33.
 
 ## Later
 [PetGram community photo gallery](specs/petgram.md). (Blow and clap PDM mic driver + stick-to-stick Hub visits built 2026-12-31.)
