@@ -19,10 +19,37 @@
 #include "freertos/semphr.h"
 #include "game.h"
 
+#if CONFIG_IDF_TARGET_ESP32S3
+// M5Stack Cardputer-Adv (K132-ADV) pins
+#define PIN_HOLD GPIO_NUM_46
+#define PIN_BUZZ GPIO_NUM_42
+#define PIN_IR GPIO_NUM_44
+#define PIN_BL GPIO_NUM_38
+#define PIN_LCD_MOSI 35
+#define PIN_LCD_SCLK 36
+#define PIN_LCD_CS GPIO_NUM_37
+#define PIN_LCD_DC GPIO_NUM_34
+#define PIN_LCD_RST GPIO_NUM_33
+#define PIN_I2C_SDA GPIO_NUM_8
+#define PIN_I2C_SCL GPIO_NUM_9
+#define PIN_MIC_CLK GPIO_NUM_43
+#define PIN_MIC_DATA GPIO_NUM_46
+#else
+// M5StickC Plus2 pins
 #define PIN_HOLD GPIO_NUM_4  // keeps the power on
 #define PIN_BUZZ GPIO_NUM_2
 #define PIN_IR GPIO_NUM_19
 #define PIN_BL GPIO_NUM_27
+#define PIN_LCD_MOSI 15
+#define PIN_LCD_SCLK 13
+#define PIN_LCD_CS GPIO_NUM_5
+#define PIN_LCD_DC GPIO_NUM_14
+#define PIN_LCD_RST GPIO_NUM_12
+#define PIN_I2C_SDA GPIO_NUM_21
+#define PIN_I2C_SCL GPIO_NUM_22
+#define PIN_MIC_CLK GPIO_NUM_0
+#define PIN_MIC_DATA GPIO_NUM_34
+#endif
 
 static SemaphoreHandle_t sent;
 static esp_lcd_panel_handle_t panel;
@@ -40,7 +67,7 @@ static void mic_init() {
   i2s_pdm_rx_config_t cfg = {
       .clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(16000),
       .slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
-      .gpio_cfg = {.clk = GPIO_NUM_0, .din = GPIO_NUM_34, .invert_flags = {.clk_inv = false}},
+      .gpio_cfg = {.clk = PIN_MIC_CLK, .din = PIN_MIC_DATA, .invert_flags = {.clk_inv = false}},
   };
   if (i2s_channel_init_pdm_rx_mode(mic_rx, &cfg) != ESP_OK || i2s_channel_enable(mic_rx) != ESP_OK) {
     i2s_del_channel(mic_rx);
@@ -63,14 +90,14 @@ static bool on_sent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t *, 
 static void screen_init() {
   sent = xSemaphoreCreateBinary();
   spi_bus_config_t bus = {};
-  bus.mosi_io_num = 15;
-  bus.sclk_io_num = 13;
+  bus.mosi_io_num = PIN_LCD_MOSI;
+  bus.sclk_io_num = PIN_LCD_SCLK;
   bus.miso_io_num = bus.quadwp_io_num = bus.quadhd_io_num = -1;
   bus.max_transfer_sz = W * H * 2;
   ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO));
   esp_lcd_panel_io_spi_config_t io_cfg = {};
-  io_cfg.cs_gpio_num = GPIO_NUM_5;
-  io_cfg.dc_gpio_num = GPIO_NUM_14;
+  io_cfg.cs_gpio_num = PIN_LCD_CS;
+  io_cfg.dc_gpio_num = PIN_LCD_DC;
   io_cfg.pclk_hz = 40 * 1000 * 1000;
   io_cfg.lcd_cmd_bits = io_cfg.lcd_param_bits = 8;
   io_cfg.trans_queue_depth = 4;
@@ -78,7 +105,7 @@ static void screen_init() {
   esp_lcd_panel_io_handle_t io;
   ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io));
   esp_lcd_panel_dev_config_t cfg = {};
-  cfg.reset_gpio_num = GPIO_NUM_12;
+  cfg.reset_gpio_num = PIN_LCD_RST;
   cfg.rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB;
   cfg.bits_per_pixel = 16;
   ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(io, &cfg, &panel));
@@ -121,8 +148,8 @@ static bool rd(i2c_master_dev_handle_t d, uint8_t reg, uint8_t *out, size_t n) {
 static void i2c_init() {
   i2c_master_bus_config_t bus = {};
   bus.i2c_port = I2C_NUM_0;
-  bus.sda_io_num = GPIO_NUM_21;
-  bus.scl_io_num = GPIO_NUM_22;
+  bus.sda_io_num = PIN_I2C_SDA;
+  bus.scl_io_num = PIN_I2C_SCL;
   bus.clk_source = I2C_CLK_SRC_DEFAULT;
   bus.flags.enable_internal_pullup = true;
   i2c_master_bus_handle_t h;
@@ -179,12 +206,21 @@ static void battery_init() {
   adc_oneshot_chan_cfg_t c = {};
   c.atten = ADC_ATTEN_DB_12;
   c.bitwidth = ADC_BITWIDTH_12;
+#if ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
+  adc_cali_curve_fitting_config_t k = {};
+  k.unit_id = ADC_UNIT_1;
+  k.atten = c.atten;
+  k.bitwidth = c.bitwidth;
+  if (adc_oneshot_new_unit(&u, &adc) != ESP_OK || adc_oneshot_config_channel(adc, ADC_CHANNEL_2, &c) != ESP_OK ||
+      adc_cali_create_scheme_curve_fitting(&k, &cali) != ESP_OK) cali = nullptr;
+#else
   adc_cali_line_fitting_config_t k = {};
   k.unit_id = ADC_UNIT_1;
   k.atten = c.atten;
   k.bitwidth = c.bitwidth;
   if (adc_oneshot_new_unit(&u, &adc) != ESP_OK || adc_oneshot_config_channel(adc, ADC_CHANNEL_2, &c) != ESP_OK ||
       adc_cali_create_scheme_line_fitting(&k, &cali) != ESP_OK) cali = nullptr;
+#endif
 }
 int battery_mv() {
   int sum = 0;

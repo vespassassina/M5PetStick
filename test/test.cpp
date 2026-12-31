@@ -15,6 +15,7 @@
 #include "../core/beam.h"
 #include "../core/radar.h"
 #include "../core/addons.h"
+#include "../core/cardputer.h"
 #include "../core/inner.h"
 #include "../core/web.h"
 #include "../core/outside.h"
@@ -2381,6 +2382,61 @@ static void sprint32_ir_grove() {
   CHECK(apply_nfc_tap(g, nlog, uid2, 7, 10) != NfcGift::None);  // different card works same day
   CHECK(apply_nfc_tap(g, nlog, nullptr, 0, 10) == NfcGift::None);
 }
+static void sprint33_cardputer_adv() {
+  // 33.2 Keyboard shortcuts & direct pet chat
+  Game g = island();
+  Input ki{};
+  CHECK(map_key_shortcut('f', ki) && ki.a == false);
+  PetChat chat;
+  for (const char *p = "I love you"; *p; p++) chat_type(chat, *p);
+  char reply[48] = {};
+  CHECK(chat_submit(g, chat, reply, sizeof reply) && strlen(reply) > 0 && g.heart > 1.f && g.speak_line);
+
+  // 33.2 Typing mini-game
+  TypingGame tg;
+  typing_start(tg, 42);
+  CHECK(tg.active && tg.target[0] != 0);
+  const uint16_t s0 = g.shop.shells;
+  for (const char *p = tg.target; *p; p++) typing_key(g, tg, *p);
+  CHECK(!tg.active && tg.won && g.shop.shells == s0 + 15);
+
+  // 33.3 Polyphonic / formant PCM Animalese renderer (ES8311)
+  int16_t pcm[256] = {};
+  pcm_render_animalese("hello!", 0, 2, 12345, 16000, pcm, 256, 0.01f);
+  int peak = 0;
+  for (int16_t v : pcm) peak = std::max(peak, std::abs(int(v)));
+  CHECK(peak > 1000 && peak <= 30000);
+
+  // 33.4 MicroSD Mod Pack parser (hostile caps + valid parse)
+  ModPack mp{};
+  const char *good_mod = R"({"title":"Neon Synth","accent":65504,"shells":99})";
+  CHECK(parse_mod_pack(good_mod, strlen(good_mod), mp) && mp.valid && !strcmp(mp.title, "Neon Synth") && mp.bonus_shells == 50);
+  CHECK(!parse_mod_pack(good_mod, 4096, mp));  // oversized rejected
+
+  // 33.5 Atomic Chunked ESP-NOW Pet Transfer (Cardputer-Adv <-> Plus2 Pokéwalker)
+  Game walker = island(); walker.id = 777; walker.critters = 0x05; walker.shop.shells = 321;
+  uint8_t raw[SAVE_SIZE]; pack(walker, 1700001234, raw);
+  TransferTx tx; transfer_tx_init(tx, raw, SAVE_SIZE, 0xCAFEBABEu);
+  TransferRx rx; transfer_rx_init(rx);
+  // Deliver out-of-order + duplicate chunks; verify source stays intact until final ACK
+  for (int i = tx.total - 1; i >= 0; i--) {
+    uint8_t pkt[80] = {};
+    const size_t n = transfer_tx_chunk(tx, i, pkt);
+    CHECK(n > 12);
+    CHECK(transfer_rx_chunk(rx, pkt, n));
+  }
+  uint8_t out_save[SAVE_SIZE] = {};
+  uint32_t ack_token = 0;
+  CHECK(transfer_rx_finish(rx, out_save, SAVE_SIZE, ack_token) && ack_token == 0xCAFEBABEu);
+  Game arrived; int64_t when = 0;
+  CHECK(unpack(out_save, SAVE_SIZE, arrived, when) && arrived.id == 777 && arrived.critters == 0x05 && arrived.shop.shells == 321);
+  // Corrupted transfer must fail CRC and never commit
+  TransferRx bad; transfer_rx_init(bad);
+  uint8_t pkt0[80] = {}; size_t n0 = transfer_tx_chunk(tx, 0, pkt0);
+  pkt0[14] ^= 0xFF;  // corrupt payload
+  transfer_rx_chunk(bad, pkt0, n0);
+  CHECK(!transfer_rx_finish(bad, out_save, SAVE_SIZE, ack_token));
+}
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2391,6 +2447,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv();
   puts("all tests passed");
 }
