@@ -34,7 +34,17 @@ CREATE TABLE IF NOT EXISTS shots(id INTEGER PRIMARY KEY, gen INTEGER, seq INTEGE
 CREATE TABLE IF NOT EXISTS saves(id INTEGER PRIMARY KEY, at INTEGER, day TEXT, hex TEXT, why TEXT);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS trees(gen INTEGER, day TEXT, n INTEGER, data TEXT, PRIMARY KEY(gen,day));
+CREATE TABLE IF NOT EXISTS stats(gen INTEGER, hour INTEGER, v TEXT, PRIMARY KEY(gen,hour));
 ";
+
+/// What the stick says he feels, in the order it is kept.
+pub const FEELINGS: [&str; 6] = ["hunger", "tired", "bored", "cuddle", "lonely", "bond"];
+const STATS_KEPT: i64 = 90 * 86400;
+
+pub struct Sample {
+    pub at: i64,
+    pub v: [i64; 6],
+}
 
 pub struct Home {
     dir: PathBuf,
@@ -132,7 +142,29 @@ impl Home {
             "INSERT INTO pets VALUES(?1,?6,?2,?3,?4,?4,?5) ON CONFLICT(gen) DO UPDATE SET name=?2, stage=?3, last=?4, state=?5",
             params![gen, shown, stage, now(), state.to_string(), uid],
         )?;
+        self.keep_stats(gen, now(), state)?;
         Ok(())
+    }
+
+    /// One sample an hour, the last one wins; three months of them. An older stick sends none.
+    pub fn keep_stats(&self, gen: i64, at: i64, state: &Value) -> Res<()> {
+        if state["bond"].as_i64().is_none() {
+            return Ok(());
+        }
+        let v = FEELINGS.map(|k| state[k].as_i64().unwrap_or(0).clamp(0, 100));
+        self.db.execute(
+            "INSERT INTO stats VALUES(?1,?2,?3) ON CONFLICT(gen,hour) DO UPDATE SET v=?3",
+            params![gen, at - at.rem_euclid(3600), serde_json::to_string(&v)?],
+        )?;
+        self.db.execute("DELETE FROM stats WHERE hour < ?", [now() - STATS_KEPT])?;
+        Ok(())
+    }
+
+    /// Oldest first.
+    pub fn stats(&self, gen: i64, since: i64) -> Res<Vec<Sample>> {
+        let mut q = self.db.prepare("SELECT hour,v FROM stats WHERE gen=? AND hour>=? ORDER BY hour")?;
+        let rows = q.query_map([gen, since], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+        rows.into_iter().map(|(at, v)| Ok(Sample { at, v: serde_json::from_str(&v)? })).collect()
     }
 
     /// Rename the current pet; remembered across future stick syncs.

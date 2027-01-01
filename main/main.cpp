@@ -114,6 +114,7 @@ static void load() {
   if (get_blob("pet", b, len) && unpack(b, len, g, when)) {
     ESP_LOGI(TAG, "pet %d back after %lld s, save of %u bytes", g.species, t && when ? t - when : 0, unsigned(len));
     if (t && when) {
+      g.moods = S.moods, g.names = S.names;
       elapse(g, float(t - when), in.hour);
       welcome(g, float(t - when), in.hour);
     }
@@ -330,7 +331,7 @@ static void hub_tick() {
   at = now;
   const uint32_t t = uint32_t(rtc_read());
   if (diary_watch(diary, tells, g, t)) set_blob("diary", &diary, sizeof diary);
-  static char out[560];
+  static char out[800];
   if (pet_json(g, {in.battery, esp_app_get_description()->version, &S, -1}, out, sizeof out)) net_hub_pet(out, cfg_at);
   static char tree[600];
   if (tree_json(g, tree, sizeof tree)) net_hub_tree(tree);
@@ -343,7 +344,7 @@ static void read_news(int64_t &dark_since) {
   if (!net_news(n)) return;
   if (n.settings && valid(n.s) && memcmp(&n.s, &S, sizeof S)) {
     if (n.s.bright != S.bright || n.s.sound != S.sound || n.s.sleep != S.sleep || n.s.claude != S.claude ||
-        n.s.weather != S.weather || n.s.clock != S.clock) cfg_at = long(now / SEC);
+        n.s.weather != S.weather || n.s.clock != S.clock || n.s.moods != S.moods || n.s.names != S.names) cfg_at = long(now / SEC);
     if (strcmp(n.s.place, S.place)) air_home.at = 0;  // that was the old place's
     S = n.s;
     set_blob("cfg", &S, sizeof S);
@@ -483,10 +484,7 @@ extern "C" void app_main() {
 
   Settings kept;
   size_t len = sizeof kept;
-  if (get_blob("cfg", &kept, len) && len == sizeof kept) {
-    upgrade(kept);
-    if (valid(kept)) S = kept;
-  }
+  if (get_blob("cfg", &kept, len)) load_settings(&kept, len, S);
   Brain paired;
   len = sizeof paired;
   if (get_blob("desk", &paired, len) && len == sizeof paired && valid(paired)) B = paired;
@@ -526,6 +524,7 @@ extern "C" void app_main() {
   TickType_t tick = xTaskGetTickCount();
 
   for (;;) {
+    g.moods = S.moods, g.names = S.names;
     if (dark) {
       if (net_awake() || claude_on()) vTaskDelay(pdMS_TO_TICKS(50));
       else light_sleep(500);

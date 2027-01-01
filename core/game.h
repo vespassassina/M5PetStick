@@ -109,6 +109,7 @@ struct Game {
   float hunger = 65, energy = 10, fun = 40, love = 30;  // wants: 0 content .. 100 badly
   float lonely = 0, bond = 60, temper = 0;  // hidden: how alone, how much he loves you, how cross (not saved)
   Feeling felt = Feeling::Fine;             // what he last said of it
+  bool moods = true, names = true;          // from Settings: may he be cross or sad; name what the menu has picked
   float x = WORLD / 2, goal = WORLD / 2;
   int dir = 1;
   bool front = false;         // faces you
@@ -309,6 +310,7 @@ float wind(const Input &in);                     // 0..1
 bool call_home(Game &g);                          // back from a trip early; false: he is not on one
 int age(const Game &g);                          // 0 small, 1 young, 2 grown
 const char *menu_name(const Game &g);
+void company(Game &g, float less, float love);  // you did something with him: less lonely, closer to you
 Feeling feeling(const Game &g);  // what the menu has picked, nullptr when shut
 void render(const Game &g, const Input &in, uint16_t *fb);  // RGB565, W*H
 

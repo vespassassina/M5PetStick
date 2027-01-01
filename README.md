@@ -35,10 +35,10 @@ A small server in one Docker container, for your home network. It is optional.
 | Front | All your pets on one page. Each is fully apart from the others. A manual |
 | Diary | One page for each pet. Every day he writes about it, with his pictures |
 | Photos | His album, by adventures, friends and discoveries, with a slideshow |
-| Life and Tree | How he grew, what he found, who came before |
+| Life and Tree | How he is, with graphs of how lonely he was and how much he loves you. How he grew, who came before |
 | Maker | Ask for new clothes, toys, furniture, places or a surprise |
 | Telling you | He writes to you on Telegram, ntfy, email or Discord. Off until you set it up |
-| Settings | His look, screen, sound and town, history, and a backup every night |
+| Settings | His look, screen, sound, town, moods and menu names, history, and a backup every night |
 
 A stick on the same network finds it and moves in by itself.
 

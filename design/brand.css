@@ -24,6 +24,9 @@
   --gold: #ffd447;  /* ts-lint-ignore: brand colour */
   --sky: #7ec8f2;  /* ts-lint-ignore: brand colour */
   --meadow: #4fae4a;  /* ts-lint-ignore: brand colour */
+  --series-1: #2a78d6;  /* ts-lint-ignore: brand colour */
+  --series-2: #1baf7a;  /* ts-lint-ignore: brand colour */
+  --series-3: #eda100;  /* ts-lint-ignore: brand colour */
   --polaroid: #ffffff;  /* ts-lint-ignore: brand colour */
   --bar-bg: rgb(246 243 234 / 0.88);  /* ts-lint-ignore: brand colour */
   --dot-bg: rgb(34 43 79 / 0.06);  /* ts-lint-ignore: brand colour */
@@ -55,6 +58,9 @@
     --gold: #ffd447;  /* ts-lint-ignore: brand colour */
     --sky: #4a8fd6;  /* ts-lint-ignore: brand colour */
     --meadow: #5ec250;  /* ts-lint-ignore: brand colour */
+    --series-1: #3987e5;  /* ts-lint-ignore: brand colour */
+    --series-2: #199e70;  /* ts-lint-ignore: brand colour */
+    --series-3: #c98500;  /* ts-lint-ignore: brand colour */
     --polaroid: #232c4f;  /* ts-lint-ignore: brand colour */
     --bar-bg: rgb(17 22 43 / 0.88);  /* ts-lint-ignore: brand colour */
     --dot-bg: rgb(255 212 71 / 0.08);  /* ts-lint-ignore: brand colour */
@@ -86,6 +92,9 @@
   --gold: #ffd447;  /* ts-lint-ignore: brand colour */
   --sky: #4a8fd6;  /* ts-lint-ignore: brand colour */
   --meadow: #5ec250;  /* ts-lint-ignore: brand colour */
+  --series-1: #3987e5;  /* ts-lint-ignore: brand colour */
+  --series-2: #199e70;  /* ts-lint-ignore: brand colour */
+  --series-3: #c98500;  /* ts-lint-ignore: brand colour */
   --polaroid: #232c4f;  /* ts-lint-ignore: brand colour */
   --bar-bg: rgb(17 22 43 / 0.88);  /* ts-lint-ignore: brand colour */
   --dot-bg: rgb(255 212 71 / 0.08);  /* ts-lint-ignore: brand colour */

@@ -160,9 +160,12 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
   o.add(",\"has\":%lu,\"kin\":%d,\"critters\":%u,\"wishes\":%u,\"shiny\":%s,\"evo\":\"%s\"",
         (unsigned long)grown_into(g), int(kin(g)), unsigned(g.critters), unsigned(g.wishes),
         is_shiny(g.id) ? "true" : "false", evo_name(evolution_form(g)));
+  static const char *const MOODS[] = {"fine", "hungry", "tired", "angry", "sad", "lonely", "bored"};  // as `Feeling` counts them
+  o.add(",\"hunger\":%d,\"tired\":%d,\"bored\":%d,\"cuddle\":%d,\"lonely\":%d,\"bond\":%d,\"mood\":\"%s\"",
+        int(g.hunger + .5f), int(g.energy + .5f), int(g.fun + .5f), int(g.love + .5f), int(g.lonely + .5f), int(g.bond + .5f), MOODS[int(feeling(g))]);
   o.add(",\"battery\":%d,\"fw\":", k.battery);
   o.text(k.fw);
-  o.add(",\"bright\":%d,\"sound\":%d,\"sleep\":%d,\"claude\":%d,\"weather\":%d,\"clock\":%d", int(s.bright), int(s.sound), int(s.sleep), int(s.claude), int(s.weather), int(s.clock));
+  o.add(",\"bright\":%d,\"sound\":%d,\"sleep\":%d,\"claude\":%d,\"weather\":%d,\"clock\":%d,\"moods\":%d,\"names\":%d", int(s.bright), int(s.sound), int(s.sleep), int(s.claude), int(s.weather), int(s.clock), int(s.moods), int(s.names));
   o.add("%s", ",\"town\":");
   o.text(s.place);
   o.add(",\"located\":%d", int(s.located));
@@ -176,7 +179,7 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
   m = HubMsg{};
   char type[8] = {}, act_s[12] = {}, sfx_s[12] = {}, cmd_s[12] = {};
   bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false, has_seed = false, has_kin = false, has_tune = false;
-  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0, pseed = 0, pwall = 0, pfloor = 0, pacc = 0, pby = 0, carg = 0, vkin = 0;
+  uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, moods = 0, names = 0, emo = 0, mk = 0, mw = 0, mh = 0, pseed = 0, pwall = 0, pfloor = 0, pacc = 0, pby = 0, carg = 0, vkin = 0;
   const bool ok = each(p, len, [&](const char *k, Scan &s) {
     if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
     if (!strcmp(k, "seq")) return has_seq = whole(s, seq);
@@ -226,6 +229,8 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     if (!strcmp(k, "claude")) { if (!whole(s, claude)) return false; m.claude = int(claude % 1000); return true; }
     if (!strcmp(k, "weather")) { if (!whole(s, weather)) return false; m.weather = int(weather % 1000); return true; }
     if (!strcmp(k, "clock")) { if (!whole(s, clock)) return false; m.clock = int(clock % 1000); return true; }
+    if (!strcmp(k, "moods")) { if (!whole(s, moods)) return false; m.moods = int(moods % 1000); return true; }
+    if (!strcmp(k, "names")) { if (!whole(s, names)) return false; m.names = int(names % 1000); return true; }
     if (!strcmp(k, "data")) {
       if (!s.eat('"')) return false;
       size_t c = 0;
@@ -307,11 +312,11 @@ bool apply_ctrl(Game &g, const HubMsg &m) {
   if (g.screen != Screen::Island || g.asleep || g.nap) return false;
   switch (m.ctrl_cmd) {
     case 1:  // feed
-      g.hunger = std::max(0.f, g.hunger - 20.f); g.eat = 1.5f; g.sound = Sound::Eat; break;
+      g.hunger = std::max(0.f, g.hunger - 20.f); g.eat = 1.5f; g.sound = Sound::Eat; company(g, 10, 1); break;
     case 2:  // pet
-      g.love = std::max(0.f, g.love - 18.f); g.heart = 2.f; g.sound = Sound::Happy; break;
+      g.love = std::max(0.f, g.love - 18.f); g.heart = 2.f; g.sound = Sound::Happy; company(g, 30, 3); break;
     case 3:  // play
-      g.fun = std::max(0.f, g.fun - 18.f); g.cheer = 2.f; g.sound = Sound::Happy; break;
+      g.fun = std::max(0.f, g.fun - 18.f); g.cheer = 2.f; g.sound = Sound::Happy; company(g, 20, 2); break;
     case 4:  // dance
       g.dance = 4.f; g.sound = Sound::Dance; break;
     case 5:  // activity
@@ -391,12 +396,14 @@ bool apply_set(const HubMsg &m, Settings &s) {
   if (m.claude == 0 || m.claude == 1) s.claude = int16_t(m.claude);
   if (m.weather == 0 || m.weather == 1) s.weather = uint8_t(m.weather);
   if (m.clock == 0 || m.clock == 1) s.clock = uint8_t(m.clock);
+  if (m.moods == 0 || m.moods == 1) s.moods = uint8_t(m.moods);
+  if (m.names == 0 || m.names == 1) s.names = uint8_t(m.names);
   if (m.has_town) {
     snprintf(s.place, sizeof s.place, "%.*s", int(sizeof s.place - 1), reinterpret_cast<const char *>(m.data));
     moved(s, was.place);
   }
   return strcmp(s.place, was.place) || s.bright != was.bright || s.sound != was.sound || s.sleep != was.sleep || s.claude != was.claude ||
-         s.weather != was.weather || s.clock != was.clock;
+         s.weather != was.weather || s.clock != was.clock || s.moods != was.moods || s.names != was.names;
 }
 
 int shot_json(const Shot &s, char *out, size_t cap) {

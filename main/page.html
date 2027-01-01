@@ -116,6 +116,12 @@ dialog::backdrop { background: var(--bg); opacity: .92; }
     <fieldset><legend class="label">Time outside</legend><div class="seg">
       <label><input type="radio" name="clock" value="0">Hide</label>
       <label><input type="radio" name="clock" value="1">Show</label></div></fieldset>
+    <fieldset><legend class="label">Bad moods</legend><div class="seg">
+      <label><input type="radio" name="moods" value="0">Off</label>
+      <label><input type="radio" name="moods" value="1">On</label></div></fieldset>
+    <fieldset><legend class="label">Menu names</legend><div class="seg">
+      <label><input type="radio" name="names" value="0">Hide</label>
+      <label><input type="radio" name="names" value="1">Show</label></div></fieldset>
   </div>
   <div class="group">
     <button class="btn btn-primary" id="save">
@@ -171,7 +177,7 @@ async function load() {
   $('brain').value = old.brain || '';
   $('tune').value = old.tune || '';
   brain();
-  for (const k of ['claude', 'sound', 'bright', 'sleep', 'weather', 'clock']) for (const r of document.getElementsByName(k)) r.checked = +r.value === old[k];
+  for (const k of ['claude', 'sound', 'bright', 'sleep', 'weather', 'clock', 'moods', 'names']) for (const r of document.getElementsByName(k)) r.checked = +r.value === old[k];
   networks([]);
   for (let i = 0; i < 8; i++) {
     try { const list = await get('/scan'); if (list.length) return networks(list); } catch {}
@@ -247,7 +253,7 @@ $('form').onsubmit = async e => {
   if (at && code) f.set('code', code);
   if ($('pass').value && !open[ssid()]) f.set('pass', $('pass').value);
   for (const k of ['bright', 'sleep']) f.set(k, document.querySelector(`[name=${k}]:checked`).value);
-  for (const k of ['claude', 'sound', 'weather', 'clock']) if (document.querySelector(`[name=${k}]:checked`).value === '1') f.set(k, 1);
+  for (const k of ['claude', 'sound', 'weather', 'clock', 'moods', 'names']) if (document.querySelector(`[name=${k}]:checked`).value === '1') f.set(k, 1);
   busy(true);
   try { await get('/save', { method: 'POST', body: f }); await follow(); old = await get('/settings').catch(() => old); if (old.paired) $('code').value = ''; brain(); network(); }
   catch (e) {
