@@ -2712,11 +2712,27 @@ static void sprint35_voice_stream() {
   for (int i = 10; i < 160; i++) err += std::abs(int(src[i]) - int(dst[i]));
   CHECK(err / 150 < 1500);  // faithful 4-bit ADPCM reconstruction
 
-  // JSON frame encoding + strict size cap
-  char js[512] = {};
-  const int jlen = voice_frame_json(packed, nbytes, 8000, js, sizeof js);
-  CHECK(jlen > 40 && strstr(js, "\"type\":\"voice\"") && strstr(js, "\"rate\":8000") && strstr(js, "\"hex\":\""));
-  CHECK(voice_frame_json(packed, nbytes, 8000, js, 20) == 0);  // buffer too small -> safely rejected
+  // the recording goes to the Hub in binary pieces: 'V', flags (1 first, 2 last), ADPCM
+  std::vector<uint8_t> rec(3000);
+  for (size_t i = 0; i < rec.size(); i++) rec[i] = uint8_t(i * 7);
+  uint8_t piece[1602];
+  size_t off = 0;
+  CHECK(voice_piece(rec.data(), rec.size(), off, piece, sizeof piece) == 1602 && piece[0] == 'V' && piece[1] == 1 && off == 1600 && piece[2] == rec[0]);
+  CHECK(voice_piece(rec.data(), rec.size(), off, piece, sizeof piece) == 1402 && piece[1] == 2 && off == 3000 && piece[2] == rec[1600]);
+  CHECK(voice_piece(rec.data(), rec.size(), off, piece, sizeof piece) == 0);
+  off = 0;
+  CHECK(voice_piece(rec.data(), 10, off, piece, sizeof piece) == 12 && piece[1] == 3);
+  off = 0;
+  CHECK(voice_piece(rec.data(), 10, off, piece, 2) == 0);  // no room for any sound
+}
+static void voice_sleep() {  // "sleep": a nap, if he is tired at all
+  Game g = island();
+  HubMsg m;
+  const char *c = R"({"type":"ctrl","cmd":"sleep","arg":0,"say":""})";
+  g.energy = 50;
+  CHECK(read_hub(c, strlen(c), m) && apply_ctrl(g, m) && g.nap);
+  g = island(); g.energy = 5;
+  CHECK(apply_ctrl(g, m) && !g.nap && g.emote_t > 0);
 }
 static void sprint36_hub_tunes() {
   static HubMsg m;
@@ -2761,6 +2777,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep();
   puts("all tests passed");
 }

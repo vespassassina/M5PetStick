@@ -126,6 +126,8 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
   - [x] ES8311 hi-fi audio (Level 5 two-way voice, polyphonic chiptune & formant Animalese, SD Pet Radio)
   - [x] MicroSD unlimited album, backups, and mod packs
   - [x] Atomic ESP-NOW Pet Transfer between Cardputer-Adv (Home Base) and Plus2 (Pokéwalker)
+- [x] **Sprint 37: he hears you.** English commands by voice; Parakeet in a container or your own endpoint. Not tried on a stick or with a real model yet.
+
 - [x] **Sprint 36: tunes from the Hub.**
   - [x] Seven RTTTL tunes in `tunes/` (removed 2027-01-01: not liked)
   - [x] Send, upload or forget a tune on a pet's Settings tab

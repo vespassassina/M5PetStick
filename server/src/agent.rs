@@ -115,7 +115,7 @@ pub fn talk(app: &App, home: i64, state: &str, text: &str) {
 /// Level 5 Control: AgentChan commands to interact with the pet, games, StackChan, or Home Assistant.
 pub fn parse_ctrl(m: &Value) -> Option<String> {
     let cmd = m["cmd"].as_str()?;
-    const ALLOWED: [&str; 10] = ["feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha"];
+    const ALLOWED: [&str; 11] = ["feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha", "sleep"];
     if !ALLOWED.contains(&cmd) {
         return None;
     }

@@ -35,5 +35,8 @@ void net_hub_pet(const char *json, long cfg_at);  // cfg_at: seconds since the s
 void net_hub_tree(const char *json);              // sent when it changes, and again after a new line
 void net_hub_news(uint32_t n, const char *json);  // the oldest that waits, 0: none
 void net_hub_say(const char *json);               // once; lost if there is no line by the time there are three
+uint8_t *net_voice_buf();                          // VOICE_MOST bytes for what he hears; nullptr: the last is still on its way
+void net_voice_send(size_t len);                   // in pieces, to the Hub
+bool net_voice_lost();                             // true once: no line took it
 bool net_hub(HubMsg &m);                          // Got, Set, Load, WantSave
 void net_settings(const Settings &s);             // they changed here

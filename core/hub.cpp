@@ -276,8 +276,8 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     m.len = strlen(text);
     m.kind = HubMsg::Tune;
   } else if (!strcmp(type, "ctrl") && cmd_s[0]) {
-    static const char *const CMDS[] = {"feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha"};
-    for (int i = 0; i < 10; i++)
+    static const char *const CMDS[] = {"feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha", "sleep"};
+    for (int i = 0; i < 11; i++)
       if (!strcmp(cmd_s, CMDS[i])) { m.ctrl_cmd = uint8_t(i + 1); m.kind = HubMsg::Control; break; }
   } else if (!strcmp(type, "visit") && has_kin) {
     m.kind = HubMsg::Visit;
@@ -326,6 +326,10 @@ bool apply_ctrl(Game &g, const HubMsg &m) {
       g.invited = true; break;
     case 10: // ha (Home Assistant)
       emote(g, Emote::Idea, m.say[0] ? m.say : "home!"); break;
+    case 11:  // sleep: a nap ends by itself below 20, so not before
+      if (g.energy >= 20) g.nap = true;
+      else emote(g, Emote::Question, "not tired");
+      break;
     default: return false;
   }
   g.touched = true;

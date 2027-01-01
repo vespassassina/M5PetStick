@@ -73,7 +73,7 @@ pub(crate) fn tabs(base: &str, here: &str, all: &[(&str, &str, &str)]) -> String
 }
 
 pub(crate) fn shared(here: &str, body: &str) -> Html<String> {
-    let t = tabs("/system", here, &[("homes", "", "Homes"), ("basics", "/basics", "Basics"), ("brain", "/brain", "Brain"), ("server", "/server", "Server"), ("channels", "/channels", "Channels")]);
+    let t = tabs("/system", here, &[("homes", "", "Homes"), ("basics", "/basics", "Basics"), ("brain", "/brain", "Brain"), ("speech", "/speech", "Speech"), ("server", "/server", "Server"), ("channels", "/channels", "Channels")]);
     let out = form("/logout", &format!(r#"<button class="btn btn-ghost" title="Lock" aria-label="Lock">{}</button>"#, icon("out")));
     page("System", &out, &(t + body))
 }

@@ -67,8 +67,8 @@ static i2s_chan_handle_t mic_rx = nullptr;
 static void mic_init() {
   // M5StickC Plus2 SPM1423 PDM microphone: CLK = GPIO0, DATA = GPIO34
   i2s_chan_config_t ch = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
-  ch.dma_desc_num = 4;
-  ch.dma_frame_num = 128;
+  ch.dma_desc_num = 8;  // a quarter of a second: nothing is lost between two pictures
+  ch.dma_frame_num = 512;
   if (i2s_new_channel(&ch, nullptr, &mic_rx) != ESP_OK) { mic_rx = nullptr; return; }
   i2s_pdm_rx_config_t cfg = {
       .clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(16000),
@@ -84,7 +84,8 @@ static void mic_init() {
 int mic_read(int16_t *buf, int max_samples) {
   if (!mic_rx || !buf || max_samples <= 0) return 0;
   size_t got = 0;
-  if (i2s_channel_read(mic_rx, buf, size_t(max_samples) * sizeof(int16_t), &got, 5) != ESP_OK) return 0;
+  const esp_err_t e = i2s_channel_read(mic_rx, buf, size_t(max_samples) * sizeof(int16_t), &got, 5);
+  if (e != ESP_OK && e != ESP_ERR_TIMEOUT) return 0;  // on time out: what there was
   return int(got / sizeof(int16_t));
 }
 

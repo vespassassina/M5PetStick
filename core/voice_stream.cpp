@@ -1,6 +1,6 @@
 #include "voice_stream.h"
 #include <algorithm>
-#include <cstdio>
+#include <cstring>
 
 namespace {
 constexpr int8_t INDEX_TAB[16] = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
@@ -61,19 +61,12 @@ int adpcm_decode(AdpcmState &s, const uint8_t *in, size_t len, int16_t *pcm, int
   return w;
 }
 
-int voice_frame_json(const uint8_t *adpcm, size_t len, int rate_hz, char *out, size_t cap) {
-  if (!adpcm || !out || len == 0 || len > 8192) return 0;
-  const size_t need = 44 + len * 2;
-  if (cap < need) return 0;
-  int n = std::snprintf(out, cap, "{\"type\":\"voice\",\"rate\":%d,\"hex\":\"", rate_hz);
-  if (n <= 0 || size_t(n) + len * 2 + 3 >= cap) return 0;
-  static constexpr char HEX[] = "0123456789abcdef";
-  for (size_t i = 0; i < len; i++) {
-    out[n++] = HEX[(adpcm[i] >> 4) & 0x0F];
-    out[n++] = HEX[adpcm[i] & 0x0F];
-  }
-  out[n++] = '"';
-  out[n++] = '}';
-  out[n] = 0;
-  return n;
+size_t voice_piece(const uint8_t *adpcm, size_t len, size_t &off, uint8_t *out, size_t cap) {
+  if (!adpcm || !out || off >= len || cap <= 2) return 0;
+  const size_t n = std::min(cap - 2, len - off);
+  out[0] = 'V';
+  out[1] = uint8_t((off == 0 ? 1 : 0) | (off + n == len ? 2 : 0));
+  std::memcpy(out + 2, adpcm + off, n);
+  off += n;
+  return n + 2;
 }

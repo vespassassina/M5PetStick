@@ -192,6 +192,18 @@ At most three messages a day for each chat, none from 22:00 to 08:00. On Telegra
 
 Keys are never shown again and are not in backups. After a lost disk, System lists what to type again.
 
+## Voice
+
+Optional. Press A on the stick and say "sleep" or "dance". The Hub turns the sound into text with one of two things, picked on its System, Speech page: your own OpenAI-style endpoint, or Parakeet (English) in a second container.
+
+For Parakeet, copy `server/stt` to the Hub's host and, in that folder:
+
+```bash
+docker compose up -d --build
+```
+
+The first build downloads the model, 477 MB, and checks it. It listens on `127.0.0.1:8096`, so only that computer reaches it. It takes about 1 GB of memory (`mem_limit` 1.5 GB) and two processor threads, `STT_THREADS` to change. Then choose **Parakeet on this server** and press **Save and test**.
+
 ## If it goes wrong
 
 | What you see | Try |
