@@ -105,7 +105,7 @@ The pet stays. A newer save can not be read by older firmware, so do not go back
 
 ## 2. The Hub (optional)
 
-A page on your network with your pets, their blogs and pictures, settings and backups. It needs Docker on a machine that stays on. A Linux host finds sticks by itself. Docker on macOS or Windows can not hear them: pair by hand, below.
+A page on your network with your pets, their diaries and pictures, settings and backups. It needs Docker on a machine that stays on. A Linux host finds sticks by itself. Docker on macOS or Windows can not hear them: pair by hand, below.
 
 It speaks plain HTTP. Keep it at home. Do not expose it to the internet.
 
@@ -192,9 +192,13 @@ At most three messages a day for each chat, none from 22:00 to 08:00. On Telegra
 
 Keys are never shown again and are not in backups. After a lost disk, Settings lists what to type again.
 
+### AI
+
+Optional. In Settings, AI & voice, turn it on, pick Anthropic or an OpenAI-style address (a local model works), paste the key if it needs one, and set the daily limits. It writes up his life on the Life tab and invents the Maker's surprise. A paid service charges you.
+
 ## Voice
 
-Optional. Press A on the stick and say "sleep" or "dance". The Hub turns the sound into text with one of two things, picked in Settings, AI & voice: your own OpenAI-style endpoint, or Parakeet (English) in a second container.
+Optional. Tap A on the stick, say "sleep" or "dance", tap A again. The Hub turns the sound into text with one of two things, picked in Settings, AI & voice: your own OpenAI-style endpoint, or Parakeet (English) in a second container.
 
 For Parakeet, copy `server/stt` to the Hub's host and, in that folder:
 

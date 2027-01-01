@@ -89,19 +89,29 @@ A is the big one on the front. B is on the side. C is the bottom one, also the p
 
 | Press | What happens |
 |---|---|
-| A | Opens a waiting Claude request. Else he listens: A sends, B cancels |
-| B | Food, hand or toy. B picks, A gives |
-| C | The menu. C moves, A does it. It goes after 3 s |
-| Hold B about 1 s | Takes a picture |
-| Hold B 3 s | Sets the clock |
+| A | Answers what is in front of him: a Claude request, mail, a creature, a fish, a star. Else he listens |
+| B | The tools: food, hand, toy. B again moves on, A goes in. Inside, B picks and A uses |
+| C | The menu. C moves, A does it. It acts by itself after 3 s |
+| Hold B about 1 s, let go | Takes a picture |
+| Hold B 3 s | Sets the clock: B changes, A next |
 | Hold A 3 s | Setup: Wi-Fi, town, sound, brightness |
-| Hold C 1 s | Screen off. Held 6 s it cuts the power |
-| Hold A and B 3 s | Calls the ship |
+| Hold C 1 s, let go | Screen off. Held 6 s it cuts the power |
+| Hold A and B, speak, let go before 3 s | Talk |
+| Hold A and B 3 s | Calls the ship. The same again sends it away |
+
+| Move | What happens |
+|---|---|
 | Tilt | He slides |
+| Shake | He gets dizzy |
+| Turn it face down | Quiet, screen off |
+| Flick, when fishing | Casts and pulls |
+| Clap, blow, play music | He answers |
+
+In the album A is older, B is newer, C closes. At a Claude request A allows, B denies, C leaves it.
 
 ## Talking to him
 
-Press A, say one thing in English, press A again. Five seconds at most. It needs the Hub, and speech set up on it.
+Tap A, say one thing in English, tap A again. Five seconds at most. Or hold A and B while you speak, and let go before 3 s. It needs the Hub, and speech set up on it.
 
 | Say | He |
 |---|---|
@@ -148,6 +158,13 @@ It drifts back with time. A baby does not change. His pictures at each age are o
 - **Wants**: food, a hand, a toy. The tools at the top of the screen answer them.
 - **Out and about**: fishing, school, parties, trips, space, holidays, visits, rides.
 - **Games**: Catch, Hop, Runner.
+- **Outings**: sport, music, hobbies and far places.
+- **Caves**: say "cave" and he goes exploring.
+- **Creatures**: walk with the stick. Every 500 steps one may show up: press A. There are twelve.
+- **Shells**: caring, games, lessons, fishing and walking earn them. Spend them in the shop, put things on in the wardrobe.
+- **Sky**: a rainbow after rain, a shooting star to wish on.
+- **Desk**: on a USB dock he shows the time.
+- **Add-ons**, on the Grove port: an ENV III or IV sensor, an RFID2 reader whose tags give treats and shells.
 - **Home**: a house that grows, a shop, a wardrobe, a garden.
 - **Pictures**: hold B. He takes his own too. There is room for 48.
 - **Tunes**: paste a ringtone (RTTTL) on the setup page, or send one from his settings on the Hub, under Music. He plays it on the guitar.
@@ -159,8 +176,12 @@ It drifts back with time. A baby does not change. His pictures at each age are o
 |---|---|
 | Front | All your pets, this manual, Settings |
 | His page | Tabs: Diary, Photos, Life, Tree. The ? lists what he knows |
-| His settings (the cog on his page) | General: name, look, visibility, screen, sound, weather, town, Claude. Then Music, Messages, Sharing, Maker, Stick & backup |
+| His settings (the cog on his page) | General: name, look, visibility, screen, sound, weather, town, Claude. Then Music, Messages, Maker, Stick & backup |
 | Settings (on the front) | General: password, your birthday, public link, new sticks. AI & voice, Channels, Server |
+
+**Maker.** Ask for new clothes, a toy, furniture, a place or a surprise, and pick one of three. It works without AI. With it, the surprise is invented for him.
+
+**AI.** It writes up his life and adds moments to the Life tab, and invents the Maker's surprise. Off until you turn it on, under Settings, AI & voice: Anthropic, or an OpenAI-style address such as a local model. Set a daily limit for each pet and for all. A paid service charges you.
 
 **His look.** All pets start the same. When he grows he picks his own colours, banner and motto, from what he likes to do. On his settings you can pick a look, or hand the choice back.
 

@@ -2,13 +2,13 @@
 
 **A virtual pet with a very interesting life.**
 
-Lives on a pixel island inside an M5StickC Plus2 (and ready for Stick S3), a small stick with a screen, three buttons and a speaker. It never dies.
+Lives on a pixel island inside an M5StickC Plus2, a small stick with a screen, three buttons and a speaker. It never dies.
 
 <p align="center"><img src="docs/img/island.png" width="720" alt="Scenes from his life on the island"></p>
 
 He gets hungry, tired, bored and lonely, and he tells you. He grows up with you (1 human day = 3 pet months), goes to school, makes friends, travels the world, builds robots, goes to concerts, and has a life of his own. He also knows you are watching.
 
-No app, no account, no cloud. The stick is the whole game. Wi-Fi, a standalone Hub at home, AI, and optional Level 5 AgentChan are there if you want them. Free and open source, GPL v2.
+No app, no account, no cloud. The stick is the whole game. Wi-Fi, a Hub at home, AI and [AgentChan](#with-ai) are there if you want them. Free and open source, GPL v2.
 
 This page does not tell you everything. Finding out is half the fun.
 
@@ -20,11 +20,11 @@ Each level adds to the one before. Stop where you like.
 
 | Level | You need | You get |
 |---|---|---|
-| **1. The stick** | The stick and a cable to flash it | The whole pet: his life, 72+ activities, games, rides, caves, pictures. You set the clock by hand |
+| **1. The stick** | The stick and a cable to flash it | The whole pet: his life, outings, games, rides, a shop, pictures. You set the clock by hand |
 | **2. On Wi-Fi** | A 2.4 GHz network | The sky of your town: weather, time, sun, seasons and moon |
-| **3. With the Hub (standalone)** | A machine at home with Docker (no AgentChan needed) | A page for each pet with his Diary, Pictures, scrollable Life tab, Tree, Maker, settings, history, backups, and phone notifications |
-| **4. AI in the Hub** | Optional Brain API key or local model | AI life summaries & moments, Maker places/activities/surprises, Director reactions, written postcards, with daily cost caps |
-| **5. AgentChan** | Optional [AgentChan](#with-ai) server (and Stick S3 for voice) | He remembers and interacts, push-to-talk mode (no wake word), AgentChan can control the pet and games, and talk with StackChan or Home Assistant |
+| **3. With the Hub** | A machine at home with Docker | A page for each pet: Diary, Photos, Life, Tree. Maker, settings, history, backups, messages to your phone, voice |
+| **4. AI in the Hub** | An Anthropic key, or a model at an OpenAI-style address | He writes up his life and adds moments to it, and the Maker can invent a surprise. With a daily cost limit |
+| **5. AgentChan** | An [AgentChan](#with-ai) server | It sends him messages, hears what you say to him, and can feed him, play with him and send him places |
 
 ## The Hub
 
@@ -32,11 +32,13 @@ A small server in one Docker container, for your home network. It is optional.
 
 | | |
 |---|---|
-| Hub | All your pets on one page. Each is fully apart from the others |
+| Front | All your pets on one page. Each is fully apart from the others. A manual |
 | Diary | One page for each pet. Every day he writes about it, with his pictures |
-| Pictures | His album, by adventures, friends and discoveries, with a slideshow |
+| Photos | His album, by adventures, friends and discoveries, with a slideshow |
+| Life and Tree | How he grew, what he found, who came before |
+| Maker | Ask for new clothes, toys, furniture, places or a surprise |
 | Telling you | He writes to you on Telegram, ntfy, email or Discord. Off until you set it up |
-| Settings | His look, sound and messages, history, and a backup every night |
+| Settings | His look, screen, sound and town, history, and a backup every night |
 
 A stick on the same network finds it and moves in by itself.
 
@@ -59,9 +61,13 @@ It speaks plain HTTP, and it uses the host's network to hear sticks (TCP 8095, U
 
 ### With AI
 
-If you run an AgentChan server, pair the Hub with it in Settings, AI & voice, and choose which pets hear it. What the agent sends arrives on the stick as mail. A stick without a Hub can pair with AgentChan directly.
+Off until you turn it on, in Settings, AI & voice. Pick Anthropic, or an OpenAI-style address such as a local model. Set a daily limit for each pet and one for all. A paid service charges you.
 
-An AI that answers what you do with him, and makes new things for him, is in the [plan](docs/PLAN.md). It is not built. When it is, it will be off until you turn it on, with its cost shown and a limit a day.
+AgentChan is paired on the same page. Choose which pets hear it. What it sends arrives on the stick as mail. A stick without a Hub can pair with AgentChan directly.
+
+### Voice
+
+Tap A, say one thing in English, tap A again. Or hold A and B while you speak. "dance", "eat", "sleep". It needs the Hub and speech set up: Parakeet in a second container, or your own endpoint. See the [setup guide](docs/SETUP.md#voice).
 
 ## What he does
 
@@ -74,6 +80,9 @@ An AI that answers what you do with him, and makes new things for him, is in the
 - **He has a life.** What happens later, you will see.
 - **He sees you**: he waves, knocks on the glass, peeks.
 - **He takes pictures**, and so can you.
+- **He notices the stick.** Shake it, turn it over, clap, play music near it.
+- **Walk with him** and you find shells and wild creatures. There are twelve.
+- **He shops** with his shells: hats, clothes, things for home and garden.
 - **He talks** in beeps and sweeps, hearts, tears, sunglasses and a few words over his head. He speaks when you do something, and keeps quiet when you do not.
 - **Touch him** and the picture comes close. Throw him food or a toy and he runs for it. Too many snacks and he is stuffed. Tilt the stick and he slides.
 - **He can keep the [Claude](#keep-claude-company) desktop app company.**
@@ -84,19 +93,22 @@ An AI that answers what you do with him, and makes new things for him, is in the
 
 | Do | Get |
 |---|---|
-| B | Picks food, hand or toy |
-| A | Opens its things. B picks one, A gives it |
-| C | Opens the menu |
+| A | Answers what is in front of him: a Claude request, mail, a creature, a fish, a star. Else he listens |
+| B | The tools: food, hand, toy. B again moves on, A goes in. Inside, B picks and A uses |
+| C | The menu. C moves, A does it |
 | Hold B about 1 s, let go | Takes a picture |
 | Hold B 3 s | Sets the clock: B changes, A next |
 | Hold A 3 s | Setup: Wi-Fi, town, sound, brightness |
 | Hold C 1 s, let go | Screen off. Holding it 6 s cuts the power |
-| Hold A and B 3 s | Calls the ship. A again and he leaves; B and he stays |
+| Hold A and B, speak, let go before 3 s | Talk |
+| Hold A and B 3 s | Calls the ship. The same again sends it away |
 | Tilt | He slides |
+| Shake | He gets dizzy |
+| Face down | Quiet, screen off |
 
-**The tools** at the top of the screen are food for hunger, a hand for a cuddle and a toy for boredom. Each opens a few choices. He likes some more than others.
+**The tools** answer hunger, loneliness and boredom. He likes some things more than others.
 
-**The menu** is a row of pictures at the bottom. C moves, A does it. Leave it alone for 3 seconds and it goes. It shows only what he can do now: a baby has a few things, a grown one many.
+**The menu** is a row of pictures at the bottom. It acts by itself 3 seconds after the last press. It shows only what he can do now: a baby has a few things, a grown one many.
 
 ## How to
 
@@ -138,6 +150,10 @@ He sits at a laptop while the Claude desktop app works, and puts up a sign when 
 1. Setup page: Claude on your computer, On.
 2. Claude app: Help, Troubleshooting, Enable Developer Mode. Then Developer, Open Hardware Buddy, Connect.
 3. Type the code the stick shows.
+
+### Add-ons
+
+Plug into the Grove port, both optional: an ENV III or IV sensor (he feels the room), an RFID2 reader (tags give him things).
 
 ## Install
 

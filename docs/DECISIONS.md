@@ -1,5 +1,9 @@
 # Decisions
 
+- 2027-01-01: The README, manual and setup guide claim only what the stick and
+  the Hub really call. The beam, Travel Radar, StreetPass, IR wand, Cardputer
+  port, live AI reactions and written postcards have code but no caller, so they
+  are not advertised.
 - 2027-01-01: "Sleeps after" works again and is back on the Hub. On battery the
   screen goes off after the owner's choice (1 min by default), sooner when the
   battery is low. This replaces the 10 minute timeout of 2026-12-30: that made
