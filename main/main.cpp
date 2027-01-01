@@ -284,6 +284,11 @@ static void hub_tick() {
       }
       cfg_at = -1;  // the page's word is the last one now
       net_hub_say("{\"type\":\"was_set\"}");
+    } else if (m.kind == HubMsg::Tune) {
+      strlcpy(own_text, reinterpret_cast<const char *>(m.data), sizeof own_text);
+      use_tune();
+      set_blob("tune", own_text, sizeof own_text);
+      net_hub_say("{\"type\":\"tuned\"}");
     } else if (m.kind == HubMsg::WantSave) {
       static uint8_t b[SAVE_SIZE];
       static char out[2 * SAVE_SIZE + 40];
