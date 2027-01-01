@@ -155,6 +155,29 @@ static void moods() {  // he needs his human
   CHECK(b[0] == 15 && unpack(b, sizeof b, q, w) && q.lonely == 42 && q.bond == 17);
   b[0] = 14; q = Game{}; CHECK(unpack(b, sizeof b, q, w) && q.lonely == 0 && q.bond == 60);
 }
+static void switches() {  // bad moods and menu names can be turned off; both on unless told
+  CHECK(Game{}.moods && Game{}.names);
+  Game g = island(); g.moods = false; g.lonely = 80; g.bond = 10; CHECK(feeling(g) == Feeling::Fine);
+  Game fine = g; fine.lonely = 0; fine.bond = 60; CHECK(pic(g) == pic(fine));
+  g = island(); g.moods = false; Input shake; shake.shake = true; run(g, shake, .1f); CHECK(g.temper == 0 && g.bond == 60);
+  run(g, {}, 4); g.temper = 90; use(g, Tool::Ball); CHECK(g.ball.on);
+  g = island(); g.moods = false; g.bond = 10; welcome(g, 900, 12); CHECK(g.greet > 0);
+  g = island(); g.moods = false; elapse(g, 48 * 3600, 12); CHECK(g.lonely == 0 && g.bond == 60);
+  g = island(); g.moods = false; g.hunger = 70; CHECK(feeling(g) == Feeling::Hungry);  // wants stay
+  g = island(); press(g, false); auto named = pic(g); g.names = false;
+  CHECK(!std::equal(named.end() - W * 24, named.end(), pic(g).end() - W * 24));
+  // settings: on by default, an older blob keeps its Wi-Fi and gets both on
+  Settings s; CHECK(s.version == 3 && s.moods == 1 && s.names == 1 && valid(s));
+  Settings old; old.version = 2; strcpy(old.ssid, "home"); old.weather = 0;
+  Settings got; CHECK(load_settings(&old, offsetof(Settings, moods), got) && got.moods && got.names && !got.weather && !strcmp(got.ssid, "home"));
+  s.moods = s.names = 0; CHECK(load_settings(&s, sizeof s, got) && !got.moods && !got.names);
+  got = {}; CHECK(!load_settings(&s, 12, got) && got.moods);
+  s.version = 9; CHECK(!load_settings(&s, sizeof s, got));
+  Form f; CHECK(parse_form("moods=1", 7, f) && f.s.moods && !f.s.names);
+  HubMsg m; const char *j = "{\"type\":\"set\",\"moods\":0,\"names\":0}"; CHECK(read_hub(j, strlen(j), m) && m.moods == 0 && m.names == 0);
+  s = {}; CHECK(apply_set(m, s) && !s.moods && !s.names && !apply_set(m, s));
+  const Stick k{83, "1.1.0", &s, -1}; char out[800]; g = island(); s = {}; CHECK(pet_json(g, k, out, sizeof out) > 0 && strstr(out, "\"moods\":1,\"names\":1"));
+}
 static void menu_names() {  // the bottom of the screen says what is picked
   Game g = island(); CHECK(!menu_name(g));
   press(g, false); CHECK(std::string(menu_name(g)) == "Food");
@@ -1060,7 +1083,7 @@ static void colleague() {  // S6.4 to S6.8
   g.asleep = true; CHECK(seven == pic(g, p)); g.asleep = false; g.screen = Screen::Mail; CHECK(seven == pic(g, p)); g.screen = Screen::Island;
   h = g; p.a = p.b = true; run(h, p, 5); CHECK(h.screen == Screen::Island && h.tools == g.tools && h.x == g.x);
   // Off unless you say so; what was stored before still reads
-  Settings s; CHECK(!s.claude && valid(s) && sizeof s == 252); Form f; CHECK(form("claude=1&bright=2", f) && f.s.claude == 1 && form("bright=2", f) && f.s.claude == 0);
+  Settings s; CHECK(!s.claude && valid(s) && sizeof s == 256); Form f; CHECK(form("claude=1&bright=2", f) && f.s.claude == 1 && form("bright=2", f) && f.s.claude == 0);
 }
 static Game aged(float days) { Game g = island(); g.life = days * 86400; g.l.stage = uint8_t(stage(g)); g.seen = 3; g.kept = 255; if (days >= 72) g.form = 1; return g; }
 static void walk_in(Game &g, Go what, Input i = {}) { go(g, what, i); CHECK(g.errand == what); for (int k = 0; k < 2000 && g.errand == what; k++) update(g, i, .05f); }
@@ -1485,6 +1508,8 @@ static void hub() {  // Sprint 13: what the server hears
   CHECK(strstr(out, "\"bright\":2,\"sound\":1,\"sleep\":60,\"claude\":0") && !strstr(out, "cfg_age"));
   CHECK(pet_json(g, {83, "1.1.0", &s, 7}, out, sizeof out) > 0 && strstr(out, "\"cfg_age\":7"));
   CHECK(pet_json(g, k, out, 20) == 0);
+  { Game m = g; m.hunger = 70.4f; m.energy = 20; m.fun = 30; m.love = 40; m.lonely = 55; m.bond = 80; CHECK(pet_json(m, k, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"hunger\":70,\"tired\":20,\"bored\":30,\"cuddle\":40,\"lonely\":55,\"bond\":80,\"mood\":\"hungry\"")); }
   auto has = [&](const Game &p, Go w) { CHECK(pet_json(p, k, out, sizeof out) > 0); const char *at = strstr(out, "\"has\":"); CHECK(at); return (atol(at + 6) >> int(w)) & 1; };
   CHECK(has(g, Go::Door) && has(g, Go::Party) && !has(g, Go::Garden) && !has(g, Go::Fly));  // S9: what his menu holds
   { Game big = g; big.life = 250 * 86400.0; CHECK(has(big, Go::Garden) && has(big, Go::Fly) && has(big, Go::Stars) && !has(big, Go::School) && !has(big, Go::Space)); big.l.ship = 1; CHECK(has(big, Go::Space)); }
@@ -1523,7 +1548,7 @@ static void outdoors_hud() {  // S4.20: weather and time where he is, and the li
   CHECK(parse_weather(w, r) && r.temp == -4 && r.hum == 81);
   CHECK(parse_weather(R"({"utc_offset_seconds":0,"current":{"weather_code":0},"daily":{"sunrise":["2026-12-30T06:50"],"sunset":["2026-12-30T16:35"]}})", r) && r.temp == NO_TEMP && r.hum == -1);
 
-  Settings s; CHECK(s.version == 2 && s.weather == 1 && s.clock == 1);
+  Settings s; CHECK(s.version == 3 && s.weather == 1 && s.clock == 1);
   Settings old; old.version = 1; old.weather = 0xA5; old.clock = 7; strcpy(old.ssid, "home");  // what the padding held
   upgrade(old); CHECK(valid(old) && old.weather == 1 && old.clock == 1 && !strcmp(old.ssid, "home"));
   old.weather = 0; upgrade(old); CHECK(old.weather == 0);  // only once
@@ -2336,6 +2361,10 @@ static void daily_activities_24() {  // 72 mundane, common, fun & uncommon activ
   const char *c_act = R"({"type":"ctrl","cmd":"activity","arg":54,"say":""})";
   CHECK(read_hub(c_act, strlen(c_act), m) && m.kind == HubMsg::Control && apply_ctrl(g, m) && g.scene == Scene::Activity && g.activity.kind == activity::MeetPope);
   end_scene(g);
+  for (const char *c : {R"({"type":"ctrl","cmd":"feed","arg":0,"say":""})", R"({"type":"ctrl","cmd":"pet","arg":0,"say":""})", R"({"type":"ctrl","cmd":"play","arg":0,"say":""})"}) {
+    Game lone = island(); lone.lonely = 80; lone.bond = 50;  // a hand from far away is company too
+    CHECK(read_hub(c, strlen(c), m) && apply_ctrl(lone, m) && lone.lonely < 80 && lone.bond > 50);
+  }
   const char *c_sc = R"({"type":"ctrl","cmd":"stackchan","arg":0,"say":""})";
   CHECK(read_hub(c_sc, strlen(c_sc), m) && apply_ctrl(g, m) && g.invited);
   const char *c_ha = R"({"type":"ctrl","cmd":"ha","arg":0,"say":"lights on"})";
@@ -2809,7 +2838,7 @@ int main() {
   claude(); buddy();
   asked(); colleague(); gifs(); folder(); claude_screen();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
-  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); moods(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
+  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); moods(); switches(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();

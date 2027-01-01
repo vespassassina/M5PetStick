@@ -1626,7 +1626,7 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
     if (g.card && !away) postcard(c, g);
     else if (g.tools > 0) {
       g.going ? go_row(c, g, in) : tool_row(c, g);
-      name_plate(c, menu_name(g));
+      if (g.names) name_plate(c, menu_name(g));
     }
     over();
     if (g.tools == 0 && !(g.card && !away) && !asking(g) && !journey::asking_choice(g)) {

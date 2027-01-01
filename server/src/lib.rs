@@ -9,6 +9,7 @@ pub mod life;
 mod look;
 mod manual;
 pub mod maker;
+mod metrics;
 mod diary;
 mod html;
 mod link;

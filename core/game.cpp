@@ -124,18 +124,19 @@ Want want(const Game &g) {
 }
 
 Feeling feeling(const Game &g) {
-  if (g.temper >= WANTS) return Feeling::Angry;
+  if (g.moods && g.temper >= WANTS) return Feeling::Angry;
   if (g.hunger > WANTS) return Feeling::Hungry;
   if (g.energy > WANTS) return Feeling::Tired;
-  if (g.bond < UNLOVED) return Feeling::Sad;
-  if (g.lonely > WANTS) return Feeling::Lonely;
+  if (g.moods && g.bond < UNLOVED) return Feeling::Sad;
+  if (g.moods && g.lonely > WANTS) return Feeling::Lonely;
   return g.fun > WANTS ? Feeling::Bored : Feeling::Fine;
 }
-static void company(Game &g, float less, float love) {  // you did something with him
+void company(Game &g, float less, float love) {
   add(g.lonely, -less);
   add(g.bond, love);
 }
 static void cross(Game &g, float much, float hurt) {
+  if (!g.moods) return;
   add(g.temper, much);
   add(g.bond, -hurt);
 }
@@ -206,8 +207,11 @@ static void live(Game &g, float s, bool night) {  // wants grow, sleep mends
     add(g.love, s * 100 / (5 * HOUR));
   }
   add(g.temper, -s * 100 / (HOUR / 2));
-  if (!night) add(g.lonely, s * 100 / (48 * HOUR));  // nobody but you can mend this
-  if (g.lonely > WANTS || g.hunger > SELF - 5) add(g.bond, -hours);
+  if (!g.moods) g.lonely = g.temper = 0;  // turned off: nothing builds up and he holds no grudge
+  else {
+    if (!night) add(g.lonely, s * 100 / (48 * HOUR));  // nobody but you can mend this
+    if (g.lonely > WANTS || g.hunger > SELF - 5) add(g.bond, -hours);
+  }
   if (g.nap && g.energy < 20) g.nap = false;
 }
 
@@ -369,7 +373,7 @@ void welcome(Game &g, float away, int hour) {
   }
   const bool sleeps = pet_night(hour) || g.nap;
   if (away >= AWAY_MAX) { g.sulk = 10; g.grass = 1; }  // asleep, it sulks when it wakes
-  else if (!sleeps && g.bond < UNLOVED) emote(g, Emote::Tear, "oh. you.");  // he does not run to you
+  else if (!sleeps && g.moods && g.bond < UNLOVED) emote(g, Emote::Tear, "oh. you.");  // he does not run to you
   else if (!sleeps) {
     g.greet = 2.5f;
     say(g, Sound::Hello);
@@ -443,7 +447,7 @@ static void use(Game &g, const Input &in) {
     case Tool::Ball:
       if (g.asleep && !g.nap) { g.smile = 2; break; }
       if (g.ball.on || g.door > 0) break;
-      if (g.temper >= WANTS) { g.refuse = 1.4f; say(g, Sound::No); emote(g, Emote::Angry, "no!"); break; }
+      if (g.moods && g.temper >= WANTS) { g.refuse = 1.4f; say(g, Sound::No); emote(g, Emote::Angry, "no!"); break; }
       teach(g, like);
       tree::feed(g, tree::Feed(int(tree::Feed::Ball) + item));
       look_up(g, 130);

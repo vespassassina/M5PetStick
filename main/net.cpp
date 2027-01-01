@@ -109,14 +109,14 @@ static esp_err_t on_settings(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
   Settings s;
   Brain b;
-  static char song[TUNE_TEXT], quoted[2 * TUNE_TEXT + 3], out[880 + sizeof quoted];  // one server task
+  static char song[TUNE_TEXT], quoted[2 * TUNE_TEXT + 3], out[920 + sizeof quoted];  // one server task
   { Hold h; s = cur; b = brain; memcpy(song, tune, sizeof song); }
   char ssid[6 * 33], place[6 * 64];
   if (!json_text(s.ssid, ssid, sizeof ssid) || !json_text(s.place, place, sizeof place) || !json_text(song, quoted, sizeof quoted)) return ESP_FAIL;
   char host[sizeof b.host + 16];
   brain_url(b, host, sizeof host);
-  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"claude\":%d,\"bright\":%d,\"sleep\":%d,\"weather\":%d,\"clock\":%d,\"brain\":\"%s\",\"paired\":%s,\"tune\":%s}", ssid,
-           s.pass[0] ? "true" : "false", place, s.sound, s.claude, s.bright, s.sleep, s.weather, s.clock, host, b.token[0] && !refused ? "true" : "false", quoted);
+  snprintf(out, sizeof out, "{\"ssid\":%s,\"has_pass\":%s,\"place\":%s,\"sound\":%d,\"claude\":%d,\"bright\":%d,\"sleep\":%d,\"weather\":%d,\"clock\":%d,\"moods\":%d,\"names\":%d,\"brain\":\"%s\",\"paired\":%s,\"tune\":%s}", ssid,
+           s.pass[0] ? "true" : "false", place, s.sound, s.claude, s.bright, s.sleep, s.weather, s.clock, s.moods, s.names, host, b.token[0] && !refused ? "true" : "false", quoted);
   return json(r, out);
 }
 static esp_err_t on_photos(httpd_req_t *r) {
@@ -515,7 +515,7 @@ static int wait_s;  // before the next call
 
 // ---- the Hub
 // Behind the lock, from the loop
-static char pet_text[560], news_text[240], tree_text[600];
+static char pet_text[800], news_text[240], tree_text[600];
 static uint32_t pet_ver, news_n, tree_ver;
 static long pet_cfg_at = -1;
 static QueueHandle_t says, heard;

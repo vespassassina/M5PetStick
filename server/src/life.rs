@@ -125,6 +125,7 @@ fn render_life(app: &App, h: &HomeRow, above: &str) -> Res<Html<String>> {
 
     if let Some(p) = pets.first() {
         body.push_str(&crate::guide::growing_up(&p.state));
+        body.push_str(&crate::metrics::section(app, &home, p, &pictures)?);
     }
 
     // AI Life Summary card

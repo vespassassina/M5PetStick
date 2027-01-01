@@ -5,7 +5,7 @@
 #include <cstring>
 
 bool valid(const Settings &s) {
-  return s.version == 2 && s.bright >= 1 && s.bright <= 3 && (s.sleep == 30 || s.sleep == 60 || s.sleep == 120) &&
+  return s.version == 3 && s.bright >= 1 && s.bright <= 3 && (s.sleep == 30 || s.sleep == 60 || s.sleep == 120) &&
          memchr(s.ssid, 0, sizeof s.ssid) && memchr(s.pass, 0, sizeof s.pass) && memchr(s.place, 0, sizeof s.place) &&
          memchr(s.found, 0, sizeof s.found) && std::fabs(s.lat) <= 90 && std::fabs(s.lon) <= 180;
 }
@@ -58,7 +58,7 @@ bool parse_form(const char *body, size_t len, Form &f) {
   n.utc = n.offset = 0;
   n.s.sound = 0;  // a box left empty is not sent
   n.s.claude = 0;
-  n.s.weather = n.s.clock = 0;
+  n.s.weather = n.s.clock = n.s.moods = n.s.names = 0;
   n.code[0] = 0;
   bool has_pass = false;
   for (const char *p = body, *stop = body + len; p < stop;) {
@@ -78,6 +78,8 @@ bool parse_form(const char *body, size_t len, Form &f) {
       else if (is("claude")) n.s.claude = 1;
       else if (is("weather")) n.s.weather = 1;
       else if (is("clock")) n.s.clock = 1;
+      else if (is("moods")) n.s.moods = 1;
+      else if (is("names")) n.s.names = 1;
       else if (is("bright")) { ok = number(1, 3); n.s.bright = uint8_t(v); }
       else if (is("sleep")) { ok = number(30, 120); n.s.sleep = int16_t(v); }
       else if (is("utc")) { ok = number(1767225600, 4102444800); n.utc = v; }  // 2026 .. 2099
@@ -135,6 +137,17 @@ int form_tune(const char *body, size_t len, char out[TUNE_TEXT]) {
 }
 void upgrade(Settings &s) {
   if (s.version == 1) s.version = 2, s.weather = s.clock = 1;
+  if (s.version == 2) s.version = 3, s.moods = s.names = 1;
+}
+
+bool load_settings(const void *blob, size_t len, Settings &s) {
+  if (len != sizeof s && len != offsetof(Settings, moods)) return false;  // version 1 and 2 ended there
+  Settings kept;
+  memcpy(&kept, blob, len);
+  upgrade(kept);
+  if (!valid(kept)) return false;
+  s = kept;
+  return true;
 }
 Sky sky_of(int w) {
   if (w >= 95) return Sky::Storm;

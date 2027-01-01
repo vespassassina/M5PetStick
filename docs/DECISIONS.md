@@ -1,5 +1,13 @@
 # Decisions
 
+- 2027-01-01: Bad moods and menu names can each be turned off, both on by
+  default, on the setup page and the Hub. Off: never cross, sad or lonely, and
+  nothing builds up; hunger, tiredness and boredom stay, they are the game.
+  Settings version 3, 252 to 256 bytes: older ones load and keep the Wi-Fi.
+  Firmware older than this would not read the new settings.
+- 2027-01-01: The Hub's Life tab shows the hidden levels, four counts and two
+  graphs of the last 14 days, drawn as plain SVG, no script library. The Hub
+  keeps one reading an hour for 90 days.
 - 2027-01-01: He has two hidden levels, how lonely he is and how much he loves
   you, and moods you can mend: cross, sad, lonely, besides hungry, tired and
   bored. The stick shows a face and a bubble, never a bar. Only you cure

@@ -129,3 +129,51 @@ async fn life_tab_renders_scrollable_lifeline_and_ai_summarize_and_add() {
     assert!(site.contains("Visitor #000001"));
     assert!(site.contains("<svg"));
 }
+
+#[tokio::test]
+async fn life_tab_shows_the_hidden_bars_the_kpis_and_the_graphs() {
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    hello(&mut ws, "pip").await;
+    let home = s.app.homes().unwrap()[0].clone();
+    let url = s.url(&format!("/p/{}/life", home.slug));
+    let c = reqwest::Client::new();
+
+    // An old stick says nothing about feelings: no bars, but the counts are there
+    let page = c.get(&url).send().await.unwrap().text().await.unwrap();
+    assert!(page.contains("Days on the Hub") && page.contains("What happened"));
+    assert!(!page.contains("Loneliness"), "no numbers, no bars");
+
+    let mut m = pet("pip");
+    for (k, v) in [("hunger", 70), ("tired", 20), ("bored", 30), ("cuddle", 40), ("lonely", 63), ("bond", 27)] {
+        m[k] = json!(v);
+    }
+    m["mood"] = json!("sad");
+    say(&mut ws, m).await;
+    let db = s.app.home(home.id).unwrap();
+    for _ in 0..100 {
+        if !db.stats(0, 0).unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let seen = db.stats(0, 0).unwrap();
+    assert_eq!((seen.len(), seen[0].v), (1, [70, 20, 30, 40, 63, 27]));
+
+    // One row an hour, the last one wins; old rows go
+    let now = petstick::now();
+    let hour = now - now % 3600;
+    let mut st = json!({"hunger": 1, "tired": 2, "bored": 3, "cuddle": 4, "lonely": 5, "bond": 600});
+    db.keep_stats(7, now - 100 * 86400, &st).unwrap();
+    db.keep_stats(7, hour - 7200, &st).unwrap();
+    st["lonely"] = json!(9);
+    db.keep_stats(7, hour - 7199, &st).unwrap();
+    let seven = db.stats(7, 0).unwrap();
+    assert_eq!((seven.len(), seven[0].v), (1, [1, 2, 3, 4, 9, 100]));
+
+    let page = c.get(&url).send().await.unwrap().text().await.unwrap();
+    for want in ["Loneliness", "Love for you", "63", "27", "Sad", "You and him", "What he needs", "<polyline", "Numbers"] {
+        assert!(page.contains(want), "missing {want}");
+    }
+}

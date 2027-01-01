@@ -99,7 +99,7 @@ A is the big one on the front. B is on the side. C is the bottom one, also the p
 | Hold A and B, speak, let go before 3 s | Talk |
 | Hold A and B 3 s | Calls the ship. The same again sends it away |
 
-While a menu is open, the name of the picked item shows at the bottom of the screen.
+While a menu is open, the name of the picked item shows at the bottom of the screen. You can hide it (see Switches).
 
 | Move | What happens |
 |---|---|
@@ -187,13 +187,23 @@ He tells you with his face and a bubble. There are no bars on the stick.
 
 When he loves you less he no longer runs to greet you. It always comes back.
 
+## Switches
+
+Both are on at first. Change them on the stick's setup page or on his Settings page in the Hub.
+
+| Switch | Off means |
+|---|---|
+| Bad moods | Never cross, sad or lonely. Nothing builds up. He still gets hungry, tired and bored |
+| Menu names | No name at the bottom of an open menu |
+
 ## The Hub
 
 | Where | What is there |
 |---|---|
 | Front | All your pets, this manual, Settings |
 | His page | Tabs: Diary, Photos, Life, Tree. The ? lists what he knows |
-| His settings (the cog on his page) | General: name, look, visibility, screen, sound, weather, town, Claude. Then Music, Messages, Maker, Stick & backup |
+| His settings (the cog on his page) | General: name, look, visibility, screen, sound, weather, town, Claude, bad moods, menu names. Then Music, Messages, Maker, Stick & backup |
+| His Life tab | How he is now, loneliness and love for you included. Days on the Hub, moments this week, pictures, places. Graphs of the last 14 days |
 | Settings (on the front) | General: password, your birthday, public link, new sticks. AI & voice, Channels, Server |
 
 **Maker.** Ask for new clothes, a toy, furniture, a place or a surprise, and pick one of three. It works without AI. With it, the surprise is invented for him.
