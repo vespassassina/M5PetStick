@@ -4,7 +4,7 @@
 enum class Paired : uint8_t { Yes, Code, Gone };  // Code: it said no. Gone: nothing sensible answered
 Paired desk_pair(Brain &b, const char *code);
 enum class Ended : uint8_t { Left, Cut, Refused };  // Refused: the token is not good any more
-constexpr int TELL_MAX = 1100;                  // the longest thing the stick says: a piece of a picture
+constexpr int TELL_MAX = 1700;                  // the longest thing the stick says: his save, as hex
 struct Line {
   bool (*leave)();                              // asked several times a second
   bool (*take)(Frame what, const Mail &m);      // false: no room, it is not acknowledged

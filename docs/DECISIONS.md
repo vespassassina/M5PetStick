@@ -1,5 +1,13 @@
 # Decisions
 
+- 2027-01-01: His save outgrew the link: as hex it is 1673 bytes on the stick
+  (limit 1100) and 1648 characters on the Hub (limit 1024). The stick hung up
+  and retried for ever, so nothing from the Hub arrived, and no backup had been
+  kept since the save passed 512 bytes (2026-12-30). A `static_assert` now
+  stops a build whose save does not fit, and the Hub takes up to 4096. Static
+  memory is nearly full, so the stick sends straight from one buffer instead of
+  copying into a second.
+
 - 2027-01-01: Tunes go to the stick from the Hub (`tune`, answered by `tuned`).
   The pack in `tunes/` holds only melodies older than copyright and one of our
   own, because the repository is public. Your own copy of anything else can be

@@ -278,3 +278,18 @@ async fn push_to_talk_voice_frame_is_accepted_and_replied() {
     // Malformed / oversized voice frame -> safely ignored (no crash)
     say(&mut ws, json!({ "type": "voice", "rate": 8000, "hex": "zzzz" })).await;
 }
+
+#[tokio::test]
+async fn a_whole_save_is_kept() {
+    // SAVE_SIZE in core/save.h is 824 bytes, sent as hex.
+    let data = "ab".repeat(824);
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    say(&mut ws, pet("pip")).await;
+    assert_eq!(next(&mut ws).await["type"], "want");
+    say(&mut ws, json!({ "type": "save", "data": data })).await;
+    news(&mut ws, 1, "woke", "").await; // the save was heard before this
+    let id = s.app.homes().unwrap()[0].id;
+    assert_eq!(s.app.home(id).unwrap().saves().unwrap().len(), 1);
+}

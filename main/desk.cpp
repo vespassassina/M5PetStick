@@ -42,12 +42,10 @@ Paired desk_pair(Brain &b, const char *code) {
   return ok ? Paired::Yes : status == 400 || status == 429 ? Paired::Code : Paired::Gone;
 }
 
-static bool send(esp_transport_handle_t ws, const char *text, int len, bool binary = false) {
-  static char out[TELL_MAX];  // the library scrambles it in place: a constant, in flash, would crash
-  if (len > int(sizeof out)) return false;
-  memcpy(out, text, len);
+// The library scrambles the text in place: give it memory of our own, never a constant in flash.
+static bool send(esp_transport_handle_t ws, char *text, int len, bool binary = false) {
   const int op = binary ? WS_TRANSPORT_OPCODES_BINARY : WS_TRANSPORT_OPCODES_TEXT;
-  return esp_transport_ws_send_raw(ws, ws_transport_opcodes_t(op | WS_TRANSPORT_OPCODES_FIN), out, len, 2000) == len;
+  return esp_transport_ws_send_raw(ws, ws_transport_opcodes_t(op | WS_TRANSPORT_OPCODES_FIN), text, len, 2000) == len;
 }
 
 // Only the start of a message is kept, however long it is: it holds more than fits on the stick.
@@ -86,7 +84,8 @@ static Ended talk(esp_transport_handle_t ws, const Line &l) {
     if (f == Frame::Other && !cut) l.hear(buf, have);
     have = 0;
     if (f == Frame::Ping) {
-      if (!send(ws, "{\"type\":\"pong\"}", 15)) return Ended::Cut;
+      char pong[] = "{\"type\":\"pong\"}";
+      if (!send(ws, pong, sizeof pong - 1)) return Ended::Cut;
     } else if (f != Frame::Other && l.take(f, m)) {
       char id[sizeof m.id * 6 + 3];
       char ack[sizeof id + 32];
