@@ -168,7 +168,7 @@ Suggested order: 28, 29, 30, 31, 32, 33.
 
 - [ ] **Sprint 43: his website, his way.**
   - [x] Layouts, themes, art, film, song, redecorate button
-  - [ ] Deploy to the Hub
+  - [x] Deploy to the Hub (2027-01-01)
 
 ## Later
 
