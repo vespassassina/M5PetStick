@@ -512,6 +512,7 @@ static uint32_t pet_ver, news_n, tree_ver;
 static long pet_cfg_at = -1;
 static QueueHandle_t says, heard;
 struct Say { char json[2 * SAVE_SIZE + 40]; };  // the longest: his save
+static_assert(sizeof(Say::json) <= TELL_MAX, "his save does not fit on the link");
 // The network task's own: what this line has had
 enum class Told : uint8_t { Moment, Say, Pet, Tree, News, Shot, Chunk };
 static Told telling;

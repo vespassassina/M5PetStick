@@ -54,8 +54,9 @@ struct Turn {
     restoring: bool,
 }
 
+/// A save as hex. Room to grow: the stick's save (core/save.h) gets longer as he does.
 fn save_word(v: &Value) -> Option<&str> {
-    v.as_str().filter(|s| (16..=1024).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit()))
+    v.as_str().filter(|s| (16..=4096).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// Settings or a save that wait for him.
