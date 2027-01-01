@@ -172,6 +172,21 @@ It drifts back with time. A baby does not change. His pictures at each age are o
 - **Tunes**: paste a ringtone (RTTTL) on the setup page, or send one from his settings on the Hub, under Music. He plays it on the guitar.
 - **Your sky**: weather, night and day, seasons and moon of your town.
 
+## His feelings
+
+He tells you with his face and a bubble. There are no bars on the stick.
+
+| He is | Because | What helps |
+|---|---|---|
+| Hungry | He has not eaten | Food |
+| Tired | He has been up long | Pat him: he goes to bed |
+| Bored | Nothing to do | Play |
+| Cross | Shaken, bumped, or food he hates | A pat, or time. He will not play |
+| Lonely | Too long without you | Pat, play, feed |
+| Sad | Left lonely or starving so long that he loves you less | The same, many times. Favourites count more |
+
+When he loves you less he no longer runs to greet you. It always comes back.
+
 ## The Hub
 
 | Where | What is there |

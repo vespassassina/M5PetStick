@@ -29,7 +29,7 @@ constexpr uint16_t WOOD = C(0x8a5a32), DARK = C(0x5a3a22), PALE = C(0xb98a4a), S
 
 // pet.cpp
 struct Look { uint16_t body, belly, mark, shell, spot, wool, knit; };
-enum class Face { Normal, Smile, Back, Yawn, No, Wow, Strain, Dizzy };
+enum class Face { Normal, Smile, Back, Yawn, No, Wow, Strain, Dizzy, Sad, Cross };
 Look look(Kin k);
 inline int me(const Game &g) { return stage(g) | int(build(g)) << 4; }  // creature's last: age and build
 void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,

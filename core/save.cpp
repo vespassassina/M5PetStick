@@ -26,6 +26,7 @@ struct V11 { V10 base; shop::State shop; };  // V10 and shells/wardrobe
 struct V12 { V11 base; uint16_t place_finds; uint8_t pisa_visited; uint8_t spare12[5]; };  // V11 and walkable place finds (Sprint 18)
 struct V13 { V12 base; uint16_t critters; uint16_t walk_bank; uint8_t wishes; uint8_t spare13[3]; };  // V12 and Critter Dex + Sky Wishes (Sprint 29)
 // V14 has V13's layout: two of its spare bytes are his weight (signed) and fitness
+// V15 too: one more is how lonely he is, and a spare one of V8 how much he loves you
 static_assert(sizeof(V1) == 16 && sizeof(V2) == 40 && sizeof(V3) == 48 && sizeof(V4) == 64 && sizeof(V5) == 80 && sizeof(V6) == 136 && sizeof(V7) == 144 && sizeof(V8) == 160 && sizeof(V9) == 440 && sizeof(V10) == 776 && sizeof(V11) == 808 && sizeof(V12) == 816 && sizeof(V13) == SAVE_SIZE && std::is_trivially_copyable<V13>::value, "save layout");
 float sane(float v, float lo, float hi, float other) { return std::isfinite(v) ? std::fmin(hi, std::fmax(lo, v)) : other; }
 Kin known(Kin k) { return k < SPECIES * COATS ? k : NOBODY; }
@@ -53,16 +54,17 @@ Life whole_life(Life l) {  // nothing in it can hurt
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V6 s = {{{{14, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+  V6 s = {{{{15, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
           g.fed, g.fetched, g.petted, g.kept, g.seen},
           g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, g.trophies},
           {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips}, g.l};
   memcpy(s.base.habit, g.habit, sizeof s.base.habit);
   s.life.nobody = g.screen == Screen::Eggs || g.screen == Screen::Hatch;
-  V13 thirteen = {{{{{{{s, g.id, 0}, {}, {}, g.praised_day, {}}, g.tree, {}}, g.journey, g.trip_album, {}}, g.shop}, g.place_finds, g.pisa_visited, {}}, g.critters, g.walk_bank, g.wishes, {uint8_t(int8_t(std::lround(g.weight))), uint8_t(std::lround(g.fit))}};
+  V13 thirteen = {{{{{{{s, g.id, 0}, {}, {}, g.praised_day, {}}, g.tree, {}}, g.journey, g.trip_album, {}}, g.shop}, g.place_finds, g.pisa_visited, {}}, g.critters, g.walk_bank, g.wishes, {uint8_t(int8_t(std::lround(g.weight))), uint8_t(std::lround(g.fit)), uint8_t(std::lround(g.lonely))}};
   V8 &v = thirteen.base.base.base.base.base;
   memcpy(v.fond, g.fond, sizeof v.fond);
   memcpy(v.item, g.item, sizeof v.item);
+  v.spare[0] = uint8_t(std::lround(g.bond));
   memcpy(out, &thirteen, sizeof thirteen);
 }
 
@@ -92,7 +94,7 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8)) || (in[0] == 9 && len == sizeof(V9)) || (in[0] == 10 && len == sizeof(V10)) || (in[0] == 11 && len == sizeof(V11)) || (in[0] == 12 && len == sizeof(V12)) || ((in[0] == 13 || in[0] == 14) && len == sizeof(V13))) {
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8)) || (in[0] == 9 && len == sizeof(V9)) || (in[0] == 10 && len == sizeof(V10)) || (in[0] == 11 && len == sizeof(V11)) || (in[0] == 12 && len == sizeof(V12)) || (in[0] >= 13 && in[0] <= 15 && len == sizeof(V13))) {
     V13 thirteen = {};
     memcpy(&thirteen, in, len);
     const V12 &twelve = thirteen.base;
@@ -124,6 +126,10 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     if (in[0] >= 14) {  // in what was spare before
       n.weight = std::max(-100, std::min(100, int(int8_t(thirteen.spare13[0]))));
       n.fit = std::min<int>(100, thirteen.spare13[1]);
+    }
+    if (in[0] >= 15) {
+      n.lonely = std::min<int>(100, thirteen.spare13[2]);
+      n.bond = std::min<int>(100, v.spare[0]);
     }
     n.id = v.base.id;
     for (int i = 0; i < HOBBIES; i++) n.fond[i] = std::min<int>(100, v.fond[i]);

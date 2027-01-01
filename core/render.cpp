@@ -1225,7 +1225,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
                     : g.smile > 0 || sunk || g.dance > 0 || g.haul_t > 0 || g.cheer > 0 ? Face::Smile
                     : busy && g.x == SHELF    ? Face::Back
                     : yawning(g, in)          ? Face::Yawn
-                                              : Face::Normal;
+                    : feeling(g) == Feeling::Angry ? Face::Cross : feeling(g) == Feeling::Sad || feeling(g) == Feeling::Lonely ? Face::Sad : Face::Normal;
   if (g.hug > 0 && !g.asleep) {  // it runs up to you
     c.zoom = g.hug > 2.5f ? 1 : 2;
     c.ox = px;

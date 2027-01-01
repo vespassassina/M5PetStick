@@ -1,5 +1,11 @@
 # Decisions
 
+- 2027-01-01: He has two hidden levels, how lonely he is and how much he loves
+  you, and moods you can mend: cross, sad, lonely, besides hungry, tired and
+  bored. The stick shows a face and a bubble, never a bar. Only you cure
+  loneliness. Full after about three days alone; love falls one point an hour
+  while he is lonely or starving. Nothing is permanent. Save version 15, same
+  size, two spare bytes; older saves start content.
 - 2027-01-01: An open menu shows the picked item's name at the bottom of the
   screen. The icons alone did not say enough. It may cover his feet while the
   menu is open.

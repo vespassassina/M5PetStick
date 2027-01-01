@@ -29,6 +29,7 @@ struct PackFace;  // pack.h
 enum class Tool : uint8_t { Apple, Hand, Ball };
 enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Shop, Wardrobe, Village, Play, Ride, Visit, Activity, Buddy, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
+enum class Feeling : uint8_t { Fine, Hungry, Tired, Angry, Sad, Lonely, Bored };  // what is wrong, worst first
 // Small shows when all is well. The first four are for you: he knows you are there.
 enum class Aside : uint8_t { None, Wave, Knock, Breath, Peek, Butterfly, Sneeze, Dizzy, Camera, Selfie };
 enum class Snap : uint8_t { None, You, Him };  // who took the picture
@@ -106,6 +107,8 @@ struct Game {
   Screen screen = Screen::Eggs;
   int species = 0;            // Pip, Ember, Bubble, Clover, Plum, Pebble, Buzz, Mochi
   float hunger = 65, energy = 10, fun = 40, love = 30;  // wants: 0 content .. 100 badly
+  float lonely = 0, bond = 60, temper = 0;  // hidden: how alone, how much he loves you, how cross (not saved)
+  Feeling felt = Feeling::Fine;             // what he last said of it
   float x = WORLD / 2, goal = WORLD / 2;
   int dir = 1;
   bool front = false;         // faces you
@@ -305,7 +308,8 @@ int season(int month, bool south);               // 0 winter, 1 spring, 2 summer
 float wind(const Input &in);                     // 0..1
 bool call_home(Game &g);                          // back from a trip early; false: he is not on one
 int age(const Game &g);                          // 0 small, 1 young, 2 grown
-const char *menu_name(const Game &g);  // what the menu has picked, nullptr when shut
+const char *menu_name(const Game &g);
+Feeling feeling(const Game &g);  // what the menu has picked, nullptr when shut
 void render(const Game &g, const Input &in, uint16_t *fb);  // RGB565, W*H
 
 Mood buddy_mood(const Game &g, const Input &in);  // pack.h: how the Claude character feels

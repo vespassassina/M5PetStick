@@ -36,7 +36,7 @@
 #define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
 static void run(Game &g, Input in, float s) { for (float t = 0; t < s; t += .05f) update(g, in, .05f); }
 static void press(Game &g, bool a, Input i = {}) { Input up = i; (a ? i.a : i.b) = true; update(g, i, .05f); update(g, up, .05f); }
-static Game island() { Game g; press(g, true); run(g, {}, 5); g.id = 0; g.x = g.goal = 416; g.hunger = g.energy = g.fun = g.love = 30; return g; }
+static Game island() { Game g; press(g, true); run(g, {}, 5); g.id = 0; g.x = g.goal = 416; g.hunger = g.energy = g.fun = g.love = 30; g.lonely = 0; return g; }
 static void use(Game &g, Tool t, Input i = {}) { g.tool = t; g.going = false; g.tools = 3; g.sub = true; press(g, true, i); }
 static Input at(int hour) { Input i; i.hour = hour; return i; }
 static std::vector<uint16_t> pic(const Game &g, Input i = {}) { std::vector<uint16_t> v(W * H); render(g, i, v.data()); return v; }
@@ -130,6 +130,31 @@ static void petting() {  // S2.5
   g = island(); run(g, at(23), 60); g.love = 80; use(g, Tool::Hand, at(23));
   CHECK(g.love > 79 && g.heart == 0 && g.smile > 0);
 }
+static void moods() {  // he needs his human
+  Game g = island(); CHECK(g.lonely == 0 && g.bond == 60 && feeling(g) == Feeling::Fine);
+  // left alone he gets lonely and can not mend it himself; too long and he loves you less
+  elapse(g, 24 * 3600, 12); const float day = g.lonely; CHECK(day > 15); elapse(g, 48 * 3600, 12); CHECK(g.lonely > day && g.lonely > 60);
+  for (int i = 0; i < 4; i++) elapse(g, 48 * 3600, 12);
+  CHECK(g.lonely == 100 && g.bond < 30);
+  // petting mends it, both ways
+  g = island(); g.lonely = 80; g.bond = 20; CHECK(feeling(g) == Feeling::Sad); use(g, Tool::Hand); CHECK(g.lonely < 60 && g.bond > 20);
+  g = island(); g.lonely = 80; CHECK(feeling(g) == Feeling::Lonely); auto sad = pic(g); Game fine = g; fine.lonely = 0; CHECK(sad != pic(fine));
+  bool told = false; for (int k = 0; k < 300; k++) { g.sound = Sound::None; run(g, {}, .1f); told |= g.emote == Emote::Tear; } CHECK(told);  // and he says so
+  g = island(); g.lonely = 50; use(g, Tool::Ball); CHECK(g.lonely < 50);
+  // shaken he is cross: no games until a pat
+  g = island(); Input shake; shake.shake = true; run(g, shake, .1f); CHECK(feeling(g) == Feeling::Angry && g.bond < 60);
+  run(g, {}, 4); use(g, Tool::Ball); CHECK(!g.ball.on && g.refuse > 0); run(g, {}, 3); use(g, Tool::Hand); CHECK(feeling(g) != Feeling::Angry);
+  g = island(); g.temper = 70; run(g, {}, 20 * 60); CHECK(feeling(g) != Feeling::Angry);  // or time
+  // tired: a pat tucks him in
+  g = island(); g.energy = 70; CHECK(feeling(g) == Feeling::Tired); use(g, Tool::Hand); CHECK(g.nap);
+  g = island(); g.hunger = 70; CHECK(feeling(g) == Feeling::Hungry); g.hunger = 30; g.fun = 70; CHECK(feeling(g) == Feeling::Bored);
+  // unloved, he does not run to greet you
+  g = island(); g.bond = 10; welcome(g, 900, 12); CHECK(g.greet == 0);
+  // kept over a restart; older saves start content
+  g = island(); g.lonely = 42; g.bond = 17; uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w;
+  CHECK(b[0] == 15 && unpack(b, sizeof b, q, w) && q.lonely == 42 && q.bond == 17);
+  b[0] = 14; q = Game{}; CHECK(unpack(b, sizeof b, q, w) && q.lonely == 0 && q.bond == 60);
+}
 static void menu_names() {  // the bottom of the screen says what is picked
   Game g = island(); CHECK(!menu_name(g));
   press(g, false); CHECK(std::string(menu_name(g)) == "Food");
@@ -181,7 +206,7 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 15; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 16; CHECK(!unpack(buf, SAVE_SIZE, z, when));
   CHECK(z.screen == Screen::Eggs); buf[0] = 14;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
@@ -424,7 +449,7 @@ static void corners() {
   for (bool in : {false, true}) for (float tilt : {-1.f, 1.f}) {  // tilted to the wall, he can leave it again
     Game g = island(); g.inside = in; g.x = g.goal = 200; Input i; i.tilt = tilt; run(g, i, 45);
     const float x = g.x; float far = 0;
-    for (int k = 0; k < 2400; k++) { g.hunger = g.energy = g.fun = g.love = 30; update(g, {}, .05f); if (g.inside != in) far = 99; else far = std::max(far, std::fabs(g.x - x)); }
+    for (int k = 0; k < 2400; k++) { g.hunger = g.energy = g.fun = g.love = 30; g.lonely = 0; update(g, {}, .05f); if (g.inside != in) far = 99; else far = std::max(far, std::fabs(g.x - x)); }
     CHECK(far > 10);
   }
   Game g = island(); g.inside = g.cross = true; g.x = g.goal = 60; Input s; s.sky = Sky::Storm;
@@ -486,7 +511,7 @@ static void sea() {
   // twelve trips, twelve different finds, all on the island; a thirteenth harms nothing
   g = island(); auto bare = pic(g); (void)bare; int n = 0;
   for (int k = 0; k < 13; k++) {
-    g.hunger = g.energy = g.fun = g.love = 30; g.x = g.goal = JETTY; g.inside = false; go(g, Go::Boat); run(g, {}, 26);  // a party for the house may come first
+    g.hunger = g.energy = g.fun = g.love = 30; g.lonely = 0; g.x = g.goal = JETTY; g.inside = false; go(g, Go::Boat); run(g, {}, 26);  // a party for the house may come first
     CHECK(g.trip > 0 && (k == 0 || (g.trip > 1300 && g.trip <= 7200)));
     elapse(g, 7300, 12); CHECK(g.trip == 0 && g.card > 0); press(g, true); CHECK(g.card == 0);
     n = 0; for (int i = 0; i < FINDS; i++) n += g.finds >> i & 1; CHECK(n == std::min(k + 1, FINDS));
@@ -572,7 +597,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 14 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 15 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -1091,7 +1116,7 @@ static void ship() {
 }
 static Input day(int hour) { Input i = at(hour); i.now.d = 5; i.now.mo = 6; i.now.y = 2026; return i; }
 static Game schooled(float days, Input i) { Game g = aged(days); g.l.lesson = today(g, i); return g; }
-static void until_guest(Game &g, Input i, float most) { for (float t = 0; t < most && g.guest <= 0; t += .05f) { update(g, i, .05f); g.hunger = g.energy = g.fun = g.love = 30; } }
+static void until_guest(Game &g, Input i, float most) { for (float t = 0; t < most && g.guest <= 0; t += .05f) { update(g, i, .05f); g.hunger = g.energy = g.fun = g.love = 30; g.lonely = 0; } }
 static void company() {  // S8.1 to S8.3
   const Input i = day(14); Game g = schooled(25, i); CHECK(friends(g) == 0);
   g.l.lesson = 0; walk_in(g, Go::School, i); run(g, i, 40); CHECK(friends(g) == 1 && g.l.friends[0] / COATS != g.species);  // the first day always brings one
@@ -1163,7 +1188,7 @@ static void hobbies() {  // S8.5
   Input st = i; st.sky = Sky::Storm; for (Go w : {Go::Garden, Go::Kite, Go::Fly}) { g = schooled(80, i); go(g, w, st); CHECK(g.refuse > 0 && g.errand == Go::None); }
   g = schooled(80, i); walk_in(g, Go::Kite, i); run(g, st, .2f); CHECK(g.hobby_t == 0);
   g = schooled(80, i); go(g, Go::Guitar, i); use(g, Tool::Ball, i); run(g, i, 1); CHECK(g.hobby_t == 0);  // a ball is better
-  g = schooled(55, i); int took = 0; for (int k = 0; k < 24000; k++) { const float was = g.hobby_t; update(g, i, .05f); took += was == 0 && g.hobby_t > 0; g.hunger = g.energy = g.fun = g.love = 30; g.visitor = 9e3; } CHECK(took >= 4 && took < 60);  // by himself
+  g = schooled(55, i); int took = 0; for (int k = 0; k < 24000; k++) { const float was = g.hobby_t; update(g, i, .05f); took += was == 0 && g.hobby_t > 0; g.hunger = g.energy = g.fun = g.love = 30; g.lonely = 0; g.visitor = 9e3; } CHECK(took >= 4 && took < 60);  // by himself
 }
 static void flying() {  // S8.6
   const Input i = day(14); Game g = schooled(80, i); g.fun = 60; walk_in(g, Go::Fly, i); CHECK(g.scene == Scene::Fly && g.height == 0); const Game start = g;
@@ -1202,7 +1227,7 @@ static void trips() {  // S9.1 to S9.3
   elapse(r, 9000, 14); CHECK(r.trip == 0 && r.card == FINDS + 6 && r.l.cities == 32);
   g = schooled(55, i); int seen = 0;  // the new ones first: eight trips, eight cities, a ninth harms nothing
   for (int k = 0; k < 9; k++) {
-    g.hunger = g.energy = g.fun = g.love = 30; g.visitor = 9e3; g.card = 0; g.goal = g.x = PLANE - 5; g.inside = false; walk_in(g, Go::Trip, i); CHECK(k == 0 ? g.span == 600 : g.span > 1300 && g.span <= 7200);
+    g.hunger = g.energy = g.fun = g.love = 30; g.lonely = 0; g.visitor = 9e3; g.card = 0; g.goal = g.x = PLANE - 5; g.inside = false; walk_in(g, Go::Trip, i); CHECK(k == 0 ? g.span == 600 : g.span > 1300 && g.span <= 7200);
     elapse(g, 7300, 14); CHECK(g.trip == 0 && g.card > FINDS && g.card <= FINDS + CITIES); seen |= 1 << (g.card - FINDS - 1); CHECK(g.l.cities == seen);
     int m = 0; for (int c = 0; c < CITIES; c++) m += seen >> c & 1; CHECK(m == std::min(k + 1, CITIES));
   }
@@ -1379,7 +1404,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(80), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 14 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 15 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 250 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1646,7 +1671,7 @@ static void quirks() {  // S7.5
 }
 static void saving_habits() {  // S7.7
   Game g = island(); g.id = 9; g.habit[1] = 40; g.fond[2] = 60; g.item[0] = 4; g.item[2] = 3; g.praised_day = true;
-  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 14);
+  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 15);
   Game h; int64_t when = 0; CHECK(unpack(b, sizeof b, h, when));
   CHECK(h.habit[1] == 40 && h.fond[2] == 60 && h.item[0] == 4 && h.item[2] == 3 && h.praised_day && h.id == 9);
   b[0] = 7; h = Game{}; CHECK(unpack(b, 144, h, when) && h.habit[1] == 40 && h.fond[2] == 0 && h.item[0] == 0);
@@ -1830,7 +1855,7 @@ static void old_saves() {  // PE5
   CHECK(!strcmp(tree::why(*tree::find(q, tree::id::fire)), "from before the tree") && tree::find(q, tree::id::fire)->day() == 21);
   const size_t LEN[] = {16, 40, 48, 64, 80, 136, 144, 160, 440, 776};
   for (int v = 1; v <= 10; v++) { pack(g, 3, b); b[0] = v; Game r; CHECK(unpack(b, LEN[v - 1], r, w)); CHECK(r.screen == Screen::Island && tree::find(r, 0)); }
-  Game again; pack(q, 4, b); CHECK(b[0] == 14 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
+  Game again; pack(q, 4, b); CHECK(b[0] == 15 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
 }
 static void long_trip_plan() {  // TR1: 7-day trip, each day different, no activity twice in a row, meals at mealtimes, asleep at night
   Game g = island(); g.id = 42; g.life = 80 * 86400; g.l.stage = Grown; tree::born(g);
@@ -2493,7 +2518,7 @@ static void sprint29_pokewalker_sky() {
   g.walk_bank = 234; g.wishes = 3;
   uint8_t buf[SAVE_SIZE];
   pack(g, 1700000000, buf);
-  CHECK(buf[0] == 14);
+  CHECK(buf[0] == 15);
   Game loaded; int64_t when = 0;
   CHECK(unpack(buf, SAVE_SIZE, loaded, when));
   CHECK(loaded.critters == g.critters && loaded.walk_bank == 234 && loaded.wishes == 3);
@@ -2777,14 +2802,14 @@ static void body_shape() {  // S6.16: how he is kept shows
   g = aged(1); Game fat = g; fat.weight = 80; CHECK(pic(g) == pic(fat));
   // it is saved; older saves start plain
   g = island(); g.weight = -37; g.fit = 62; uint8_t b[SAVE_SIZE]; pack(g, 1, b); Game r; int64_t w;
-  CHECK(b[0] == 14 && unpack(b, sizeof b, r, w) && r.weight == -37 && r.fit == 62);
+  CHECK(b[0] == 15 && unpack(b, sizeof b, r, w) && r.weight == -37 && r.fit == 62);
   b[0] = 13; CHECK(unpack(b, sizeof b, r, w) && r.weight == 0 && r.fit == 0);
 }
 int main() {
   claude(); buddy();
   asked(); colleague(); gifs(); folder(); claude_screen();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
-  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
+  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); moods(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
