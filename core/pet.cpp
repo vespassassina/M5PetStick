@@ -181,6 +181,18 @@ void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mou
     c.oval(x, y + 3, 3, 4, INK);
     c.rect(x - 1, y + 5, 3, 2, BLUSH);
     return;
+  } else if (face == Face::Sad || face == Face::Cross) {  // brows up in the middle, or down
+    for (int s : {-1, 1}) {
+      const int ex = x + s * (5 - e) + dir - 1;
+      c.rect(ex, y - 3, 3, 3, INK);
+      for (int i = 0; i < 5; i++) c.rect(x + dir + s * (7 - e - i), y - 7 + (face == Face::Cross ? i : 4 - i) / 2, 1, 1, INK);
+    }
+    const int m = y + (sp == 5 ? 5 : 2);
+    c.rect(x - 2, m, 5, 1, INK);  // turned down
+    c.rect(x - 3, m + 1, 1, 1, INK);
+    c.rect(x + 3, m + 1, 1, 1, INK);
+    if (face == Face::Sad) c.rect(x - 7 + e + dir, y + 1, 2, 3, C(0x5ab4ff));  // a tear
+    else for (int s : {-1, 1}) c.rect(x + s * (9 - e) - 1, y + 1, 3, 2, RED);
   } else {
     for (int ex : {x - 6 + dir + e, x + 4 + dir - e}) {
       c.rect(ex, y - 4, 3, blink ? 1 : 4, INK);

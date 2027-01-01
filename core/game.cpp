@@ -15,6 +15,7 @@ static constexpr float LEFT = 60, RIGHT = WORLD - 60, GROUND = 108;
 static constexpr float TREES[2] = {130, 455};
 static constexpr float HOUR = 3600, AWAY_MAX = 48 * HOUR;
 static constexpr float WANTS = 60;  // above this it shows and acts
+static constexpr float UNLOVED = 30;  // of his love for you: below this he is sad
 static constexpr float SNUG = 55;  // at sea no want goes above this
 static constexpr float SELF = 85, CARED = 45, CARE_TIME = 8;  // above SELF he helps himself, down to CARED
 
@@ -122,6 +123,23 @@ Want want(const Game &g) {
   return Want(std::max_element(v, v + 5) - v);
 }
 
+Feeling feeling(const Game &g) {
+  if (g.temper >= WANTS) return Feeling::Angry;
+  if (g.hunger > WANTS) return Feeling::Hungry;
+  if (g.energy > WANTS) return Feeling::Tired;
+  if (g.bond < UNLOVED) return Feeling::Sad;
+  if (g.lonely > WANTS) return Feeling::Lonely;
+  return g.fun > WANTS ? Feeling::Bored : Feeling::Fine;
+}
+static void company(Game &g, float less, float love) {  // you did something with him
+  add(g.lonely, -less);
+  add(g.bond, love);
+}
+static void cross(Game &g, float much, float hurt) {
+  add(g.temper, much);
+  add(g.bond, -hurt);
+}
+
 bool yawning(const Game &g, const Input &in) {
   return in.battery < 15 && !g.asleep && std::fmod(g.t, 7.f) < 1.2f;
 }
@@ -162,6 +180,8 @@ static void eat(Game &g, const Input &in, Apple &a) {
   if (g.hunger < 20) g.full += 50;
   body(g, g.hunger < 40 ? 8 : 2, 0);  // a snack he did not need goes to his middle
   add(g.hunger, -30);
+  company(g, 10, like > 0 ? 3 : like < 0 ? -3 : 1);
+  if (like < 0) cross(g, 40, 0);
   count(g.fed);
   if (wanted) shop::earn(g, in, shop::Care);
   g.touched = true;
@@ -185,6 +205,9 @@ static void live(Game &g, float s, bool night) {  // wants grow, sleep mends
     add(g.fun, s * 100 / (6 * HOUR));
     add(g.love, s * 100 / (5 * HOUR));
   }
+  add(g.temper, -s * 100 / (HOUR / 2));
+  if (!night) add(g.lonely, s * 100 / (48 * HOUR));  // nobody but you can mend this
+  if (g.lonely > WANTS || g.hunger > SELF - 5) add(g.bond, -hours);
   if (g.nap && g.energy < 20) g.nap = false;
 }
 
@@ -318,7 +341,7 @@ void elapse(Game &g, float seconds, int hour) {
       }
   }
   if (g.trip > 0) {
-    for (float *v : {&g.hunger, &g.energy, &g.fun, &g.love}) *v = std::min(*v, SNUG);
+    for (float *v : {&g.hunger, &g.energy, &g.fun, &g.love, &g.lonely}) *v = std::min(*v, SNUG);
     g.nap = false;
     if (!sail_on(g, seconds)) return;
   }
@@ -346,6 +369,7 @@ void welcome(Game &g, float away, int hour) {
   }
   const bool sleeps = pet_night(hour) || g.nap;
   if (away >= AWAY_MAX) { g.sulk = 10; g.grass = 1; }  // asleep, it sulks when it wakes
+  else if (!sleeps && g.bond < UNLOVED) emote(g, Emote::Tear, "oh. you.");  // he does not run to you
   else if (!sleeps) {
     g.greet = 2.5f;
     say(g, Sound::Hello);
@@ -400,6 +424,8 @@ static void use(Game &g, const Input &in) {
     case Tool::Hand:
       if (g.asleep) { g.smile = 2; break; }
       g.pet_t = 1.5f;
+      add(g.temper, -50);  // a pat calms him, whatever pat it is
+      if (g.energy > WANTS) g.nap = true;  // and tucks him in
       tree::feed(g, tree::Feed(int(tree::Feed::Pat) + item));
       g.petting = uint8_t(item);
       count(g.petted);
@@ -408,6 +434,7 @@ static void use(Game &g, const Input &in) {
       g.heart = like ? 2.5f : 1.5f;
       if (g.love >= 20) shop::earn(g, in, shop::Care);
       add(g.love, like ? -40 : -25);
+      company(g, 30, like ? 5 : 3);
       teach(g, like);
       react(g, g.sour && has_quirk(g, Quirk::Grumpy) ? Event::Grump : Event::Petted);
       say(g, g.emote == Emote::Music ? Sound::Sing : Sound::Purr);
@@ -416,10 +443,12 @@ static void use(Game &g, const Input &in) {
     case Tool::Ball:
       if (g.asleep && !g.nap) { g.smile = 2; break; }
       if (g.ball.on || g.door > 0) break;
+      if (g.temper >= WANTS) { g.refuse = 1.4f; say(g, Sound::No); emote(g, Emote::Angry, "no!"); break; }
       teach(g, like);
       tree::feed(g, tree::Feed(int(tree::Feed::Ball) + item));
       look_up(g, 130);
       g.touched = true;
+      if (like >= 0) company(g, 20, 2);
       if (item == 0) {
         g.ball = {g.x + g.dir * 14, 90, g.dir * 130.f, -80, g.x, true, false};
         react(g, Event::Toy);
@@ -752,6 +781,18 @@ static void speak(Game &g, bool night, float dt) {  // awake only
     g.goodnight = true;
     return;
   }
+  const Feeling f = feeling(g);
+  if (f == Feeling::Angry || f == Feeling::Sad || f == Feeling::Lonely) {  // the ones with no want behind them
+    if (f != g.felt || g.chat <= 0) {
+      g.felt = f;
+      g.chat = 25;
+      if (f == Feeling::Angry) emote(g, Emote::Angry, "hmph!");
+      else emote(g, Emote::Tear, f == Feeling::Sad ? "so sad" : "miss you");
+      say(g, f == Feeling::Angry ? Sound::No : Sound::Lonely);
+    }
+    return;
+  }
+  g.felt = f;
   const Want w = want(g);
   const bool fresh = w != g.said;
   g.said = w;
@@ -866,7 +907,7 @@ static bool slides(Game &g, const Input &in, float dt) {
   g.x += g.slide * dt;
   if (g.x <= lo(g.inside) || g.x >= hi(g.inside)) {
     g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
-    if (std::fabs(g.slide) > 50) { begin(g, Aside::Dizzy); say(g, Sound::No); react(g, Event::Bumped); }  // bump
+    if (std::fabs(g.slide) > 50) { begin(g, Aside::Dizzy); say(g, Sound::No); react(g, Event::Bumped); cross(g, 30, 3); }  // bump
     g.slide = 0;
   }
   g.goal = g.x;
@@ -1041,7 +1082,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     } else use(g, in);
     g.tools = 3;
   }
-  if (in.shake && g.emote_t <= 0 && !g.asleep) react(g, Event::Shaken);
+  if (in.shake && g.emote_t <= 0 && !g.asleep) { react(g, Event::Shaken); cross(g, 70, 5); }
   things_move(g, in, dt);
   if (g.asleep) { g.aside = Aside::None; g.slide = g.emote_t = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = g.toy_t = g.pet_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
   if (g.door > 0) {
@@ -1289,7 +1330,7 @@ void update(Game &g, const Input &in, float dt) {
       if (a) { g.screen = Screen::Hatch; g.hatch = 0; say(g, Sound::Egg); }
       break;
     case Screen::Hatch:
-      if ((g.hatch += dt) >= 3) { seed_traits(g); g.id = new_id(g); note(g, Moment::Hatched); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; g.l.nobody = 0; tree::born(g); for (Kin &k : g.l.heir) k = NOBODY; }
+      if ((g.hatch += dt) >= 3) { g.lonely = g.temper = 0; g.bond = 60; seed_traits(g); g.id = new_id(g); note(g, Moment::Hatched); g.screen = Screen::Island; say(g, Sound::Happy); g.touched = true; g.l.nobody = 0; tree::born(g); for (Kin &k : g.l.heir) k = NOBODY; }
       break;
     default:
       if (g.shoot > 0 && (g.shoot -= dt) <= 0) { g.shot = Snap::Him; say(g, Sound::Snap); }
