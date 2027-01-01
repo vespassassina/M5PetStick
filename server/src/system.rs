@@ -504,18 +504,13 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
 
 /// His guitar: one from the pack, or your own as ringtone text, typed or from a file.
 fn tune_cards(base: &str) -> String {
-    let picks: String = crate::tune::PACK
-        .iter()
-        .map(|(name, text)| format!(r#"<option value="{name}" data-tune="{}">{name}</option>"#, esc(text.trim())))
-        .collect();
     let teach = button("Teach him", "primary");
     let forget = button("Forget yours", "ghost");
     format!(
         r#"<div class="card form"><h3>Guitar</h3>
 <form method="post" action="{base}/tune" class="form" data-tune-form>
-<div class="row pick"><select class="input" name="pick" aria-label="Tune">{picks}<option value="">Your own…</option></select><button class="btn btn-secondary icon-btn" type="button" data-test title="Hear it" aria-label="Hear it">{}</button></div>
-<div class="form" data-own hidden><textarea class="input" name="tune" rows="4" spellcheck="false" aria-label="Ringtone text" title="A ringtone in RTTTL text: 1 to 90 s, at most 511 characters. Any song you find in this format works." placeholder="name:d=4,o=5,b=120:c,e,g"></textarea><input class="input" type="file" accept=".rtttl,.txt" aria-label="Ringtone file"></div>
-<div class="row">{teach}</div></form>{}</div><script>{}</script>"#,
+<textarea class="input" name="tune" rows="4" spellcheck="false" aria-label="Ringtone text" title="A ringtone in RTTTL text: 1 to 90 s, at most 511 characters. Any song you find in this format works." placeholder="name:d=4,o=5,b=120:c,e,g"></textarea><input class="input" type="file" accept=".rtttl,.txt" aria-label="Ringtone file">
+<div class="row">{teach}<button class="btn btn-secondary icon-btn" type="button" data-test title="Hear it" aria-label="Hear it">{}</button></div></form>{}</div><script>{}</script>"#,
         icon("play"),
         form(&format!("{base}/tune"), &(hidden("forget", "1") + &forget)),
         include_str!("tune.js"),
@@ -608,12 +603,10 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
                 back("settings")
             }
             "tune" => {
-                let pick = get("pick");
                 let text = if num("forget") == Some(1) {
                     String::new()
                 } else {
-                    let pasted = crate::tune::PACK.iter().find(|(name, _)| *name == pick).map_or_else(|| get("tune"), |(_, t)| t);
-                    crate::tune::clean(pasted).ok_or("That is not a ringtone he can play. It looks like name:d=4,o=5,b=120:c,e,g and lasts 1 to 90 s.")?
+                    crate::tune::clean(get("tune")).ok_or("That is not a ringtone he can play. It looks like name:d=4,o=5,b=120:c,e,g and lasts 1 to 90 s.")?
                 };
                 app.change_tune(h.id, &text)?;
                 back("settings")
