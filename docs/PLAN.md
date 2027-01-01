@@ -140,7 +140,7 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
 Suggested order: 28, 29, 30, 31, 32, 33.
 
 - [x] **Sprint 38: a cleaner Hub.** Settings grouped by pet and by Hub; each pet has its own look.
-  - [ ] Deploy to the Hub
+  - [x] Deploy to the Hub (v2.3.0, 2027-01-01)
 
 ## Later
 [PetGram community photo gallery](specs/petgram.md). (Blow and clap PDM mic driver + stick-to-stick Hub visits built 2026-12-31.)
