@@ -168,15 +168,7 @@ One day of yours is three months of his. He is a baby, then a toddler, pupil, te
 
 What you do together shows. Praise him while he does something you like and he does it more. Cooking, fishing and sailing get better with use. When he is grown he turns out an explorer or a homebody.
 
-His body shows how he is kept.
-
-| Shape | Why |
-|---|---|
-| Chubby | Snacks when he is not hungry |
-| Athletic | Ball and walks |
-| Slim | Left hungry |
-
-It drifts back with time. A baby does not change. His pictures at each age are on the Life tab.
+His body shows how he is kept, and drifts back with time. A baby does not change. His pictures at each age are on the Life tab.
 
 ## What he does
 
