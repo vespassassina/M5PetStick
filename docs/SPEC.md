@@ -126,7 +126,7 @@ Known: the brain refuses a message while the stick is offline, it does not queue
 
 ## His website (`/p/<pet>/site`)
 
-- S10.1 His own home page, shown to whoever may see his pages. He arranges it from his number and what he likes best: one of six layouts, eight themes, patterns, frames, stickers and a greeting. It stays the same between visits.
+- S10.1 His own home page, shown to whoever may see his pages. He arranges it from his number and what he likes best: one of six layouts, eight themes, patterns, frames, stickers and a greeting. It stays the same between visits. Every tab of his pages links to it.
 - S10.2 It holds what is his: about, pixel art, his shown photos, a film of him, his song, what he likes, his diary. A hidden photo never shows. More of it the older he is.
 - S10.3 Pictures, film and song are made by the Hub. Nothing is loaded from outside.
 - S10.4 For who asks for less motion nothing moves until they press Play, and no sound plays unasked.

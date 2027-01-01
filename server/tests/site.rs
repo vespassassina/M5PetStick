@@ -59,4 +59,11 @@ async fn his_page_has_his_things_stays_put_and_only_the_owner_redecorates() {
     seen.sort();
     seen.dedup();
     assert!(seen.len() >= 3, "redecorating changes the page: {seen:?}");
+
+    // Every tab of his page links to it.
+    for tab in ["", "/pics", "/life", "/tree"] {
+        let page = c.get(s.url(&format!("/p/{}{tab}", home.slug))).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+        let nav = page.split("<nav class=\"tabs pill-tabs\">").nth(1).and_then(|n| n.split("</nav>").next()).unwrap_or("");
+        assert!(nav.contains(&format!("href=\"/p/{}/site\"", home.slug)), "{tab}: no link to his website");
+    }
 }

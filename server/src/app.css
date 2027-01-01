@@ -143,7 +143,7 @@ main {
 .tabs a { text-decoration: none; min-height: var(--control-h); }
 .pill-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 4px;
   border-radius: var(--radius-lg);
   background: var(--surface-active);
@@ -399,7 +399,7 @@ details.card > summary { cursor: pointer; font-weight: 600; min-height: var(--co
   body:has(.hero) .bar-title { visibility: hidden; } /* the name is right below */
   .hero { padding: var(--space-4); gap: var(--space-3); }
   .face { width: 4.5rem; height: 4.5rem; }
-  .pill-tabs a { padding: 0 var(--space-2); font-size: var(--fs-sm); }
+  .pill-tabs a { flex-direction: column; justify-content: center; gap: 2px; padding: var(--space-1) 0; font-size: var(--fs-xs, 0.75rem); }
   .post { padding: var(--space-4); }
   .grid { grid-template-columns: repeat(3, 1fr); gap: var(--radius-sm); }
   .grid a { padding: var(--space-1); }
