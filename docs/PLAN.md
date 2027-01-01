@@ -150,16 +150,20 @@ Suggested order: 28, 29, 30, 31, 32, 33.
   - [x] Flash the stick (2027-01-01)
   - [x] Deploy to the Hub (2027-01-01)
 
-- [ ] **Sprint 41: guitar by voice, patience, AI log.**
+- [x] **Sprint 41: guitar by voice, patience, AI log.**
   - [x] "play guitar" plays a tune
   - [x] Harder to make cross
   - [x] What was said, on the AI page
   - [x] Flash the stick
   - [x] Deploy to the Hub
 
+- [ ] **Sprint 42: make things by voice.** "make me a red hat" and he gets one.
+  - [x] Hub: wish, drawing, simple shapes
+  - [ ] Deploy to the Hub
+  - [ ] Try it on the stick
+
 ## Later
 
-- A slow AI answer holds a speech slot, so another stick may hear "busy, again". Free the slot before asking.
 
 [PetGram community photo gallery](specs/petgram.md). (Blow and clap PDM mic driver + stick-to-stick Hub visits built 2026-12-31.)
 

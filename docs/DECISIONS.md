@@ -1,5 +1,9 @@
 # Decisions
 
+- 2027-01-01: "make me a hat" draws and gives at once, no three tries: by voice
+  there is nothing to choose with. The AI draws the pixels; without it only the
+  nouns the offline Maker really has, never a stand-in shape. The speech slot is
+  freed before the AI is asked, since a drawing is slow.
 - 2027-01-01: The Hub writes down AI and voice talk, the last 100 lines of each
   stick, on the AI page. To see what he made of your words. Text only, never
   sound or keys.

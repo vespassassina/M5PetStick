@@ -144,6 +144,8 @@ He shows what he did. These words work at once and cost nothing.
 
 The guitar waits until he is a pupil, about 20 days old, and until he is neither stuffed nor worn out.
 
+**Make him a thing.** Say "make me a red hat", "draw him a blue ball" or "make a small table". Start with make, draw, build, knit, sew or craft, then "a", "an" or "some". He shows "drawing...", the AI draws it and he gets it: something for his head, a toy or furniture. It can take half a minute. With the AI off or at its limit, only simple shapes: hat, cap, beanie, crown, ball, kite, star, toy, table, lamp, chair. He keeps 32 made things; the next one replaces the oldest.
+
 **Other words** go to the AI, if you turned it on (see AI). It may pick one of the things above (not StackChan) and answer in up to 16 characters. Your words, as text, go to that provider; the sound does not. Each is one small call within your daily limits, and a paid service charges you.
 
 With the AI off, at its limit or unsure, the words come back with a "?". "heard nothing": speak closer. "no speech set" or "speech is down": look at the Speech page.

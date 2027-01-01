@@ -7,6 +7,7 @@ use crate::agent;
 use crate::app::{App, Push};
 use crate::director;
 use crate::html::esc;
+use crate::maker;
 use crate::store::Res;
 use crate::system::{alert, button, choice, field, Admin};
 use axum::extract::{Form, State};
@@ -204,8 +205,36 @@ fn told(messages: &[String]) -> String {
     each.collect::<Vec<_>>().join(", ")
 }
 
+/// "Can you make me a red hat?" is a wish: ("a", "red hat"). Only with a verb first and then
+/// "a", "an" or "some", so "make him dance" is still a dance.
+fn wish(text: &str) -> Option<(String, String)> {
+    let said = words(text);
+    let mut rest = said.iter().map(String::as_str).skip_while(|w| ["hey", "please", "can", "could", "would", "will", "you"].contains(w));
+    if !["make", "draw", "build", "knit", "sew", "craft"].contains(&rest.next()?) {
+        return None;
+    }
+    let mut rest = rest.skip_while(|w| ["me", "him", "us", "yourself"].contains(w));
+    let article = rest.next().filter(|w| ["a", "an", "some"].contains(w))?;
+    let what = rest.take_while(|w| !["please", "for", "and"].contains(w)).collect::<Vec<_>>().join(" ");
+    let what: String = what.chars().take(24).collect();
+    let what = what.trim();
+    (!what.is_empty()).then(|| (article.into(), what.into()))
+}
+
 /// What goes back to the stick for these words, and who worked it out. Known words cost nothing.
 async fn answer(app: &App, home: i64, text: &str) -> (Vec<String>, &'static str) {
+    if let Some((article, what)) = wish(text) {
+        app.push(home, Push::Send(ctrl("say", 0, "drawing...")));
+        let made = maker::make(app, home, &what).await.unwrap_or_else(|e| {
+            eprintln!("home {home}: making {what}: {e}");
+            None
+        });
+        let Some(by) = made else {
+            return (vec![ctrl("say", 0, "can't draw that")], "not made");
+        };
+        let say: String = format!("{article} {what}!").chars().take(16).collect();
+        return (vec![ctrl("say", 0, &say)], by);
+    }
     if let Some(c) = command(text) {
         return (act(c, c.0), "known word");
     }
@@ -264,10 +293,12 @@ pub(crate) fn hear(app: &App, id: i64, adpcm: Vec<u8>) {
         if cfg.mode == Mode::Off {
             return send(ctrl("say", 0, "no speech set"));
         }
-        let Ok(_one) = app.voice().try_acquire() else {
+        let Ok(one) = app.voice().try_acquire() else {
             return send(ctrl("say", 0, "busy, again"));
         };
-        match transcribe(&cfg, wav(&decode(&adpcm))).await {
+        let heard = transcribe(&cfg, wav(&decode(&adpcm))).await;
+        drop(one); // the speech slot is not held while the AI thinks or draws
+        match heard {
             Ok(text) => {
                 let (messages, by) = answer(&app, id, &text).await;
                 note(&format!("heard \"{text}\""), &format!("{} ({by})", told(&messages)));

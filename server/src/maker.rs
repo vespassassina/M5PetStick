@@ -262,6 +262,64 @@ pub fn generate_tries(prompt: &str, kind: &str) -> Vec<Thing> {
         .collect()
 }
 
+/// The AI's pixels for a thing, cleaned. None when the answer is not a drawing.
+fn drawn(raw: &str) -> Option<Thing> {
+    let v: serde_json::Value = serde_json::from_str(raw.get(raw.find('{')?..=raw.rfind('}')?)?).ok()?;
+    let kind = v["kind"].as_str()?;
+    let (w, h) = match kind {
+        "clothes" => (16, 12),
+        "toy" => (16, 16),
+        "furniture" => (20, 16),
+        _ => return None,
+    };
+    let rows: Vec<String> = v["rows"].as_array()?.iter().filter_map(|r| r.as_str().map(String::from)).collect();
+    let rows = clean_rows(&rows, w, h);
+    let inked = rows.iter().flat_map(|r| r.chars()).filter(|c| *c != '0').count();
+    (inked >= 8).then(|| Thing { kind: kind.into(), w, h, rows, ..Default::default() })
+}
+
+/// Without the AI: only the few shapes the offline generator really has.
+fn simple(what: &str) -> Option<Thing> {
+    let noun = what.split(" with ").next()?.split(' ').last()?;
+    let (kind, shape) = match noun {
+        "cap" | "beanie" => ("clothes", 0),
+        "crown" => ("clothes", 1),
+        "hat" => ("clothes", 2),
+        "kite" => ("toy", 0),
+        "star" => ("toy", 1),
+        "ball" | "toy" => ("toy", 2),
+        "table" => ("furniture", 0),
+        "lamp" => ("furniture", 1),
+        "chair" => ("furniture", 2),
+        _ => return None,
+    };
+    generate_tries(what, kind).into_iter().nth(shape)
+}
+
+/// Draws what was asked for and gives it to him. Says who drew it; None when nobody could.
+pub(crate) async fn make(app: &App, home_id: i64, what: &str) -> Res<Option<&'static str>> {
+    let prompt = format!(
+        "Draw pixel art for a small virtual pet: {}. Pick kind: clothes (worn on the head, 16 wide, 12 high), \
+         toy (16x16) or furniture (20x16). Colours: 0 see-through, 1 red, 2 yellow, 3 green, 4 blue, 5 white, \
+         6 brown, 7 dark. Reply ONLY JSON: {{\"kind\":\"...\",\"rows\":[\"one string of colour digits per row\"]}}",
+        json!(what),
+    );
+    let ai = match crate::director::ask_text_within(app, home_id, &prompt, 700, 2000, 30).await {
+        Ok(raw) => raw.and_then(|r| drawn(&r)),
+        Err(e) => {
+            eprintln!("home {home_id}: drawing: {e}");
+            None
+        }
+    };
+    let (thing, by) = match (ai, simple(what)) {
+        (Some(t), _) => (t, "made by AI"),
+        (None, Some(t)) => (t, "made, simple shape"),
+        (None, None) => return Ok(None),
+    };
+    give(app, home_id, Thing { name: what.into(), ..thing })?;
+    Ok(Some(by))
+}
+
 pub fn list(app: &App, home_id: i64) -> Res<Vec<Thing>> {
     let home = app.home(home_id)?;
     Ok(home.get("made_things")?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())

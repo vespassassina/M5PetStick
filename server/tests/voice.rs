@@ -257,3 +257,55 @@ async fn the_log_keeps_the_last_hundred() {
     assert_eq!((log.len(), log[0].1.as_str(), log[99].1.as_str()), (100, "5", "104"));
     assert_eq!(log[0].2.chars().count(), 400, "long replies are cut");
 }
+
+// ---- making things by voice ----
+
+const HAT: &str = r#"{"kind":"clothes","rows":["0000000000000000","0000000000000000","0000000220000000","0000011111100000","0000111111110000","0001111111111000","0001111111111000","0001111111111000","0222222222222220","2222222222222222","0000000000000000","0000000000000000"]}"#;
+
+fn shelf(s: &Server) -> Vec<petstick::maker::Thing> {
+    petstick::maker::list(&s.app, s.app.homes().unwrap()[0].id).unwrap()
+}
+
+#[tokio::test]
+async fn asked_to_make_a_thing_the_ai_draws_it_and_he_gets_it() {
+    let (_s, mut ws, asked) = talk("Can you make me a red hat, please?", HAT, 10).await;
+    assert_eq!(ctrl(&next(&mut ws).await), ("say".into(), 0, "drawing...".into()));
+    let made = next(&mut ws).await;
+    assert_eq!((made["type"].as_str(), made["k"].as_u64(), made["w"].as_u64(), made["h"].as_u64()), (Some("made"), Some(1), Some(16), Some(12)));
+    assert!(made["px"].as_str().unwrap().contains("0222222222222220"), "the AI's pixels");
+    assert_eq!(ctrl(&next(&mut ws).await), ("say".into(), 0, "a red hat!".into()));
+    assert_eq!(shelf(&_s).len(), 1);
+    assert_eq!((shelf(&_s)[0].name.as_str(), shelf(&_s)[0].kind.as_str()), ("red hat", "clothes"));
+    assert!(asked.lock().unwrap()[0].contains("red hat"));
+    assert_eq!(talked(&_s).last().unwrap().1, "\"a red hat!\" (made by AI)");
+}
+
+#[tokio::test]
+async fn a_known_word_inside_a_wish_does_not_hijack_it() {
+    let (s, mut ws, _) = talk("Make him a toy guitar.", HAT.replace("clothes", "toy").leak(), 10).await;
+    next(&mut ws).await;
+    assert_eq!(next(&mut ws).await["type"], "made");
+    assert_eq!(shelf(&s)[0].name, "toy guitar");
+
+    let (s, mut ws, asked) = talk("Make him dance.", "unused", 10).await;
+    assert_eq!(ctrl(&next(&mut ws).await).2, "dance");
+    assert_eq!((shelf(&s).len(), asked.lock().unwrap().len()), (0, 0));
+}
+
+#[tokio::test]
+async fn without_the_ai_he_gets_simple_shapes_or_says_he_cannot() {
+    for (heard, ai) in [("Draw me a blue ball.", "a lovely ball!"), ("Draw me a blue ball.", r#"{"kind":"toy","rows":["000"]}"#)] {
+        let (s, mut ws, _) = talk(heard, ai, 10).await;
+        next(&mut ws).await;
+        let made = next(&mut ws).await;
+        assert_eq!((made["type"].as_str(), made["k"].as_u64()), (Some("made"), Some(2)), "{ai}");
+        assert!(made["px"].as_str().unwrap().contains('4'), "blue");
+        assert_eq!(shelf(&s).len(), 1);
+        assert_eq!(talked(&s).last().unwrap().1, "\"a blue ball!\" (made, simple shape)");
+    }
+
+    let (s, mut ws, asked) = talk("Make me a dragon.", HAT, 0).await;
+    next(&mut ws).await;
+    assert_eq!(ctrl(&next(&mut ws).await).2, "can't draw that");
+    assert_eq!((shelf(&s).len(), asked.lock().unwrap().len()), (0, 0));
+}
