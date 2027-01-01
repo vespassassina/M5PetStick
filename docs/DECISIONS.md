@@ -1,5 +1,13 @@
 # Decisions
 
+- 2027-01-01: Cardputer ADV and StickS3 use M5Unified (MIT) for screen, sound,
+  motion and power. The drivers are the maker's own, and we have neither device
+  to debug ours on. The Plus2 code is untouched. One S3 firmware serves both.
+- 2027-01-01: No PSRAM on the S3 boards (on the Cardputer its pins drive the
+  screen). So no photo buffer: a picture goes straight to flash, and Wi-Fi
+  leaves its fast paths out of internal RAM. No clock chip: the system clock.
+- 2027-01-01: Sprint 33 is ticked in the plan but had never run on hardware and
+  most of it was not written. The spec now says what exists.
 - 2027-01-01: "make me a hat" draws and gives at once, no three tries: by voice
   there is nothing to choose with. The AI draws the pixels; without it only the
   nouns the offline Maker really has, never a stand-in shape. The speech slot is

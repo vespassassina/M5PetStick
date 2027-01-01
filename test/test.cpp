@@ -2745,6 +2745,34 @@ static void sprint32_ir_grove() {
   CHECK(apply_nfc_tap(g, nlog, uid2, 7, 10) != NfcGift::None);  // different card works same day
   CHECK(apply_nfc_tap(g, nlog, nullptr, 0, 10) == NfcGift::None);
 }
+// The Cardputer's keyboard: the chip sends one byte for a key going down or up.
+static uint8_t key_raw(int x, int y, bool down) { return uint8_t((down ? 0x80 : 0) | (x / 2 * 10 + y + (x & 1) * 4 + 1)); }
+static void cardputer_keyboard() {
+  Keys k;
+  CHECK(key_buttons(k) == 0);
+  key_event(k, key_raw(13, 2, true));  // Enter
+  CHECK(key_buttons(k) == KEY_A);
+  key_event(k, key_raw(0, 1, true));  // Tab, held with it
+  CHECK(key_buttons(k) == (KEY_A | KEY_B));
+  key_event(k, key_raw(13, 2, false));
+  key_event(k, key_raw(0, 1, false));
+  CHECK(key_buttons(k) == 0);
+  const struct { int x, y; uint8_t want; } map[] = {{11, 3, KEY_B},          {0, 0, KEY_C},     {13, 0, KEY_C},     {13, 3, KEY_A | KEY_B},
+                                                   {10, 3, KEY_LEFT},       {12, 3, KEY_RIGHT}, {2, 2, KEY_LEFT},  {4, 2, KEY_RIGHT},
+                                                   {5, 1, 0}};
+  for (const auto &m : map) {
+    Keys one;
+    key_event(one, key_raw(m.x, m.y, true));
+    CHECK(key_buttons(one) == m.want);
+    key_event(one, key_raw(m.x, m.y, false));
+    CHECK(key_buttons(one) == 0);
+  }
+  Keys bad;
+  key_event(bad, 0);     // the queue was empty
+  key_event(bad, 0xFF);  // not a key
+  CHECK(key_buttons(bad) == 0);
+}
+
 static void sprint33_cardputer_adv() {
   // 33.2 Keyboard shortcuts & direct pet chat
   Game g = island();
@@ -2879,6 +2907,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep(); asked_for_a_tune();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); cardputer_keyboard(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep(); asked_for_a_tune();
   puts("all tests passed");
 }

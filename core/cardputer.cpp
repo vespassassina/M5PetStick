@@ -227,3 +227,31 @@ bool transfer_rx_finish(const TransferRx &rx, uint8_t *out_save, size_t cap, uin
   ack_token = rx.token;
   return true;
 }
+
+// The TCA8418 counts on a 7 x 8 matrix, ten to a row, from one; bit 7 is "pressed".
+// M5's wiring folds that into the 4 x 14 keys as printed on the board.
+void key_event(Keys &k, uint8_t raw) {
+  const int n = (raw & 0x7F) - 1;
+  if (n < 0 || n >= 80) return;
+  const int row = n / 10, col = n % 10;
+  const int x = row * 2 + (col > 3), y = col % 4;
+  if (x >= 14) return;
+  const uint64_t bit = 1ULL << (y * 14 + x);
+  if (raw & 0x80) k.down |= bit;
+  else k.down &= ~bit;
+}
+
+uint8_t key_buttons(const Keys &k) {
+  static const struct { uint8_t x, y, does; } map[] = {
+      {13, 2, KEY_A},                                       // Enter
+      {0, 1, KEY_B},    {11, 3, KEY_B},                     // Tab, '.'
+      {0, 0, KEY_C},    {13, 0, KEY_C},                     // '`' (Esc), Backspace
+      {13, 3, KEY_A | KEY_B},                               // Space
+      {10, 3, KEY_LEFT}, {2, 2, KEY_LEFT},                  // ',' and 'a'
+      {12, 3, KEY_RIGHT}, {4, 2, KEY_RIGHT},                // '/' and 'd'
+  };
+  uint8_t out = 0;
+  for (const auto &m : map)
+    if (k.down >> (m.y * 14 + m.x) & 1) out |= m.does;
+  return out;
+}

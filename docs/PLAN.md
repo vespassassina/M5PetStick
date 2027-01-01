@@ -161,6 +161,10 @@ Suggested order: 28, 29, 30, 31, 32, 33.
   - [x] Hub: wish, drawing, simple shapes
   - [x] Deploy to the Hub
   - [ ] Try it on the stick
+  - Note, 2027-01-01: what really exists is in [the spec](specs/cardputer_adv.md).
+- [ ] **Cardputer ADV and StickS3.**
+  - [x] One S3 firmware that builds, keyboard tested in `core/`
+  - [ ] Run it on each device and tick the spec's list
 
 ## Later
 

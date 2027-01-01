@@ -4,6 +4,8 @@ A virtual pet on an M5StickC Plus2. He never dies. This page has the setup, then
 
 ## Set up the stick
 
+For a Cardputer ADV or StickS3 (untested) see [the setup guide](SETUP.md#cardputer-adv-and-sticks3).
+
 You need an M5StickC Plus2, a USB-C cable that carries data, a computer with macOS or Linux, Git, Python 3 and [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/).
 
 1. Get ESP-IDF, once.

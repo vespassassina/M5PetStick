@@ -1,5 +1,6 @@
 build/
 build_cardputer_adv/
+build_s3/
 sdkconfig
 sim/out/
 *.bin
@@ -12,3 +13,5 @@ scripts/deploy.env
 server/data/
 server/backups/
 rtttl/
+managed_components/
+dependencies.lock

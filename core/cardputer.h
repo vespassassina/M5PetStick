@@ -62,3 +62,9 @@ size_t transfer_tx_chunk(const TransferTx &tx, int idx, uint8_t out[80]);
 void transfer_rx_init(TransferRx &rx);
 bool transfer_rx_chunk(TransferRx &rx, const uint8_t *pkt, size_t len);
 bool transfer_rx_finish(const TransferRx &rx, uint8_t *out_save, size_t cap, uint32_t &ack_token);
+
+// The real keyboard (TCA8418): which keys are down, and what they press.
+struct Keys { uint64_t down = 0; };  // one bit a key: y * 14 + x, as printed on it
+enum : uint8_t { KEY_A = 1, KEY_B = 2, KEY_C = 4, KEY_LEFT = 8, KEY_RIGHT = 16 };
+void key_event(Keys &k, uint8_t raw);
+uint8_t key_buttons(const Keys &k);
