@@ -42,6 +42,7 @@ struct Game;
 struct Song;
 struct Input;
 enum class Go : uint8_t;
+enum class Group : uint8_t;
 enum class Scene : uint8_t;
 int stage(const Game &g);
 float pet_months(const Game &g);  // 1 human day = 3 pet months
@@ -49,7 +50,9 @@ float pet_years(const Game &g);   // 4 human days = 1 pet year
 Kin kin(const Game &g);
 bool can(const Game &g, const Input &in, Go what);   // is it in the bottom button's row
 uint32_t grown_into(const Game &g);  // bit by Go: his, today or not. Told to the Hub
-int row(const Game &g, const Input &in, Go *out);    // that row, returns how many
+int row(const Game &g, const Input &in, Go *out);    // all of that, returns how many
+int row(const Game &g, const Input &in, Group group, Go *out);  // one group of it, in menu order
+Group group_of(Go what);
 uint16_t today(const Game &g, const Input &in);      // a number for each date, never 0; his own days if the clock was never set
 int answer(const Game &g);                           // of the sum on the board
 void lay(Game &g);                                   // the eggs to choose from

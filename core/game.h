@@ -28,6 +28,7 @@ enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail, Album, As
 struct PackFace;  // pack.h
 enum class Tool : uint8_t { Apple, Hand, Ball };
 enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Shop, Wardrobe, Village, Play, Ride, Visit, Activity, Buddy, Count };  // the bottom button: what you two do
+enum class Group : uint8_t { Home, Play, Friends, Travel, Town, Count };  // its first level
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 enum class Feeling : uint8_t { Fine, Hungry, Tired, Angry, Sad, Lonely, Bored };  // what is wrong, worst first
 // Small shows when all is well. The first four are for you: he knows you are there.

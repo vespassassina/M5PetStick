@@ -596,17 +596,9 @@ void guide_sheet(Canvas &c) {  // every picture in the menus, in the order of se
   for (int w = 1; w < int(Go::Count); w++) { const auto [x, y] = next(); go_icon(c, Go(w), x, y); }
 }
 
-void go_row(Canvas &c, const Game &g, const Input &in) {  // what you two do
-  if (g.trip > 0 || journey::active(g)) {  // home is all there is
-    c.rect(106, 6, 28, 24, NAVY);
-    c.rect(108, 8, 24, 20, YELLOW);
-    c.rect(110, 10, 20, 16, C(0x3b477d));
-    return cottage(c, 120, 18);
-  }
-  Go all[int(Go::Count)];
-  const int n = row(g, in, all), shown = std::min(5, n);
-  const int idx = int(std::find(all, all + n, g.pick) - all), from = std::clamp(idx - 2, 0, n - shown);
-  const int x0 = W / 2 - shown * 27 / 2;
+static void go_cells(Canvas &c, const Go *all, int n, int idx, int shift) {  // five in sight; None is the arrow back
+  const int shown = std::min(5, n), from = std::clamp(idx - 2, 0, n - shown);
+  const int x0 = W / 2 - shown * 27 / 2 + shift;
   c.rect(x0 - 2, 6, shown * 27 + 4, 24, NAVY);
   c.rect(x0 - 4, 8, shown * 27 + 8, 20, NAVY);
   if (from > 0) for (int i = 0; i < 4; i++) c.rect(x0 - 12 + i, 18 - i, 1, i * 2 + 1, WHITE);  // more that way
@@ -614,8 +606,29 @@ void go_row(Canvas &c, const Game &g, const Input &in) {  // what you two do
   for (int i = 0; i < shown; i++) {
     const int x = x0 + i * 27 + 13;
     if (from + i == idx) { c.rect(x - 12, 8, 24, 20, YELLOW); c.rect(x - 10, 10, 20, 16, C(0x3b477d)); }
-    go_icon(c, all[from + i], x, 18);
+    if (all[from + i] == Go::None) back_arrow(c, x, 18);
+    else go_icon(c, all[from + i], x, 18);
   }
+}
+
+void go_row(Canvas &c, const Game &g, const Input &in) {  // what you two do
+  if (g.trip > 0 || journey::active(g)) {  // home is all there is
+    c.rect(106, 6, 28, 24, NAVY);
+    c.rect(108, 8, 24, 20, YELLOW);
+    c.rect(110, 10, 20, 16, C(0x3b477d));
+    return cottage(c, 120, 18);
+  }
+  const Group group = group_of(g.pick);
+  if (!g.sub || g.sweep > 0) {  // the groups: each by one of its own pictures
+    static constexpr Go FACE[int(Group::Count)] = {Go::Door, Go::Play, Go::Party, Go::Boat, Go::School};
+    go_cells(c, FACE, int(Group::Count), int(group), 0);
+  }
+  if (!g.sub && g.sweep == 0) return;
+  Go all[int(Go::Count)] = {Go::None};  // the arrow back, then the things
+  const int n = row(g, in, group, all + 1) + 1;
+  const int at = g.back ? 0 : int(std::find(all + 1, all + n, g.pick) - all);
+  const float gone = g.sub ? g.sweep / SWEEP : 1 - g.sweep / SWEEP;  // how far off to the right
+  go_cells(c, all, n, g.sub ? at : -1, std::lround(gone * W));
 }
 
 static void tool_things(Canvas &c, const Game &g, int shift) {  // the arrow back, then what this tool can do
@@ -1590,11 +1603,14 @@ const char *menu_name(const Game &g) {
   static constexpr const char *TOOL[3] = {"Food", "Hand", "Play"};
   static constexpr const char *THING[3][6] = {{"Apple", "Fish", "Bread", "Cake", "Carrot", "Cheese"}, {"Pat", "Tickle", "Brush", "Hug"}, {"Ball", "Bubbles", "Balloon", "Drum"}};
   static constexpr const char *GO[] = {"House", "Boat", "Dance", "Fishing", "School", "Party", "Date", "Paint", "Garden", "Kite", "Guitar", "Stars", "Fly", "Trip", "Rocket", "Album", "Holiday", "Shop", "Wardrobe", "Village", "Play", "Ride", "Visit", "Outing", "Claude"};
+  static constexpr const char *GROUP[] = {"Home", "Play", "Friends", "Travel", "Town"};
   static_assert(sizeof(GO) / sizeof(*GO) == int(Go::Count) - 1, "a name for each");
+  static_assert(sizeof(GROUP) / sizeof(*GROUP) == int(Group::Count), "a name for each group");
   if (g.screen != Screen::Island || g.tools <= 0) return nullptr;
   if (g.going) {
     if (g.trip > 0 || journey::active(g) || g.pick == Go::None) return GO[0];
-    return GO[int(g.pick) - 1];
+    if (!g.sub) return GROUP[int(group_of(g.pick))];
+    return g.back ? "Back" : GO[int(g.pick) - 1];
   }
   const int t = int(g.tool);
   if (!g.sub) return TOOL[t];

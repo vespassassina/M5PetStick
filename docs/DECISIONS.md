@@ -1,5 +1,13 @@
 # Decisions
 
+- 2027-01-01: Spoken words that match no command go to the brain, when it is on.
+  Known words stay local: instant and free. The brain may only pick from a
+  fixed list and reply in 16 characters, so a strange answer does no harm. It
+  obeys the same off switch and daily limits. The words (not the sound) leave
+  for that provider.
+- 2027-01-01: The bottom button's menu has two levels, like the side button's.
+  One row of 25 was too long to walk. It costs one more press. Opening a group
+  never acts; only a thing does. The Hub's guide groups the same way.
 - 2027-01-01: Bad moods and menu names can each be turned off, both on by
   default, on the setup page and the Hub. Off: never cross, sad or lonely, and
   nothing builds up; hunger, tiredness and boredom stay, they are the game.

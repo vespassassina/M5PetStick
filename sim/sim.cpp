@@ -134,7 +134,11 @@ int main() {
   for (int s = 0; s < 3; s++) { g = at(s, 240); g.life = 8 * 86400; g.talk = 1; g.t = 1.2f; shot(g, day, next("grown").c_str()); }
   // the bottom button, and the sea
   g = at(1, 360); g.going = true; g.tools = 3;
+  for (Go w : {Go::Door, Go::Play, Go::Party, Go::Boat, Go::School}) { g.pick = w; shot(g, day, next("group").c_str()); }
+  g.sub = true;
   for (Go w : {Go::Door, Go::Boat, Go::Dance}) { g.pick = w; shot(g, day, next("go").c_str()); }
+  g.pick = Go::Play; g.back = true; shot(g, day, next("goback").c_str()); g.back = false;
+  g.sweep = SWEEP / 2; shot(g, day, next("goslide").c_str()); g.sweep = 0; g.sub = false;
   g.tools = 0; g.dance = 3; shot(g, day, next("dance").c_str());
   g = at(0, JETTY); g.finds = 0xFFF; shot(g, day, next("jetty").c_str());
   for (float x : {130, 230, 420, 540}) { g.x = x; shot(g, day, next("finds").c_str()); }
@@ -147,7 +151,7 @@ int main() {
   for (int i = 0; i < FINDS; i++) { g.species = i % 3; g.place = i / 3; g.card = i + 1; g.life = i * 86400; shot(g, day, next("card").c_str()); }
   // it grows, and the pond
   n = 200;
-  g = at(1, 360); g.going = true; g.tools = 3; g.pick = Go::Fish; shot(g, day, next("gofish").c_str());
+  g = at(1, 360); g.going = g.sub = true; g.tools = 3; g.pick = Go::Fish; shot(g, day, next("gofish").c_str());
   auto pond = [&] { Game f = at(1, POND); f.casts = 2; f.line = 4; return f; };
   g = pond(); shot(g, day, next("fish").c_str()); shot(g, night, next("fish").c_str());
   for (float t : {.4f, 3.f, 4.5f, 9.f, 13.f, 17.f}) { g = pond(); g.bite = BITE - t; g.pulls = t > 8 ? t > 14 ? 2 : 1 : 0; g.t = 3 + t; shot(g, day, next("fishbite").c_str()); }
@@ -166,7 +170,7 @@ int main() {
     Input i = day; i.thumb = small; i.photos = 12; i.photo = full; g = at(1, 380);
     for (float t : {.3f, 1.2f, 2.8f}) { g.print_t = PRINT - t; shot(g, i, next("photo").c_str()); }
     Shot s{}; s.year = 2026; s.month = 12; s.day = 30; s.who = uint8_t(Snap::Him); i.shot = &s; g.print_t = 0; g.screen = Screen::Album; g.page = 2; shot(g, i, next("album").c_str());
-    g.screen = Screen::Island; g.going = true; g.tools = 3; g.pick = Go::Album; shot(g, i, next("photo").c_str());
+    g.screen = Screen::Island; g.going = g.sub = true; g.tools = 3; g.pick = Go::Album; shot(g, i, next("photo").c_str());
   }
   g = pond(); g.haul = 3; g.haul_t = HAUL - .3f; shot(g, day, next("fishout").c_str());
   for (int k = 0; k < 4; k++) { g = pond(); g.haul = k + 1; g.haul_t = 2; g.species = k % 3; shot(g, day, next("haul").c_str()); }
@@ -202,7 +206,7 @@ int main() {
   for (int s = 0; s < SPECIES; s++) for (int c : {0, 1, 2, 3}) { g = who(Kin(s * COATS + c), c == 0 ? .5f : c == 1 ? 2 : c == 2 ? 4 : 8, 640); g.front = c == 2; shot(g, day, next("kin").c_str()); }
   for (int s = 0; s < SPECIES; s++) for (int c : {0, 1, 2, 3}) { g = who(Kin(s * COATS + c), c < 2 ? 14 : 40, 640); g.form = 1 + c % 2; g.front = c > 1; g.asleep = c == 1; shot(g, c == 1 ? night : day, next("old").c_str()); }
   { Game e; for (int k = 0; k < 8; k += 2) { e.egg = k; for (int j = 0; j < 8; j++) e.nest[j] = Kin(j * COATS + (j + k) % 4); shot(e, k == 6 ? night : day, next("nest").c_str()); } }
-  g = who(6 * COATS, 4, 380); g.going = true; g.tools = 3; for (Go k : {Go::Door, Go::School, Go::Space}) { g.pick = k; g.l.ship = 1; shot(g, k == Go::Space ? night : day, next("life").c_str()); }
+  g = who(6 * COATS, 4, 380); g.going = g.sub = true; g.tools = 3; for (Go k : {Go::Door, Go::School, Go::Space}) { g.pick = k; g.l.ship = 1; shot(g, k == Go::Space ? night : day, next("life").c_str()); }
   for (const Input &i : {day, night}) { g = who(3 * COATS + 1, 4, 230); g.l.ship = 1; g.l.pasts = 8; for (int j = 0; j < PAST; j++) g.l.past[j] = Kin(j * COATS); shot(g, i, next("life").c_str()); g.boards = 40; shot(g, i, next("life").c_str()); }
   g = who(7 * COATS, 14, SHELF); g.inside = true; g.l.caps = 3; g.form = 2; shot(g, day, next("life").c_str()); shot(g, night, next("life").c_str());
   g = who(5 * COATS, 4, 380); g.scene = Scene::School; g.some = 6; g.more = 3; g.top = 9; g.bottom = 10; shot(g, day, next("school").c_str());
@@ -216,7 +220,7 @@ int main() {
     for (int h = 0; h < HOBBIES - 1; h++) for (float left : {8.f, 2.5f}) { lad(9, 14, h == 0 ? EASEL : h == 1 ? GARDEN : h == 4 ? SCOPE : MEADOW); g.inside = h == 0; g.hobby = Hobby(h); g.hobby_t = left; g.l.hobby[h] = left < 5 ? 40 : 1; g.l.paints = left < 5 ? 2 : 0; shot(g, h == 4 ? night : i, next("fun").c_str()); }
     for (float x : {90.f, 340.f, 430.f}) { lad(9, 14, x); g.inside = true; g.l.paints = 4; shot(g, i, next("art").c_str()); }
     lad(9, 14, GARDEN + 20); g.l.hobby[1] = 90; shot(g, i, next("art").c_str()); lad(9, 14, PLANE - 30); shot(g, i, next("art").c_str());
-    lad(9, 14, 380); g.going = true; g.tools = 3; g.pick = Go::Paint; shot(g, i, next("art").c_str());
+    lad(9, 14, 380); g.going = g.sub = true; g.tools = 3; g.pick = Go::Paint; shot(g, i, next("art").c_str());
     for (float t : {.3f, 1.8f, 6.f, 17.f, 30.6f, 33.2f}) { lad(9, 14, PLANE); g.scene = Scene::Fly; g.scene_t = t; g.height = t < 1 ? 0 : t < 2 ? .3f : t < 30 ? .3f + t * .02f : t < 31 ? .5f : 0; g.climb = t < 1 || t > 32 ? 0 : t < 10 ? .4f : -.3f; g.right = int(t / 2); shot(g, i, next("fly").c_str()); }
   }
   for (const Input &i : {day, night}) for (float t : {.5f, 3.4f, 4.5f, 6.f, 8.4f}) { g = who(4 * COATS, 40, SHIP); g.scene = Scene::Space; g.scene_t = t; g.l.pasts = 2; g.l.past[0] = 0; g.l.past[1] = 5; shot(g, i, next("space").c_str()); }
@@ -229,7 +233,7 @@ int main() {
     lad(9); g.place = CITY; g.trip = 330; g.snap = .3f; shot(g, i, next("air").c_str());
     for (int k = 0; k < CITIES; k++) { lad(9); g.card = FINDS + k + 1; g.l.photo = k & 1; if (i.hour == day.hour) shot(g, i, next("post").c_str()); }
     for (int d : {8, 14, 40}) { lad(9); g.life = d * 86400; g.inside = true; g.x = SHELF + 40; g.l.cities = d > 8 ? 255 : 5; shot(g, i, next("souvenirs").c_str()); }
-    lad(9); g.going = true; g.tools = 3; g.pick = Go::Trip; shot(g, i, next("suitcase").c_str());
+    lad(9); g.going = g.sub = true; g.tools = 3; g.pick = Go::Trip; shot(g, i, next("suitcase").c_str());
   }
   n = 800;
   for (const Input &i : {day, night}) {  // the one he loves, and the small ones
@@ -247,7 +251,7 @@ int main() {
     two(BED, 3); g.life = 60 * 86400; g.inside = g.asleep = true; shot(g, i, next("love").c_str());
     two(SHIP, 3); g.l.ship = 1; g.boards = 30; shot(g, i, next("love").c_str()); two(SHIP, 3); g.scene = Scene::Space; g.scene_t = 3.4f; shot(g, i, next("love").c_str());
     two(PLANE, 3); g.life = 60 * 86400; g.span = 600; g.way[0] = CITY; g.way[1] = CITY + 1; g.place = CITY; g.trip = 330; shot(g, i, next("love").c_str()); g.place = NOWHERE; g.trip = 580; shot(g, i, next("love").c_str());
-    two(300, 0); g.l.wed = 0; g.l.dates = 1; g.going = true; g.tools = 3; g.pick = Go::Date; shot(g, i, next("love").c_str());
+    two(300, 0); g.l.wed = 0; g.l.dates = 1; g.going = g.sub = true; g.tools = 3; g.pick = Go::Date; shot(g, i, next("love").c_str());
     two(300, 1); g.guest = 30; g.who = 24; g.guest_x = 346; shot(g, i, next("love").c_str());
   }
   n = 900;
@@ -381,6 +385,6 @@ int main() {
     static uint16_t px[96 * 110];
     for (int y = 0; y < 110; y++) for (int x = 0; x < 96; x++) px[y * 96 + x] = (x - 48) * (x - 48) + (y - 55) * (y - 55) < 1600 ? draw::C(0x6B8E23) : draw::C(0);
     face = PackFace(); face.px = px; face.w = 96; face.h = 110; face.fg = draw::C(0xffffff); face.dim = draw::C(0x808080); shot(g, in, "buddy-gif");
-    g = at(1, 360); g.going = true; g.tools = 3; g.pick = Go::Buddy; shot(g, in, "buddy-row");
+    g = at(1, 360); g.going = g.sub = true; g.tools = 3; g.pick = Go::Buddy; shot(g, in, "buddy-row");
   }
 }

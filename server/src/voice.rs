@@ -1,9 +1,11 @@
 //! Spoken commands. The stick records, a speech endpoint writes it down, a short
-//! word list picks the command. English only, fixed commands, no conversation.
+//! word list picks the command. Words the list does not know go to the brain
+//! (director.rs), if it is on: it may pick one of the same commands and reply.
 //! Sound is never kept. The key lives in `voice.json` (0600) and is never shown.
 
 use crate::agent;
 use crate::app::{App, Push};
+use crate::director;
 use crate::html::esc;
 use crate::store::Res;
 use crate::system::{alert, button, choice, field, Admin};
@@ -143,22 +145,74 @@ fn ctrl(cmd: &str, arg: u64, say: &str) -> String {
     json!({ "type": "ctrl", "cmd": cmd, "arg": arg, "say": say }).to_string()
 }
 
-/// What goes back to the stick for these words.
-fn answer(text: &str) -> Vec<String> {
-    match command(text) {
-        Some(("say", _)) => vec![ctrl("say", 0, "hello!")],
-        // first what he understood, then the doing of it
-        Some((cmd, arg)) => vec![ctrl("say", 0, cmd), ctrl(cmd, arg, "")],
-        None => {
-            let heard = words(text).join(" ");
-            let say = match heard.len() {
-                0 => "heard nothing".into(),
-                1..=15 => format!("{heard}?"),
-                _ => format!("{}..?", &heard[..13]),
-            };
-            vec![ctrl("say", 0, &say)]
+/// What goes back for a command: first what he understood, then the doing of it.
+fn act((cmd, arg): (&str, u64), say: &str) -> Vec<String> {
+    match cmd {
+        "say" => vec![ctrl("say", 0, "hello!")],
+        _ => vec![ctrl("say", 0, say), ctrl(cmd, arg, "")],
+    }
+}
+
+/// Words that ran into nothing, shown back so the speaker sees what was heard.
+fn puzzled(text: &str) -> Vec<String> {
+    let heard = words(text).join(" ");
+    let say = match heard.len() {
+        0 => "heard nothing".into(),
+        1..=15 => format!("{heard}?"),
+        _ => format!("{}..?", &heard[..13]),
+    };
+    vec![ctrl("say", 0, &say)]
+}
+
+/// What the brain may pick, by name: the word list's commands, no others.
+const PICKS: [(&str, &str, u64); 9] = [
+    ("feed", "feed", 0),
+    ("sleep", "sleep", 0),
+    ("dance", "dance", 0),
+    ("play", "play", 0),
+    ("pet", "pet", 0),
+    ("cave", "cave", 0),
+    ("paris", "place", 0),
+    ("rome", "place", 1),
+    ("pisa", "place", 2),
+];
+
+/// The brain's answer, held to the list. None when it says nothing we can use.
+fn brainy(raw: &str) -> Option<Vec<String>> {
+    let v: Value = serde_json::from_str(raw.get(raw.find('{')?..=raw.rfind('}')?)?).ok()?;
+    let say: String = v["say"].as_str().unwrap_or("").chars().filter(|c| c.is_ascii() && !c.is_control()).take(16).collect();
+    let say = say.trim();
+    let name = v["cmd"].as_str()?;
+    if name == "none" {
+        return (!say.is_empty()).then(|| vec![ctrl("say", 0, say)]);
+    }
+    let (_, cmd, arg) = PICKS.iter().find(|(n, _, _)| *n == name)?;
+    Some(act((cmd, *arg), if say.is_empty() { name } else { say }))
+}
+
+/// What goes back to the stick for these words. Known words cost nothing.
+async fn answer(app: &App, home: i64, text: &str) -> Vec<String> {
+    if let Some(c) = command(text) {
+        return act(c, c.0);
+    }
+    if words(text).is_empty() {
+        return puzzled(text);
+    }
+    let names: Vec<&str> = PICKS.iter().map(|p| p.0).collect();
+    let prompt = format!(
+        "You are a small virtual pet. Your human said to you: {}. Pick what you do, only if it fits: {}, or none. \
+         Reply ONLY JSON: {{\"cmd\":\"...\",\"say\":\"your reply, <=16 ascii\"}}",
+        json!(text),
+        names.join(", "),
+    );
+    match director::ask_text(app, home, &prompt, 60, 200).await {
+        Ok(raw) => raw.and_then(|r| brainy(&r)),
+        Err(e) => {
+            eprintln!("home {home}: speech brain: {e}");
+            None
         }
     }
+    .unwrap_or_else(|| puzzled(text))
 }
 
 // ---- the endpoint ----
@@ -195,7 +249,7 @@ pub(crate) fn hear(app: &App, id: i64, adpcm: Vec<u8>) {
             return send(ctrl("say", 0, "busy, again"));
         };
         match transcribe(&cfg, wav(&decode(&adpcm))).await {
-            Ok(text) => answer(&text).into_iter().for_each(send),
+            Ok(text) => answer(&app, id, &text).await.into_iter().for_each(send),
             Err(e) => {
                 eprintln!("home {id}: speech: {e}");
                 send(ctrl("say", 0, "speech is down"));
