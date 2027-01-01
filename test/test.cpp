@@ -2114,12 +2114,14 @@ static void games_and_wheels() {  // GA4, GA7: 3 games + 3 rides, one-hand & aut
   CHECK(g.ride.headlight);
 }
 static void power_seasons_and_offline() {
-  // Adaptive battery power policy
-  auto usb = power_policy(20, true, 120.f); CHECK(!usb.dim && usb.fps == 20 && usb.sleep_sec == 1800);
-  auto hi = power_policy(80, false, 35.f); CHECK(hi.dim && hi.fps == 5 && hi.sleep_sec == 600);
-  auto mid = power_policy(32, false, 10.f); CHECK(!mid.dim && mid.fps == 20 && mid.sleep_sec > 200 && mid.sleep_sec < 400);
-  auto lo = power_policy(12, false, 35.f); CHECK(lo.dim && lo.fps == 5 && lo.sleep_sec == 30);
-  // Jeep & Motorbike unlocked at Grown
+  // Adaptive battery power policy: the screen goes off after the owner's "Sleeps after", sooner on a low battery
+  auto usb = power_policy(20, true, 120.f, 30); CHECK(!usb.dim && usb.fps == 20 && usb.sleep_sec == 1800);
+  for (int set : {30, 60, 120}) CHECK(power_policy(80, false, 0.f, set).sleep_sec == set);
+  auto hi = power_policy(80, false, 35.f, 120); CHECK(hi.dim && hi.fps == 5);
+  auto mid = power_policy(20, false, 10.f, 120); CHECK(!mid.dim && mid.fps == 20 && mid.sleep_sec > 60 && mid.sleep_sec < 120);
+  auto lo = power_policy(12, false, 35.f, 120); CHECK(lo.dim && lo.fps == 5 && lo.sleep_sec == 30);
+  CHECK(power_policy(80, false, 0.f, 20).sleep_sec == 20);  // woke by itself: dark again after 20 s
+// Jeep & Motorbike unlocked at Grown
   Game g = island(); g.l.stage = Grown; g.life = 81 * 86400;
   CHECK(ride::unlocked(g, ride::Motorbike) && ride::unlocked(g, ride::Jeep));
   // Friend house visit
@@ -2453,9 +2455,9 @@ static void sprint28_sensors_comfort() {
   CHECK(pic(d) != with_hp);
 
   // 28.4 USB-C Desk Dock Mode
-  const Power usb_active = power_policy(80, true, 5.f);
+  const Power usb_active = power_policy(80, true, 5.f, 60);
   CHECK(!usb_active.dim && usb_active.sleep_sec == 1800 && !usb_active.dock);
-  const Power usb_dock = power_policy(80, true, 35.f);
+  const Power usb_dock = power_policy(80, true, 35.f, 60);
   CHECK(!usb_dock.dim && usb_dock.sleep_sec == 1800 && usb_dock.dock);
   Game dk = island(); dk.shell_pop = 0;
   Input dkin; dkin.hour = 14; dkin.now.h = 14; dkin.now.mi = 35; dkin.dated = true; dkin.dock = true;

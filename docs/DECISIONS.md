@@ -1,5 +1,9 @@
 # Decisions
 
+- 2027-01-01: "Sleeps after" works again and is back on the Hub. On battery the
+  screen goes off after the owner's choice (1 min by default), sooner when the
+  battery is low. This replaces the 10 minute timeout of 2026-12-30: that made
+  the setting dead and drained the battery. USB is unchanged.
 - 2027-01-01: Instagram is gone from the Hub. It needed a professional account,
   a Meta app, a token and a Hub reachable from the internet, for little gain.
   The pet's own page is its space. Reddit drafts went too: nothing ever made one.

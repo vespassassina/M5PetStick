@@ -23,9 +23,9 @@ int steps(Steps &s, float x, float y, float z, float dt);
 // It speaks only to someone who is there: seconds since the last touch.
 bool audible(float since);
 
-// Battery-adaptive screen & sleep policy (USB vs battery >50%, 15..50%, <15%).
+// Screen policy. On battery it goes off after sleep_set seconds untouched ("Sleeps after"), sooner when low.
 struct Power { bool dim; int fps; int sleep_sec; bool dock = false; };
-Power power_policy(int battery, bool on_usb, float idle_sec);
+Power power_policy(int battery, bool on_usb, float idle_sec, int sleep_set);
 
 // Blow & clap detector from short 16-bit PCM blocks (M5StickC Plus2 PDM mic).
 struct Mic { float avg = 400.f; float blow_s = 0.f; float cool = 0.f; };
