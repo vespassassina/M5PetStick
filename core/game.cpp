@@ -950,6 +950,40 @@ static void journey_update(Game &g, const Input &in, float dt, bool a, bool b, b
   colleague(g, in, night);
 }
 
+// The bottom button's menu, moved as the tools' is: C goes round a level, A goes in, does it, or leaves by the arrow.
+static void step_go(Game &g, const Input &in) {
+  if (g.tools <= 0 || !g.going) {
+    g.sub = g.back = false;
+    g.sweep = 0;
+    if (!can(g, in, g.pick)) g.pick = Go::Door;
+  } else {
+    Go in_group[int(Go::Count)];
+    const Group group = group_of(g.pick);
+    if (!g.sub) {
+      row(g, in, Group((int(group) + 1) % int(Group::Count)), in_group);
+      g.pick = in_group[0];
+    } else {
+      const int n = row(g, in, group, in_group), at = int(std::find(in_group, in_group + n, g.pick) - in_group);
+      if (g.back || at >= n) g.back = false, g.pick = in_group[0];
+      else if (at == n - 1) g.back = true;  // round to the arrow
+      else g.pick = in_group[at + 1];
+    }
+  }
+  g.going = true;
+  g.tools = 3;
+}
+static void pick_go(Game &g, const Input &in) {
+  if (g.sub && !g.back) return go(g, in);
+  g.sub = !g.sub;
+  g.back = false;
+  g.sweep = SWEEP;
+  if (g.sub && !can(g, in, g.pick)) {  // it went while the row was up
+    Go in_group[int(Go::Count)];
+    row(g, in, group_of(g.pick), in_group);
+    g.pick = in_group[0];
+  }
+  g.tools = 3;
+}
 static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   const bool night = pet_night(in.hour);
   g.life += dt;
@@ -1038,13 +1072,10 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   } else if (in.flick_cast && !g.asleep && !g.inside && g.casts == 0 && g.lost == 0 && in.sky != Sky::Storm && g.errand == Go::None) {
     g.errand = Go::Fish;
     say(g, Sound::Chat);
-  } else if (c) {  // the first press only shows the row
-    if (g.tools > 0 && g.going) do g.pick = Go(int(g.pick) % (int(Go::Count) - 1) + 1); while (!can(g, in, g.pick));
-    else if (!can(g, in, g.pick)) g.pick = Go::Door;
-    g.going = true;
-    g.tools = 3;
+  } else if (c) {  // the first press only shows the groups
+    step_go(g, in);
   } else if (a && g.going && g.tools > 0) {
-    go(g, in);
+    pick_go(g, in);
   } else if (a && g.wild_critter >= 0 && g.tools == 0) {
     // Sprint 29.1: befriend wild critter into Critter Dex
     g.critters |= uint16_t(1u << g.wild_critter);

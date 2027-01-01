@@ -91,13 +91,25 @@ A is the big one on the front. B is on the side. C is the bottom one, also the p
 |---|---|
 | A | Answers what is in front of him: a Claude request, mail, a creature, a fish, a star. Else he listens |
 | B | The tools: food, hand, toy. B again moves on, A goes in. Inside, B picks and A uses |
-| C | The menu. C moves, A does it. It acts by itself after 3 s |
+| C | The menu, in two levels. C moves, A goes in, then A does it |
 | Hold B about 1 s, let go | Takes a picture |
 | Hold B 3 s | Sets the clock: B changes, A next |
 | Hold A 3 s | Setup: Wi-Fi, town, sound, brightness |
 | Hold C 1 s, let go | Screen off. Held 6 s it cuts the power |
 | Hold A and B, speak, let go before 3 s | Talk |
 | Hold A and B 3 s | Calls the ship. The same again sends it away |
+
+**The menu** (C) has two levels. C moves along the groups and A opens one. Then C moves and A does it. The arrow goes back. Nothing happens by itself: left alone for 3 seconds it closes.
+
+| Group | Things |
+|---|---|
+| Home | House, Garden, Wardrobe, Album |
+| Play | Play, Dance, Guitar, Kite, Paint, Ride, Fishing, Stars |
+| Friends | Party, Date, Visit, Village, Claude |
+| Travel | Boat, Fly, Trip, Rocket, Holiday |
+| Town | School, Shop, Outing |
+
+It shows only what he can do now: a baby has a few things, a grown one many. At sea or on a trip there is only the house, to call him home.
 
 While a menu is open, the name of the picked item shows at the bottom of the screen. You can hide it (see Switches).
 
@@ -127,7 +139,11 @@ Tap A, say one thing in English, tap A again. Five seconds at most. Or hold A an
 | hello, hi | Says hello |
 | friend | Calls StackChan |
 
-He shows what he did. Words he does not know come back with a "?". "heard nothing": speak closer. "no speech set" or "speech is down": look at the Speech page.
+He shows what he did. These words work at once and cost nothing.
+
+**Other words** go to the AI, if you turned it on (see AI). It may pick one of the things above (not StackChan) and answer in up to 16 characters. Your words, as text, go to that provider; the sound does not. Each is one small call within your daily limits, and a paid service charges you.
+
+With the AI off, at its limit or unsure, the words come back with a "?". "heard nothing": speak closer. "no speech set" or "speech is down": look at the Speech page.
 
 **Speech page.** On the Hub, Settings, AI & voice. Press **Save and test**.
 
@@ -208,7 +224,7 @@ Both are on at first. Change them on the stick's setup page or on his Settings p
 
 **Maker.** Ask for new clothes, a toy, furniture, a place or a surprise, and pick one of three. It works without AI. With it, the surprise is invented for him.
 
-**AI.** It writes up his life and adds moments to the Life tab, and invents the Maker's surprise. Off until you turn it on, under Settings, AI & voice: Anthropic, or an OpenAI-style address such as a local model. Set a daily limit for each pet and for all. A paid service charges you.
+**AI.** It writes up his life and adds moments to the Life tab, invents the Maker's surprise, and answers spoken words he does not know. Off until you turn it on, under Settings, AI & voice: Anthropic, or an OpenAI-style address such as a local model. Set a daily limit for each pet and for all. A paid service charges you.
 
 **His look.** All pets start the same. When he grows he picks his own colours, banner and motto, from what he likes to do. On his settings you can pick a look, or hand the choice back.
 

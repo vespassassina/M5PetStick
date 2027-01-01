@@ -6,6 +6,7 @@ use axum::http::HeaderMap;
 use axum::routing::post;
 use common::*;
 use futures_util::SinkExt;
+use petstick::director;
 use petstick::voice::{save, Config, Mode};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -125,4 +126,88 @@ async fn the_speech_page_never_shows_the_key() {
     c.post(s.url("/system/speech")).header("cookie", &cookie).form(&form).send().await.unwrap();
     let cfg = petstick::voice::load(&s.app).unwrap();
     assert_eq!((cfg.url.as_str(), cfg.api_key.as_str()), ("http://other.invalid/t", "sk-secret"));
+}
+
+// ---- words he does not know, and a brain that does ----
+
+/// A made-up AI: what it was asked, and it always answers `text`.
+async fn brain(text: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
+    let asked: Arc<Mutex<Vec<String>>> = Arc::default();
+    let seen = asked.clone();
+    let router = axum::Router::new().route(
+        "/v1/messages",
+        post(move |axum::Json(q): axum::Json<Value>| {
+            let seen = seen.clone();
+            async move {
+                seen.lock().unwrap().push(q["messages"][0]["content"].as_str().unwrap_or("").into());
+                axum::Json(json!({ "content": [{ "text": text }], "usage": { "input_tokens": 100, "output_tokens": 20 } }))
+            }
+        }),
+    );
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1/messages", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, router).await.unwrap() });
+    (url, asked)
+}
+
+fn with_brain(s: &Server, url: &str, daily_limit_cents: u32) {
+    let cfg = director::Config { enabled: true, endpoint: url.into(), daily_limit_cents, ..Default::default() };
+    director::save(&s.app, &cfg).unwrap();
+}
+
+/// Speaks once to a Hub that hears `heard` and whose AI answers `reply`.
+async fn talk(heard: &'static str, reply: &'static str, limit: u32) -> (Server, Ws, Arc<Mutex<Vec<String>>>) {
+    let (speech, _) = endpoint(heard).await;
+    let (ai, asked) = brain(reply).await;
+    let s = start().await;
+    save(&s.app, &custom(&speech)).unwrap();
+    with_brain(&s, &ai, limit);
+    let mut ws = stick(&s).await;
+    speak(&mut ws).await;
+    (s, ws, asked)
+}
+
+#[tokio::test]
+async fn unknown_words_go_to_the_brain() {
+    let (_s, mut ws, asked) = talk("I am starving.", r#"{"cmd":"feed","say":"yum, thanks!"}"#, 10).await;
+    assert_eq!(ctrl(&next(&mut ws).await), ("say".into(), 0, "yum, thanks!".into()));
+    assert_eq!(ctrl(&next(&mut ws).await), ("feed".into(), 0, "".into()));
+    let asked = asked.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert!(asked[0].contains("I am starving."), "{}", asked[0]);
+}
+
+#[tokio::test]
+async fn the_brain_can_send_him_to_a_city_or_only_reply() {
+    let (_s, mut ws, _) = talk("Show me the leaning tower.", r#"Sure! {"cmd":"pisa","say":""}"#, 10).await;
+    assert_eq!(ctrl(&next(&mut ws).await), ("say".into(), 0, "pisa".into()));
+    assert_eq!(ctrl(&next(&mut ws).await), ("place".into(), 2, "".into()));
+
+    let (_s, mut ws, _) = talk("How are you?", r#"{"cmd":"none","say":"happy to see you and more"}"#, 10).await;
+    assert_eq!(ctrl(&next(&mut ws).await), ("say".into(), 0, "happy to see you".into()));
+}
+
+#[tokio::test]
+async fn known_words_and_silence_never_reach_the_brain() {
+    let (_s, mut ws, asked) = talk("Feed him.", r#"{"cmd":"dance","say":"no"}"#, 10).await;
+    assert_eq!(ctrl(&next(&mut ws).await).2, "feed");
+    assert_eq!(ctrl(&next(&mut ws).await).0, "feed");
+    assert_eq!(asked.lock().unwrap().len(), 0);
+
+    let (_s, mut ws, asked) = talk("...", r#"{"cmd":"dance","say":"no"}"#, 10).await;
+    assert_eq!(ctrl(&next(&mut ws).await).2, "heard nothing");
+    assert_eq!(asked.lock().unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn at_the_limit_or_with_a_bad_answer_the_words_come_back() {
+    let (_s, mut ws, asked) = talk("Open the window.", r#"{"cmd":"dance","say":"ok"}"#, 0).await;
+    assert_eq!(ctrl(&next(&mut ws).await).2, "open the window?");
+    assert_eq!(asked.lock().unwrap().len(), 0);
+
+    for bad in ["I will dance!", r#"{"cmd":"stackchan","say":"hi"}"#, r#"{"cmd":"none","say":""}"#] {
+        let (_s, mut ws, asked) = talk("Open the window.", bad, 10).await;
+        assert_eq!(ctrl(&next(&mut ws).await).2, "open the window?", "{bad}");
+        assert_eq!(asked.lock().unwrap().len(), 1);
+    }
 }

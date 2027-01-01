@@ -52,10 +52,27 @@ bool can(const Game &g, const Input &in, Go what) {
     default: return true;
   }
 }
+// The groups, in menu order. Each thing is in one; Home, Play, Friends, Travel and Town are never empty.
+static constexpr Go GROUPED[int(Group::Count)][9] = {
+    {Go::Door, Go::Garden, Go::Wardrobe, Go::Album},
+    {Go::Play, Go::Dance, Go::Guitar, Go::Kite, Go::Paint, Go::Ride, Go::Fish, Go::Stars},
+    {Go::Party, Go::Date, Go::Visit, Go::Village, Go::Buddy},
+    {Go::Boat, Go::Fly, Go::Trip, Go::Space, Go::Holiday},
+    {Go::School, Go::Shop, Go::Activity},
+};
+Group group_of(Go what) {
+  for (int k = 0; k < int(Group::Count); k++) for (Go w : GROUPED[k]) if (w == what) return Group(k);
+  return Group::Home;
+}
 uint32_t grown_into(const Game &g) {
   uint32_t has = 0;
   for (int i = 1; i < int(Go::Count); i++) if (knows(g, Go(i))) has |= 1u << i;
   return has;
+}
+int row(const Game &g, const Input &in, Group group, Go *out) {
+  int n = 0;
+  for (Go w : GROUPED[int(group)]) if (w != Go::None && can(g, in, w)) out[n++] = w;
+  return n;
 }
 int row(const Game &g, const Input &in, Go *out) {
   int n = 0;

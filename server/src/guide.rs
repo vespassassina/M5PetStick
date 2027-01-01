@@ -105,6 +105,15 @@ const TOGETHER: [Entry; 25] = [
     ("Claude", "While the Claude app is connected: your character and what Claude is doing."),
 ];
 
+/// The bottom button's two levels, as `GROUPED` in `core/life.cpp`: places in `TOGETHER`.
+const GROUPS: [(&str, &[usize]); 5] = [
+    ("Home", &[0, 8, 18, 15]),
+    ("Play", &[20, 2, 10, 9, 7, 21, 3, 11]),
+    ("Friends", &[5, 6, 22, 19, 24]),
+    ("Travel", &[1, 12, 13, 14, 16]),
+    ("Town", &[4, 17, 23]),
+];
+
 /// Before a stick has said what he has: what every pet starts with.
 const BASICS: u64 = 1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 6;
 
@@ -138,12 +147,25 @@ pub fn aside(state: Option<&Value>, album: bool) -> String {
         }
         out.push_str("</ul></section>");
     }
-    out.push_str("<section><h4>Together</h4><small>Bottom button shows these, front does one.</small><ul>");
-    for (i, entry) in TOGETHER.into_iter().enumerate() {
-        if has >> (i + 1) & 1 == 1 {
-            out.push_str(&line(ROW_AT + i, entry));
+    out.push_str("<section><h4>Together</h4><small>Bottom button picks a group, front opens it. Then the same for a thing.</small>");
+    for (group, things) in GROUPS {
+        let here: String = things.iter().filter(|&&i| has >> (i + 1) & 1 == 1).map(|&i| line(ROW_AT + i, TOGETHER[i])).collect();
+        if !here.is_empty() {
+            out.push_str(&format!("<h5>{group}</h5><ul>{here}</ul>"));
         }
     }
-    out.push_str(r#"</ul></section><small>More turns up as he grows.</small></div></aside>"#);
+    out.push_str(r#"</section><small>More turns up as he grows.</small></div></aside>"#);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_is_in_one_group() {
+        let mut all: Vec<usize> = GROUPS.iter().flat_map(|g| g.1.iter().copied()).collect();
+        all.sort();
+        assert_eq!(all, (0..TOGETHER.len()).collect::<Vec<_>>());
+    }
 }

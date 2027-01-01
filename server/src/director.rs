@@ -274,7 +274,7 @@ pub async fn postcard_text(app: &App, home_id: i64, place: &str) -> Res<Option<S
 }
 
 /// Shared helper to call the configured Brain model for plain text, respecting off-by-default & daily limits.
-async fn ask_text(app: &App, home_id: i64, prompt: &str, max_tokens: u32, max_chars: usize) -> Res<Option<String>> {
+pub(crate) async fn ask_text(app: &App, home_id: i64, prompt: &str, max_tokens: u32, max_chars: usize) -> Res<Option<String>> {
     let cfg = load(app)?;
     if !cfg.enabled || cfg.endpoint.trim().is_empty() {
         return Ok(None);

@@ -67,7 +67,7 @@ AgentChan is paired on the same page. Choose which pets hear it. What it sends a
 
 ### Voice
 
-Tap A, say one thing in English, tap A again. Or hold A and B while you speak. "dance", "eat", "sleep". It needs the Hub and speech set up: Parakeet in a second container, or your own endpoint. See the [setup guide](docs/SETUP.md#voice).
+Tap A, say one thing in English, tap A again. Or hold A and B while you speak. "dance", "eat", "sleep". With the AI on, other words go to it and he may act on them. It needs the Hub and speech set up: Parakeet in a second container, or your own endpoint. See the [setup guide](docs/SETUP.md#voice).
 
 ## What he does
 
@@ -95,7 +95,7 @@ Tap A, say one thing in English, tap A again. Or hold A and B while you speak. "
 |---|---|
 | A | Answers what is in front of him: a Claude request, mail, a creature, a fish, a star. Else he listens |
 | B | The tools: food, hand, toy. B again moves on, A goes in. Inside, B picks and A uses |
-| C | The menu. C moves, A does it |
+| C | The menu, in two levels. C moves, A goes in, then A does it |
 | Hold B about 1 s, let go | Takes a picture |
 | Hold B 3 s | Sets the clock: B changes, A next |
 | Hold A 3 s | Setup: Wi-Fi, town, sound, brightness |
@@ -108,7 +108,17 @@ Tap A, say one thing in English, tap A again. Or hold A and B while you speak. "
 
 **The tools** answer hunger, loneliness and boredom. He likes some things more than others.
 
-**The menu** is a row of pictures at the bottom. It acts by itself 3 seconds after the last press. It shows only what he can do now: a baby has a few things, a grown one many.
+**The menu** (C) has two levels. C moves along the groups and A opens one. Then C moves and A does it. The arrow goes back. Nothing happens by itself: left alone for 3 seconds it closes.
+
+| Group | Things |
+|---|---|
+| Home | House, Garden, Wardrobe, Album |
+| Play | Play, Dance, Guitar, Kite, Paint, Ride, Fishing, Stars |
+| Friends | Party, Date, Visit, Village, Claude |
+| Travel | Boat, Fly, Trip, Rocket, Holiday |
+| Town | School, Shop, Outing |
+
+It shows only what he can do now: a baby has a few things, a grown one many. At sea or on a trip there is only the house, to call him home.
 
 ## How to
 
@@ -130,7 +140,7 @@ The Wi-Fi must be 2.4 GHz. Its password is stored unencrypted on the stick; the 
 ### Take a picture and keep it
 
 1. Hold B about a second and let go.
-2. To look: open the menu and pick the album. A is older, B is newer, C closes.
+2. To look: open the menu, then Home, then Album. A is older, B is newer, C closes.
 3. To save or send: hold A 3 s, open the setup page, tap the picture.
 
 He takes his own too. There is room for 48. When it is full his oldest goes first. He never writes over yours. With a Hub, his pictures go there too. Without one, the stick sends no picture anywhere by itself.
@@ -139,7 +149,7 @@ He takes his own too. There is room for 48. When it is full his oldest goes firs
 
 1. Hold A for 3 s and open the setup page.
 2. Paste a ringtone text (RTTTL) under Guitar tune. Save.
-3. When he is old enough, pick the guitar in the menu. He plays yours.
+3. When he is old enough, pick Play, then Guitar, in the menu. He plays yours.
 
 With a Hub: on his page open **Settings**. Paste the text or choose a `.rtttl` file, press the play button to hear it in the browser, then **Teach him**.
 

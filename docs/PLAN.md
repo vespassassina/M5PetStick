@@ -146,7 +146,13 @@ Suggested order: 28, 29, 30, 31, 32, 33.
   - [ ] Flash the stick (v2.4.0)
   - [x] Deploy to the Hub (v2.4.0, 2027-01-01)
 
+- [x] **Sprint 40: two-level menu, words to the brain.** Five groups under the bottom button; unknown spoken words go to the brain.
+  - [ ] Flash the stick
+  - [ ] Deploy to the Hub
+
 ## Later
+
+- A slow AI answer holds a speech slot, so another stick may hear "busy, again". Free the slot before asking.
 [PetGram community photo gallery](specs/petgram.md). (Blow and clap PDM mic driver + stick-to-stick Hub visits built 2026-12-31.)
 
 ## Risks

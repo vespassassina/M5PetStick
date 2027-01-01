@@ -39,6 +39,7 @@ static void press(Game &g, bool a, Input i = {}) { Input up = i; (a ? i.a : i.b)
 static Game island() { Game g; press(g, true); run(g, {}, 5); g.id = 0; g.x = g.goal = 416; g.hunger = g.energy = g.fun = g.love = 30; g.lonely = 0; return g; }
 static void use(Game &g, Tool t, Input i = {}) { g.tool = t; g.going = false; g.tools = 3; g.sub = true; press(g, true, i); }
 static Input at(int hour) { Input i; i.hour = hour; return i; }
+static bool says_name(const Game &g, const char *s) { return menu_name(g) && std::string(menu_name(g)) == s; }
 static std::vector<uint16_t> pic(const Game &g, Input i = {}) { std::vector<uint16_t> v(W * H); render(g, i, v.data()); return v; }
 
 static void eggs() {
@@ -185,7 +186,7 @@ static void menu_names() {  // the bottom of the screen says what is picked
   CHECK(!std::equal(named.end() - W * 24, named.end(), pic(other).end() - W * 24));  // written at the bottom
   press(g, true); CHECK(std::string(menu_name(g)) == "Apple");
   g.back = true; CHECK(std::string(menu_name(g)) == "Back");
-  g = island(); g.going = true; g.tools = 3; g.pick = Go::Door; CHECK(std::string(menu_name(g)) == "House");
+  g = island(); g.going = true; g.tools = 3; g.pick = Go::Door; CHECK(says_name(g, "Home")); g.sub = true; CHECK(std::string(menu_name(g)) == "House");
   g.pick = Go::Space; CHECK(std::string(menu_name(g)) == "Rocket");
   for (int w = 1; w < int(Go::Count); w++) { g.pick = Go(w); CHECK(std::strlen(menu_name(g)) > 0 && std::strlen(menu_name(g)) <= 18); }
   g.pick = Go::Guitar; g.trip = 100; CHECK(std::string(menu_name(g)) == "House");  // away, home is all there is
@@ -482,13 +483,33 @@ static void corners() {
   int64_t w; CHECK(unpack(b, sizeof b, g, w) && g.life < 4e9);
 }
 static void tap(Game &g, Input i = {}) { Input up = i; i.c = true; update(g, i, .05f); update(g, up, .05f); }
-static void go(Game &g, Go what, Input i) { g.going = true; g.pick = what; g.tools = 3; press(g, true, i); }
+static void go(Game &g, Go what, Input i) { g.going = g.sub = true; g.back = false; g.pick = what; g.tools = 3; press(g, true, i); }
 static Game sailing() { Game g = island(); g.x = g.goal = JETTY - 20; go(g, Go::Boat); run(g, {}, 3); CHECK(g.trip > 0); return g; }
-static void bottom() {  // the third button: what you two do
-  Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && g.pick == Go::Door);
-  tap(g); CHECK(g.pick == Go::Boat); tap(g); CHECK(g.pick == Go::Dance); tap(g); CHECK(g.pick == Go::Fish); tap(g); CHECK(g.pick == Go::Party); tap(g); CHECK(g.pick == Go::Shop); tap(g); CHECK(g.pick == Go::Village); tap(g); CHECK(g.pick == Go::Play); tap(g); CHECK(g.pick == Go::Visit); tap(g); CHECK(g.pick == Go::Activity); tap(g); CHECK(g.pick == Go::Door);
-  auto a = pic(g); g.pick = Go::Boat; CHECK(a != pic(g)); g.going = false; CHECK(a != pic(g));
-  g = island(); tap(g); const Tool was = g.tool; press(g, false); CHECK(!g.going && g.tool == was); press(g, false); CHECK(g.tool != was);
+static Game aged(float days);
+static void bottom() {  // the third button: what you two do, in two levels
+  // C shows the groups, and goes round them
+  Game g = island(); tap(g); CHECK(g.tools > 0 && g.going && !g.sub && says_name(g, "Home"));
+  for (const char *n : {"Play", "Friends", "Travel", "Town", "Home"}) { tap(g); CHECK(!g.sub && says_name(g, n)); }
+  // A goes in, C goes round what is there, the arrow included
+  tap(g); const auto groups = pic(g); press(g, true); CHECK(g.sub && g.sweep > 0 && says_name(g, "Play"));
+  run(g, {}, .5f); CHECK(g.sweep == 0 && g.tools > 0 && pic(g) != groups && g.dance == 0);
+  tap(g); CHECK(says_name(g, "Dance")); tap(g); CHECK(says_name(g, "Fishing")); tap(g); CHECK(g.back && says_name(g, "Back")); tap(g); CHECK(!g.back && says_name(g, "Play") && g.pick == Go::Play);
+  // A on the arrow goes back to the groups
+  for (int k = 0; k < 3; k++) tap(g);
+  press(g, true); CHECK(!g.sub && !g.back && g.tools > 0 && g.sweep > 0 && says_name(g, "Play"));
+  // in a group A does it, and C comes back to its group
+  press(g, true); CHECK(says_name(g, "Fishing"));  // as it was left, like the tools
+  tap(g); tap(g); tap(g); CHECK(says_name(g, "Dance")); press(g, true); CHECK(g.dance > 0 && g.tools == 0);
+  run(g, {}, 8); tap(g); CHECK(!g.sub && says_name(g, "Play")); press(g, true); CHECK(says_name(g, "Dance"));
+  // left alone it closes, and nothing is done
+  g = island(); tap(g); tap(g); run(g, {}, 4); CHECK(g.tools == 0 && g.dance == 0 && g.errand == Go::None);
+  // B is still the other menu, from either level
+  g = island(); tap(g); press(g, true); const Tool was = g.tool; press(g, false); CHECK(!g.going && !g.sub && g.tool == was); press(g, false); CHECK(g.tool != was);
+  // every thing is in one group, and the groups are as agreed
+  int seen = 0; Game all = aged(70); all.l.ship = true; Input i = at(23); i.photos = 1; i.claude = Claude::Idle;
+  for (int k = 0; k < int(Group::Count); k++) { Go out[int(Go::Count)]; const int n = row(all, i, Group(k), out); for (int j = 0; j < n; j++) CHECK(group_of(out[j]) == Group(k)); seen += n; }
+  int can_n = 0; for (int w = 1; w < int(Go::Count); w++) can_n += can(all, i, Go(w));
+  CHECK(seen == can_n && group_of(Go::Door) == Group::Home && group_of(Go::Guitar) == Group::Play && group_of(Go::Visit) == Group::Friends && group_of(Go::Boat) == Group::Travel && group_of(Go::School) == Group::Town);
   // the house, both ways
   g = island(); go(g, Go::Door); CHECK(g.tools == 0); run(g, {}, 5); CHECK(g.inside);
   go(g, Go::Door); run(g, {}, 20); CHECK(!g.inside && g.errand == Go::None);
@@ -517,7 +538,7 @@ static void sea() {
   // nobody answers: he picks. Nothing is asked for at sea
   g = sailing(); g.hunger = g.fun = g.love = 59; run(g, {}, 500); CHECK(g.trip > 0 && g.place < 4 && want(g) == Want::None);
   // called back: soon home, no find, no harm
-  g = sailing(); press(g, false); tap(g); CHECK(g.tools > 0 && g.going); press(g, true); CHECK(g.early); run(g, {}, 20);
+  g = sailing(); press(g, false); tap(g); CHECK(g.tools > 0 && g.going && says_name(g, "House")); press(g, true); CHECK(g.early); run(g, {}, 20);
   CHECK(g.trip == 0 && g.finds == 0 && g.card == 0 && !g.early);
   // a storm breaks on the way to the boat: he turns back
   Input storm; storm.sky = Sky::Storm; g = island(); go(g, Go::Boat); run(g, {}, 1); CHECK(g.errand == Go::Boat);
@@ -1018,7 +1039,7 @@ static void claude_screen() {
   Go row_of[int(Go::Count)];
   auto has = [&](const Input &in) { const int n = row(g, in, row_of); return std::find(row_of, row_of + n, Go::Buddy) != row_of + n; };
   CHECK(has(on) && !has(at(12)));
-  auto open = [&] { g.pick = Go::Buddy; g.going = true; g.tools = 3; press(g, true, on); };
+  auto open = [&] { g.pick = Go::Buddy; g.going = g.sub = true; g.tools = 3; press(g, true, on); };
   open();
   CHECK(g.screen == Screen::Buddy && buddy_mood(g, on) == Mood::Idle);
   press(g, false, on);
@@ -1118,7 +1139,7 @@ static void school() {
   run(g, am, 40); CHECK(g.scene == Scene::None && g.l.lesson); const int had = g.l.stars; run(g, am, 200); CHECK(g.l.stars == had && g.scene == Scene::None);
   g = aged(25); walk_in(g, Go::School); run(g, at(22), .1f); CHECK(g.scene == Scene::None);
   g = aged(25); walk_in(g, Go::School); elapse(g, 60, 12); CHECK(g.scene == Scene::None);
-  g = aged(25); g.pick = Go::School; g.going = true; g.tools = 3; Input storm; storm.sky = Sky::Storm; press(g, true, storm); CHECK(g.refuse > 0 && g.errand == Go::None);
+  g = aged(25); g.pick = Go::School; g.going = g.sub = true; g.tools = 3; Input storm; storm.sky = Sky::Storm; press(g, true, storm); CHECK(g.refuse > 0 && g.errand == Go::None);
 }
 static void ship() {
   Game g = aged(80); CHECK(!in_row(g, Go::Space)); g.l.ship = 1; g.l.caps = 2; g.finds = 7; g.trophies = 3; g.life = 80 * 86400; g.species = 4; g.l.coat = 1; g.l.kid[0] = 9; g.l.kids = 1;
