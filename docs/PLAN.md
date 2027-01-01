@@ -153,6 +153,7 @@ Suggested order: 28, 29, 30, 31, 32, 33.
 ## Later
 
 - A slow AI answer holds a speech slot, so another stick may hear "busy, again". Free the slot before asking.
+
 [PetGram community photo gallery](specs/petgram.md). (Blow and clap PDM mic driver + stick-to-stick Hub visits built 2026-12-31.)
 
 ## Risks
