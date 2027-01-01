@@ -92,7 +92,7 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [x] **Sprint 20: places by AI.** Ask for a place, he flies or sails there. Needs 15, 18 and 19. Not tried on a stick yet.
 - [x] **Sprint 21: who he is.** Tastes, skills, a mind of his own, and the tree on his blog. Without AI; what is not built is listed in [specs/personality.md](specs/personality.md). Not tried on a stick yet.
 - [x] **Sprint 22: long trips.** Days in the Alps, Sardinia, Rome and Pisa, with pictures. Spec in [specs/trips.md](specs/trips.md). Needs 21. Not tried on a stick yet.
-- [x] **Sprint 23: out in the world.** Real Instagram if you turn it on, drafts for Reddit. Needs 13, 14 and 21. Tried against a fake Instagram API only.
+- [x] **Sprint 23: out in the world.** Real Instagram if you turn it on (removed 2027-01-01), drafts for Reddit. Needs 13, 14 and 21. Tried against a fake Instagram API only.
 - [x] **Sprint 24: he writes to you.** Postcards and big days on your phone, by Telegram, ntfy, mail or Discord, and you can write back on Telegram. Tried against fake services only. Browser later, it needs HTTPS.
 - [x] **Sprint 25: his own way.** Food, petting and toy menus, tastes, quirks, he learns from praise. No more shaking for food. Spec in [specs/habits.md](specs/habits.md).
 - [x] **Sprint 26: menus you can read.** Sliding menus with an arrow back, bubbles below them, and a guide to his menus on the Hub. Not tried on a stick yet.

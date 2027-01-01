@@ -1,5 +1,9 @@
 # Decisions
 
+- 2027-01-01: Instagram is gone from the Hub. It needed a professional account,
+  a Meta app, a token and a Hub reachable from the internet, for little gain.
+  The pet's own page is its space. Reddit drafts stay. Old keys and Instagram
+  drafts in `social.json` are dropped.
 - 2027-01-01: Big buffers live in PSRAM. Static arrays had left 1.3 KB of
   internal RAM, so starting Bluetooth on USB aborted the stick in a loop. Over
   1 KB, use `malloc` once, not a static array. Bluetooth now checks for room
