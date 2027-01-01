@@ -14,6 +14,8 @@ struct Settings {  // stored as it is: a change of layout needs a new version
 };
 bool valid(const Settings &s);
 void upgrade(Settings &s);  // one kept by an older program
+void moved(Settings &s, const char *was);            // the town may have changed: forget what was found for the old one
+bool fetched(Settings &now, const Settings &got);    // takes what the network learnt; false: it was about another town
 struct Form {
   Settings s;
   int64_t utc = 0;   // the phone's own clock, 0 if none

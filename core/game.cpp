@@ -1,4 +1,7 @@
+#include <cstdio>
+#include <cstring>
 #include "game.h"
+#include "pack.h"
 #include "emote.h"
 #include "brain.h"
 #include "inner.h"
@@ -100,6 +103,13 @@ static void cast(Game &g) {
 static float cared(const Game &g, const float *want) { return want == &g.hunger ? CARED - 5 * skill(g.cooked) : CARED; }  // a good cook eats well
 
 bool pet_night(int hour) { return hour >= 21 || hour < 7; }
+static void body(Game &g, float weight, float fit) {
+  g.weight = std::max(-100.f, std::min(100.f, g.weight + weight));
+  g.fit = std::max(0.f, std::min(100.f, g.fit + fit));
+}
+Build build(const Game &g) {
+  return g.weight >= 30 ? Build::Chubby : g.fit >= 40 ? Build::Athletic : g.weight <= -30 ? Build::Slim : Build::Plain;
+}
 
 int apple_count(const Game &g) {
   int n = 0;
@@ -150,6 +160,7 @@ static void eat(Game &g, const Input &in, Apple &a) {
   react(g, like > 0 ? Event::Loved : like < 0 ? Event::Yuck : g.hunger < 20 ? Event::Snack : Event::Fed);
   if (like > 0) { g.heart = 1.5f; add(g.fun, -12); add(g.love, -12); }
   if (g.hunger < 20) g.full += 50;
+  body(g, g.hunger < 40 ? 8 : 2, 0);  // a snack he did not need goes to his middle
   add(g.hunger, -30);
   count(g.fed);
   if (wanted) shop::earn(g, in, shop::Care);
@@ -163,7 +174,10 @@ static void eat(Game &g, const Input &in, Apple &a) {
   react(g, Event::Stuffed);
 }
 
+
 static void live(Game &g, float s, bool night) {  // wants grow, sleep mends
+  const float hours = s / HOUR, back = g.weight > 0 ? -std::min(hours, g.weight) : std::min(hours, -g.weight);  // one an hour
+  body(g, back - (g.hunger >= 70 ? 4 * hours : 0), -1.5f * hours);
   const bool sleeps = night || g.nap;
   add(g.hunger, s * 100 / ((sleeps ? 16 : 8) * HOUR) * (has_quirk(g, Quirk::Foodie) ? 1.3f : 1));
   add(g.energy, night ? -s * 100 / (8 * HOUR) : g.nap ? -s * 100 / HOUR : s * 100 / (16 * HOUR) * (has_quirk(g, Quirk::Sleepyhead) ? 1.35f : 1));
@@ -473,6 +487,10 @@ static void go(Game &g, const Input &in) {
     if (in.photos > 0) { g.screen = Screen::Album; g.page = 0; }
     return;
   }
+  if (g.pick == Go::Buddy) {  // also while he sleeps
+    if (in.claude != Claude::Off) g.screen = Screen::Buddy;
+    return;
+  }
   if (g.asleep) { g.smile = 2; return; }
   if (!can(g, in, g.pick)) return;
   const bool tired = g.stuffed > 0 || pet_night(in.hour) || g.nap || want(g) == Want::Rest;
@@ -606,6 +624,7 @@ static void act(Game &g, const Input &in, float dt) {
       g.heart = 1.2f;
       add(g.fun, -30);
       count(g.fetched);
+      body(g, -3, 6);
       shop::earn(g, in, shop::Fetch);
       say(g, Sound::Yip);
       react(g, Event::Fetched);
@@ -927,6 +946,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.wild_t <= 0.f) g.wild_critter = -1;
   if (g.gift_box >= 0 && (g.gift_t -= dt) <= 0) shop::open_gift(g);
   if (in.steps > 0) {
+    body(g, -in.steps * .01f, in.steps * .01f);
     g.step_acc = uint16_t(std::min(60000, int(g.step_acc) + in.steps));
     while (g.step_acc >= 1000) { g.step_acc -= 1000; shop::earn(g, in, shop::Steps); }
     // Sprint 29.1: Pokéwalker 500-step wild critter encounter
@@ -1003,6 +1023,8 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     g.touched = true;
   } else if (a && in.mail && g.tools == 0) {
     open_mail(g);
+  } else if (a && !b && g.tools == 0) {
+    g.tap = 0;  // let go soon: he listens
   } else if (a || b) {
     uint8_t &item = g.item[int(g.tool)];
     const int last = ITEMS[int(g.tool)] - 1;
@@ -1153,9 +1175,48 @@ static bool aimed(Game &g, const Input &in, bool b, float dt) {
   g.hold_b = -1;
   return brief;
 }
+// Claude waits for you. A: yes, once. B: no. C: later.
+static bool pending(const Game &g, const Input &in) { return in.ask && *in.ask->id && strcmp(in.ask->id, g.answered); }
+static void ask_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
+  if (g.sent_t > 0) {
+    if ((g.sent_t -= dt) <= 0) g.screen = g.from;
+    return;
+  }
+  if (!pending(g, in)) { g.screen = g.from; return; }
+  if (strcmp(g.asking, in.ask->id)) {  // another one: a press was not meant for it
+    std::snprintf(g.asking, sizeof g.asking, "%s", in.ask->id);
+    g.ask_t = 0;
+  }
+  if ((g.ask_t += dt) < .5f) return;
+  if (c || g.ask_t > 30) g.screen = g.from;
+  else if (a != b) {
+    g.decision = a ? 1 : -1;
+    std::snprintf(g.answered, sizeof g.answered, "%s", g.asking);
+    g.sent_t = 1.2f;
+    if (a && g.ask_t < 5) g.smitten = 3;
+    say(g, a ? Sound::Happy : Sound::No);
+  }
+}
+static void listen(Game &g, bool on) {
+  push_to_talk(g, on);
+  g.listen = on ? 5 : 0;
+}
+
 static void album_update(Game &g, const Input &in, bool a, bool b, bool c) {
   if (c || in.photos <= 0) { g.screen = Screen::Island; return; }
   g.page = (g.page + (a ? 1 : 0) + (b ? in.photos - 1 : 0)) % in.photos;
+}
+Mood buddy_mood(const Game &g, const Input &in) {
+  if (in.claude == Claude::Off) return Mood::Sleep;
+  if (in.claude == Claude::Waiting || pending(g, in)) return Mood::Attention;
+  if (g.dizzy > 0) return Mood::Dizzy;
+  if (g.smitten > 0) return Mood::Heart;
+  if (g.hooray > 0) return Mood::Celebrate;
+  return in.claude == Claude::Working || (in.said && in.said->running > 0) ? Mood::Busy : Mood::Idle;
+}
+static void buddy_update(Game &g, const Input &in, bool press) {
+  if (press) { g.screen = Screen::Island; return; }
+  if (in.shake) g.dizzy = 2;
 }
 void update(Game &g, const Input &in, float dt) {
   if (g.unnumbered && !g.id && g.screen != Screen::Eggs && g.screen != Screen::Hatch && !g.l.nobody) g.id = new_id(g);  // hatched before pets had a number
@@ -1167,10 +1228,34 @@ void update(Game &g, const Input &in, float dt) {
   g.wasC = in.c;
   const bool let = aimed(g, in, b, dt);
   g.print_t = std::max(0.f, g.print_t - dt);
+  for (float *v : {&g.dizzy, &g.smitten, &g.hooray}) *v = std::max(0.f, *v - dt);
+  if (in.said && in.said->beat) {
+    const long long m = in.said->tokens / 50000;
+    if (g.milestone >= 0 && m > g.milestone) g.hooray = 3;
+    g.milestone = m;
+  }
   if (in.pair >= 0) { g.hold = 0; return; }  // the code covers the screen
   if (g.screen == Screen::Clock) return clock_update(g, in, dt, a, b, c);
   if (g.screen == Screen::Album) return album_update(g, in, a, b, c);
   if (g.screen == Screen::Setup) return setup_update(g, in, dt, a || b || c);
+  if (g.screen == Screen::Ask) return ask_update(g, in, dt, a, b, c);
+  if (a && pending(g, in) && (g.screen == Screen::Island || g.screen == Screen::Mail || g.screen == Screen::Buddy)) {  // before anything else
+    g.from = g.screen == Screen::Buddy ? Screen::Buddy : Screen::Island;
+    if (g.listen > 0) listen(g, false);
+    std::snprintf(g.asking, sizeof g.asking, "%s", in.ask->id);
+    g.screen = Screen::Ask;
+    g.ask_t = g.sent_t = g.hold = 0;
+    g.tap = -1;
+    g.tools = 0;
+    return;
+  }
+  if (g.screen == Screen::Buddy) return buddy_update(g, in, a || b || c);
+  if (g.listen > 0 && (g.listen -= dt) <= 0) listen(g, false);
+  if (g.tap >= 0) {
+    if (in.b || g.screen != Screen::Island) g.tap = -1;
+    else if (in.a) { if ((g.tap += dt) >= AIM) g.tap = -1; }
+    else { g.tap = -1; listen(g, !g.talking); }
+  }
   if (a || b) g.hold = 0;
   if (g.screen == Screen::Mail) {
     mail_update(g, in, a || b || c);
@@ -1194,7 +1279,7 @@ void update(Game &g, const Input &in, float dt) {
     }
     return;
   }
-  if (g.talking) push_to_talk(g, false);
+  if (g.talking && g.listen <= 0) push_to_talk(g, false);
   switch (g.screen) {
     case Screen::Eggs:
       if (!g.laid) lay(g);

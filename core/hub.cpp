@@ -9,6 +9,7 @@
 namespace {
 const char *const NAMES[SPECIES] = {"Pip", "Ember", "Bubble", "Clover", "Plum", "Pebble", "Buzz", "Mochi"};
 const char *const STAGES[] = {"baby", "toddler", "pupil", "teen", "grown", "elder"};
+static const char *const BUILDS[] = {"plain", "chubby", "slim", "athletic"};  // as `Build`
 const char *const WHAT[int(Tale::Count)] = {"petted", "fed", "played", "stuffed", "refused", "shaken", "woke", "friend", "place"};
 const char *const PLAIN[int(Tale::Count)] = {"a cuddle", "something to eat", "playtime", "too full", "no thanks", "all shaken", "good morning", "a friend came", "home again"};
 const char *const WILDS[] = {"reef", "volcano", "jungle", "ice"};
@@ -154,6 +155,7 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
   const Settings &s = *k.s;
   Out o{out, cap};
   o.add("{\"type\":\"pet\",\"gen\":%d,\"name\":\"%s\",\"stage\":\"%s\"", int(g.l.pasts), NAMES[g.species % SPECIES], STAGES[g.l.stage % 6]);
+  o.add(",\"build\":\"%s\"", BUILDS[int(build(g))]);
   o.add(",\"doing\":\"%s\"", g.asleep ? "asleep" : journey::active(g) ? "on holiday" : g.trip > 0 ? "at sea" : g.inside ? "at home" : "out");
   o.add(",\"has\":%lu,\"kin\":%d,\"critters\":%u,\"wishes\":%u,\"shiny\":%s,\"evo\":\"%s\"",
         (unsigned long)grown_into(g), int(kin(g)), unsigned(g.critters), unsigned(g.wishes),
@@ -161,6 +163,9 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
   o.add(",\"battery\":%d,\"fw\":", k.battery);
   o.text(k.fw);
   o.add(",\"bright\":%d,\"sound\":%d,\"sleep\":%d,\"claude\":%d,\"weather\":%d,\"clock\":%d", int(s.bright), int(s.sound), int(s.sleep), int(s.claude), int(s.weather), int(s.clock));
+  o.add("%s", ",\"town\":");
+  o.text(s.place);
+  o.add(",\"located\":%d", int(s.located));
   if (g.id) o.add(",\"id\":%lu", (unsigned long)g.id);
   if (k.cfg_age >= 0) o.add(",\"cfg_age\":%ld", k.cfg_age);
   o.add("%s", "}");
@@ -192,6 +197,10 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
       static_assert(TUNE_TEXT <= SAVE_SIZE, "a tune fits where a save does");
       has_tune = s.text(reinterpret_cast<char *>(m.data), TUNE_TEXT, cut) && !cut;
       return has_tune;
+    }
+    if (!strcmp(k, "town")) {
+      m.has_town = s.text(reinterpret_cast<char *>(m.data), sizeof Settings::place, cut) && !cut;
+      return m.has_town;
     }
     if (!strcmp(k, "cmd")) return s.text(cmd_s, sizeof cmd_s, cut);
     if (!strcmp(k, "arg")) { if (!whole(s, carg)) return false; m.ctrl_arg = carg; return true; }
@@ -378,7 +387,11 @@ bool apply_set(const HubMsg &m, Settings &s) {
   if (m.claude == 0 || m.claude == 1) s.claude = int16_t(m.claude);
   if (m.weather == 0 || m.weather == 1) s.weather = uint8_t(m.weather);
   if (m.clock == 0 || m.clock == 1) s.clock = uint8_t(m.clock);
-  return s.bright != was.bright || s.sound != was.sound || s.sleep != was.sleep || s.claude != was.claude ||
+  if (m.has_town) {
+    snprintf(s.place, sizeof s.place, "%.*s", int(sizeof s.place - 1), reinterpret_cast<const char *>(m.data));
+    moved(s, was.place);
+  }
+  return strcmp(s.place, was.place) || s.bright != was.bright || s.sound != was.sound || s.sleep != was.sleep || s.claude != was.claude ||
          s.weather != was.weather || s.clock != was.clock;
 }
 

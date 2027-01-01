@@ -49,8 +49,18 @@ void air(Canvas &c, const Game &, const Input &in) {
   }
 }
 
-void line_mark(Canvas &c, const Input &in) {  // three arcs, as of a signal
-  if (!in.linked) return;
+void line_mark(Canvas &c, const Input &in) {
+  if (in.claude != Claude::Off) {  // Claude's spark
+    constexpr uint16_t HOT = C(0xff9a62);
+    const int x = W - (in.linked ? 27 : 10), y = 8;
+    c.rect(x - 8, 2, 15, 13, NAVY);
+    c.rect(x - 6, y, 11, 1, HOT);
+    c.rect(x - 1, y - 5, 1, 11, HOT);
+    for (int i = 2; i <= 3; i++) for (int dx : {-i, i}) for (int dy : {-i, i}) c.rect(x - 1 + dx, y + dy, 1, 1, HOT);
+    c.rect(x - 2, y - 1, 3, 3, HOT);
+    c.rect(x - 1, y, 1, 1, WHITE);
+  }
+  if (!in.linked) return;  // the server: three arcs, as of a signal
   c.rect(W - 17, 2, 15, 13, NAVY);
   constexpr uint16_t ON = C(0x7ee0a0);
   c.rect(W - 11, 11, 3, 3, ON);

@@ -1,3 +1,5 @@
+#include "pack.h"
+#include <cstdio>
 #include "brain.h"
 #include "draw.h"
 #include "font.h"
@@ -274,6 +276,39 @@ static void small_text(Canvas &c, const char *s, int x, int y, uint16_t col, int
         if (FONT[*s - 32][k] >> d & 1) c.rect(x + k, y + d, 1, 1, col);
   }
 }
+void ask_face(Canvas &c, const Game &g, const Input &in) {  // Claude wants a yes or a no
+  constexpr int WIDE = 37;
+  c.rect(0, 0, W, H, C(0x141a3a));
+  spark(c, 16, 15, 8);
+  if (g.sent_t > 0) {
+    const bool yes = g.decision >= 0;
+    spark(c, W / 2, 55, 12);
+    text(c, yes ? "allowed" : "denied", W / 2 - (yes ? 42 : 36), 84, yes ? C(0x7fd66a) : RED);
+    return;
+  }
+  if (!in.ask) return;
+  char tool[18];
+  std::snprintf(tool, sizeof tool, "%.17s", in.ask->tool);
+  text(c, tool, 32, 8, WHITE);
+  const char *s = in.ask->hint;
+  for (int r = 0; r < 6 && *s; r++) {
+    int n = int(strlen(s));
+    if (n > WIDE) {  // break at a space when there is one near
+      n = WIDE;
+      while (n > WIDE - 12 && s[n] != ' ') n--;
+      if (s[n] != ' ') n = WIDE;
+    }
+    small_text(c, s, 7, 34 + r * 11, C(0xc9cfdc), n);
+    for (s += n; *s == ' '; s++) {}
+  }
+  if (*s || in.ask->cut) small_text(c, "...", 7, 100, C(0xff9a62), 3);
+  small_text(c, "A", 14, 119, WHITE, 1);
+  for (int i = 0; i < 4; i++) c.rect(27 + i, 121 + i, 3, 3, C(0x7fd66a));
+  for (int i = 0; i < 8; i++) c.rect(31 + i, 124 - i, 3, 3, C(0x7fd66a));
+  small_text(c, "B", 196, 119, WHITE, 1);
+  for (int i = 0; i < 9; i++) c.rect(209 + i, 117 + i, 3, 3, RED), c.rect(217 - i, 117 + i, 3, 3, RED);
+  small_text(c, "C later", 99, 119, C(0x8b93a6), 7);
+}
 void mail_face(Canvas &c, const Game &g, const Input &in) {
   c.rect(4, 4, W - 8, H - 6, C(0x0c1026));
   c.rect(3, 2, W - 6, H - 6, C(0xfff1dc));
@@ -325,7 +360,7 @@ void setup_face(Canvas &c, const Game &g, const Input &in) {  // scan it, or typ
   number(c, in.code % 10000, 4, 14, 70, 5, YELLOW);
   const bool ok = in.link == Link::Ok, bad = in.link == Link::Bad;
   const int hop = ok ? std::abs(int(5 * std::sin(g.t * 9))) : 0;
-  creature(c, kin(g), 40, 118 - hop, false, in.link == Link::Busy, false, g.t, bad ? 0 : 1, bad ? Face::No : Face::Normal, stage(g));
+  creature(c, kin(g), 40, 118 - hop, false, in.link == Link::Busy, false, g.t, bad ? 0 : 1, bad ? Face::No : Face::Normal, me(g));
   if (ok) for (int i = 0; i < 12; i++) c.rect(70 + i, i < 4 ? 116 + i : 123 - i, 3, 3, C(0x69d84a));
   if (bad) for (int i = 0; i < 10; i++) { c.rect(70 + i, 110 + i, 3, 3, RED); c.rect(79 - i, 110 + i, 3, 3, RED); }
   if (in.link == Link::Busy) for (int i = 0; i < 3; i++) if (int(g.t * 3) % 4 > i) c.rect(68 + i * 7, 116, 3, 3, WHITE);
@@ -546,6 +581,7 @@ void back_arrow(Canvas &c, int x, int y) {
   c.rect(x - 1, y - 2, 8, 5, WHITE);
 }
 void guide_sheet(Canvas &c) {  // every picture in the menus, in the order of server/src/guide.rs
+  static_assert(3 + ITEMS[0] + ITEMS[1] + ITEMS[2] + int(Go::Count) - 1 <= 10 * GUIDE_ROWS, "the sheet is too short");
   int n = 0;
   auto next = [&] {
     const int x = n % 10 * GUIDE_W, y = n / 10 * GUIDE_H;
@@ -1075,7 +1111,7 @@ void sea(Canvas &c, const Game &g, const Input &in) {  // we go with him
   }
   const int bob = std::lround(2 * std::sin(g.t * 1.7f)), px = 104, py = 92 + bob;
   const Face face = g.smile > 0 || g.cheer > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal;
-  creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, ask ? 0 : dir, face, stage(g));
+  creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, ask ? 0 : dir, face, me(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
   wear_all(c, g, px, py, false);
   beside_him(c, g, in, px + dir * 30, py + 14);
@@ -1110,7 +1146,7 @@ void postcard(Canvas &c, const Game &g) {  // what he brought back
   }
   if (city < 0 || g.l.photo || gold_frame) {  // from the city only if he took one or found all 3
     portrait(c, g, 76, 96);
-    creature(c, kin(g), 76, 96, false, false, false, g.t, 0, Face::Smile, stage(g));
+    creature(c, kin(g), 76, 96, false, false, false, g.t, 0, Face::Smile, me(g));
     dress(c, kin(g), 76, 96, stage(g), false, g.form);
   }
   c.oval(152, 87, 29, 27, YELLOW);
@@ -1219,7 +1255,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
   const int looks = fishes || aware || slips ? show.dir : g.front || glance || cheese ? 0 : g.dir;
   const bool cool = g.emote_t > 0 && g.emote == Emote::Shades && looks == 0 && !g.asleep;
-  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, looks, face == Face::Normal ? show.face : face, stage(g));
+  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, looks, face == Face::Normal ? show.face : face, me(g));
   if (g.stuffed > 0 && !g.asleep) {  // a belly like a drum
     const Look l = look(kin(g));
     const int in = std::lround(std::sin(g.t * 2.5f));
@@ -1490,12 +1526,63 @@ void island(Canvas &c, const Game &g, const Input &in) {
   }
   if (g.door > 0) wipe(c, std::fabs(g.door / (DOOR_TIME / 2) - 1), at, 100);
 }
+// Claude: the character it sent on the left, what it is at on the right.
+static int wrap(Canvas &c, const char *s, int x, int y, int wide, int rows, uint16_t col) {
+  for (int r = 0; r < rows && *s; r++, y += 10) {
+    int n = int(strlen(s));
+    if (n > wide) {
+      n = wide;
+      while (n > wide - 10 && s[n] != ' ') n--;
+      if (s[n] != ' ') n = wide;
+    }
+    small_text(c, s, x, y, col, n);
+    s += n;
+    while (*s == ' ') s++;
+  }
+  return y;
+}
+void buddy_face(Canvas &c, const Game &g, const Input &in) {
+  static const char *const MOOD[] = {"asleep", "idle", "working", "asks you", "hooray", "dizzy", "thank you"};
+  constexpr int SIDE = 96, X = 101, WIDE = 23;
+  const PackFace *f = in.face;
+  const bool art = f && (f->px || f->words);
+  const uint16_t bg = art ? f->bg : C(0x141a3a), fg = art ? f->fg : WHITE, dim = art ? f->dim : C(0x8d95ad);
+  c.rect(0, 0, W, H, bg);
+  if (f && f->px) {
+    const int left = (SIDE - f->w) / 2, top = (H - f->h) / 2;
+    for (int y = std::max(0, -top); y < std::min(f->h, H - top); y++)
+      for (int x = std::max(0, -left); x < std::min(f->w, SIDE - left); x++) c.rect(left + x, top + y, 1, 1, f->px[y * f->w + x]);
+  } else if (f && f->words) {
+    const int n = std::min<int>(int(strlen(f->words)), 16);
+    small_text(c, f->words, (SIDE - n * 6) / 2, 62, f->body, n);
+  } else if (f && f->coming >= 0) {
+    char s[16];
+    std::snprintf(s, sizeof s, "%d%%", std::min(f->coming, 100));
+    spark(c, SIDE / 2, 52, 14);
+    text(c, s, SIDE / 2 - int(strlen(s)) * 6, 82, fg);
+  } else {
+    spark(c, SIDE / 2, H / 2, 22);
+  }
+  text(c, MOOD[int(buddy_mood(g, in))], X, 5, fg);
+  const Said *s = in.said;
+  if (in.claude == Claude::Off || !s) return;
+  int y = wrap(c, s->msg, X, 25, WIDE, 2, fg) + 2;
+  char line[32];
+  const long long t = s->today ? s->today : s->tokens;
+  if (t >= 1000000) std::snprintf(line, sizeof line, "%lld.%lldM tokens", t / 1000000, t / 100000 % 10);
+  else std::snprintf(line, sizeof line, "%lld%s tokens", t >= 1000 ? t / 1000 : t, t >= 1000 ? "K" : "");
+  small_text(c, line, X, y, C(0xd97757), WIDE);
+  y += 14;
+  for (int i = 0; i < s->lines && y < H - 8; i++, y += 10) small_text(c, s->entries[i], X, y, dim, WIDE);
+}
 }  // namespace draw
 using namespace draw;
 
 void render(const Game &g, const Input &in, uint16_t *fb) {
   Canvas c{fb};
   if (in.pair >= 0) return pair_face(c, in.pair);
+  if (g.screen == Screen::Ask) return ask_face(c, g, in);
+  if (g.screen == Screen::Buddy) return buddy_face(c, g, in);
   const auto over = [&] { if (g.hold_b > AIM) viewfinder(c, g.hold_b); if (g.print_t > 0) print(c, g, in); };
   if (g.screen == Screen::Album) return album(c, g, in);
   if (g.screen == Screen::Island && g.scene != Scene::None) {

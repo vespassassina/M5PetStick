@@ -31,6 +31,7 @@ struct HubMsg {
   enum Kind : uint8_t { Other, Hello, WantSave, WantShot, Got, Have, Set, Load, Come, Act, Made, Place, Card, Control, Visit, Tune } kind = Other;
   uint32_t n = 0;                                       // seq or n
   int bright = -1, sound = -1, sleep = -1, claude = -1, weather = -1, clock = -1;  // -1: not sent
+  bool has_town = false;                                // for Kind::Set: the town is in data
   uint8_t act = 0, emote = 0, sfx = 0;                  // for Kind::Act (fixed list)
   char say[SAYS + 1] = {};
   uint8_t made_k = 0, made_w = 0, made_h = 0;           // for Kind::Made (Sprint 15)
@@ -43,7 +44,7 @@ struct HubMsg {
   uint8_t ctrl_cmd = 0;                                 // for Kind::Control (Level 5 AgentChan)
   uint32_t ctrl_arg = 0;
   uint8_t visit_kin = 0;                                // for Kind::Visit (stick-to-stick visit)
-  uint8_t data[SAVE_SIZE] = {};                         // a save, or for Kind::Tune the ringtone text ("" = forget it)
+  uint8_t data[SAVE_SIZE] = {};                         // a save, or the ringtone text (Kind::Tune) or the town (Kind::Set); "" = forget it
   size_t len = 0;
 };
 bool read_hub(const char *p, size_t len, HubMsg &m);  // false: not one of the server's

@@ -83,7 +83,7 @@ pub async fn hub(State(app): State<App>) -> Html<String> {
         body.push_str(&card(&app, h));
     }
     body.push_str(&format!(r#"<a class="card nothing" href="/add" title="Add a pet" aria-label="Add a pet">{}</a></div>{SORT}"#, icon("plus")));
-    page("Hub", &icon_link("/system", "cog", "System"), &body)
+    page("Hub", &(icon_link("/manual", "book", "Manual") + &icon_link("/system", "cog", "System")), &body)
 }
 
 const ALBUMS: [&str; 3] = ["adventures", "friends", "discoveries"];
@@ -174,7 +174,7 @@ pub(crate) fn pet_page(h: &HomeRow, pet: Option<&Pet>, name: &str, pictures: &[P
     let album = pictures.iter().any(|p| pet.is_some_and(|mine| mine.gen == p.gen));
     let guide = guide::aside(pet.map(|p| &p.state), album);
     let body = format!(r#"<div class="with-guide"><div class="beside">{body}</div>{guide}</div>"#);
-    let nav = icon_link(&format!("/p/{slug}/show"), "play", "Slideshow") + &icon_link(&format!("/h/{slug}"), "cog", "System");
+    let nav = icon_link(&format!("/p/{slug}/show"), "play", "Slideshow") + &icon_link("/manual", "book", "Manual") + &icon_link(&format!("/h/{slug}"), "cog", "System");
     page(name, &nav, &body)
 }
 

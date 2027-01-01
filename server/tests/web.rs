@@ -1,5 +1,6 @@
 mod common;
 use common::*;
+use serde_json::json;
 
 fn client() -> reqwest::Client {
     reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap()
@@ -111,6 +112,47 @@ async fn beside_his_pages_is_a_guide_to_the_menus_he_has() {
 }
 
 #[tokio::test]
+async fn the_manual_is_on_the_hub() {
+    let s = start().await;
+    let page = reqwest::get(s.url("/manual")).await.unwrap().text().await.unwrap();
+    for section in ["Set up the stick", "Set up the Hub", "Claude on your computer", "Buttons", "Growing up"] {
+        assert!(page.contains(&format!(">{section}</h2>")), "{section}");
+        assert!(page.contains(&format!(">{section}</a>")), "{section} in the contents");
+    }
+    for made in ["<ol>", "<table>", "<code>", "<b>"] {
+        assert!(page.contains(made), "{made}");
+    }
+    assert!(!page.contains("**") && !page.contains("|---"), "no raw Markdown");
+    let front = reqwest::get(s.url("/")).await.unwrap().text().await.unwrap();
+    assert!(front.contains(r#"href="/manual""#));
+}
+
+#[tokio::test]
+async fn the_life_tab_shows_how_he_has_grown_and_keeps_the_rest_a_surprise() {
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    hello(&mut ws, "pip").await;
+    let mut now = pet("pip");
+    now["stage"] = "pupil".into();
+    now["kin"] = 5.into();
+    now["build"] = "slim".into();
+    say(&mut ws, now).await;
+    news(&mut ws, 1, "grew", "").await; // answered, so the pet before it has been heard
+    let page = reqwest::get(s.url("/p/pip/life")).await.unwrap().text().await.unwrap();
+    for age in 0..3 {
+        assert!(page.contains(&format!("--x:{age};--y:5")), "age {age}");
+    }
+    for later in 3..6 {
+        assert!(!page.contains(&format!("--x:{later};--y:5")), "age {later} is still a surprise");
+    }
+    assert!(page.contains(r#"<li aria-current="true"><i class="grow" style="--x:8;--y:5""#), "his shape now");
+    assert!(page.contains("--x:6;--y:5") && page.contains("--x:9;--y:5"), "all the shapes he can take");
+    let sheet = reqwest::get(s.url("/growth.png")).await.unwrap();
+    assert_eq!(sheet.headers()["content-type"], "image/png");
+}
+
+#[tokio::test]
 async fn renaming_a_pet_sticks_across_reconnects() {
     let s = start().await;
     let t = s.pair().await;
@@ -201,4 +243,36 @@ async fn rtttl_folder_library_and_online_search_pick() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].0, "rick-roll");
     assert!(found[0].2.contains(":32c5"));  // 64th normalized to 32nd
+}
+
+#[tokio::test]
+async fn his_town_is_set_from_the_hub() {
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    hello(&mut ws, "pip").await;
+    let c = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+    let r = c.post(s.url("/login")).form(&[("password", "correct horse")]).send().await.unwrap();
+    let session = r.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
+    let page = || async { c.get(s.url("/h/pip?tab=settings")).header("cookie", &session).send().await.unwrap().text().await.unwrap() };
+    // A stick that does not say its town gets no field: an empty one would wipe it
+    assert!(!page().await.contains(r#"name="town""#));
+    let mut p = pet("pip");
+    p["town"] = json!("Lyon \"1\"");
+    p["located"] = json!(0);
+    say(&mut ws, p).await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let html = page().await;
+    assert!(html.contains(r#"name="town""#) && html.contains("Lyon &quot;1&quot;") && html.contains("Not found yet"));
+    let send = |town: &str, bright: &str| c.post(s.url("/h/pip/settings")).header("cookie", &session).form(&[("town", town), ("bright", bright)]).send();
+    // Unchanged: not sent. Changed: sent, trimmed and clean
+    assert_eq!(send("Lyon \"1\"", "3").await.unwrap().status(), 303);
+    let m = next(&mut ws).await;
+    assert!(m["type"] == "set" && m["bright"] == 3 && m.get("town").is_none(), "{m}");
+    say(&mut ws, json!({ "type": "was_set" })).await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert_eq!(send("  Os\tlo ", "3").await.unwrap().status(), 303);
+    let m = next(&mut ws).await;
+    assert_eq!(m["town"], "Oslo", "{m}");
+    assert!(send(&"é".repeat(40), "3").await.unwrap().status() != 303);
 }

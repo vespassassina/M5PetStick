@@ -10,6 +10,43 @@ pub async fn sheet() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "image/png")], include_bytes!("guide.png").as_slice())
 }
 
+/// Him, for each of the 32 looks: six ages, then the four shapes. Drawn by `sim/run.sh` too.
+pub async fn growth_sheet() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "image/png")], include_bytes!("growth.png").as_slice())
+}
+
+const AGES: [&str; 6] = ["baby", "toddler", "pupil", "teen", "grown", "elder"]; // as `STAGES` in `core/hub.cpp`
+const SHAPES: [&str; 4] = ["plain", "chubby", "slim", "athletic"]; // as `Build`
+
+/// How he has grown. The ages to come are not drawn: they stay a surprise.
+pub(crate) fn growing_up(state: &Value) -> String {
+    let (Some(kin), Some(stage)) = (state["kin"].as_u64(), state["stage"].as_str()) else { return String::new() };
+    let Some(age) = AGES.iter().position(|&a| a == stage) else { return String::new() };
+    let kin = kin.min(31);
+    let cell = |column: usize, name: &str, now: bool| {
+        let here = if now { r#" aria-current="true""# } else { "" };
+        format!(r#"<li{here}><i class="grow" style="--x:{column};--y:{kin}" aria-hidden="true"></i><small>{name}</small></li>"#)
+    };
+    let mut out = String::from(r#"<section class="card growth"><h3>Growing up</h3><ul>"#);
+    for (i, name) in AGES.iter().enumerate() {
+        match i <= age {
+            true => out.push_str(&cell(i, name, i == age)),
+            false => out.push_str(r#"<li class="unknown"><i class="grow" aria-hidden="true">?</i><small>?</small></li>"#),
+        }
+    }
+    out.push_str("</ul>");
+    if age > 0 {
+        // A baby does not change shape.
+        let build = state["build"].as_str().unwrap_or("plain");
+        out.push_str("<h3>Shapes</h3><ul>");
+        for (i, name) in SHAPES.iter().enumerate() {
+            out.push_str(&cell(AGES.len() + i, name, *name == build));
+        }
+        out.push_str("</ul>");
+    }
+    out + "</section>"
+}
+
 const ACROSS: usize = 10;
 const ITEMS_AT: usize = 3; // after the three tools
 const ROW_AT: usize = 17; // after the fourteen things: the bottom button, as `Go` counts it
@@ -40,7 +77,7 @@ const TOOLS: [(Entry, &[Entry]); 3] = [
 ];
 
 /// The bottom button, in the order of `Go` in `core/game.h`, from 1.
-const TOGETHER: [Entry; 24] = [
+const TOGETHER: [Entry; 25] = [
     ("House", "Go in, or come out."),
     ("Boat", "He sails off and brings something back."),
     ("Dance", "A few steps, and boredom goes."),
@@ -65,6 +102,7 @@ const TOGETHER: [Entry; 24] = [
     ("Ride", "Skateboard, bicycle, scooter, motorbike or jeep."),
     ("Visit", "Drop by a friend's house."),
     ("Outing", "24 daily & fun activities: bus, museum, snowboard, pool party & more."),
+    ("Claude", "While the Claude app is connected: your character and what Claude is doing."),
 ];
 
 /// Before a stick has said what he has: what every pet starts with.
@@ -82,7 +120,7 @@ fn line(cell: usize, (name, what): Entry) -> String {
 
 /// `state` is the last thing his stick said; `album` is whether there is a picture of him.
 pub fn aside(state: Option<&Value>, album: bool) -> String {
-    let has = state.and_then(|s| s["has"].as_u64()).unwrap_or(BASICS) | u64::from(album) << 16;
+    let has = state.and_then(|s| s["has"].as_u64()).unwrap_or(BASICS) | u64::from(album) << 16 | 1 << 25;  // Claude: whenever it is connected
     let mut out = String::from(
         r#"<aside class="guide card"><details class="guide-box" open><summary class="guide-summary"><h3>Menus</h3><span class="badge">Guide</span></summary><div class="guide-body"><small>Side picks a tool, front opens it. Arrow goes back.</small>"#,
     );

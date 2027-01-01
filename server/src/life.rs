@@ -123,6 +123,10 @@ fn render_life(app: &App, h: &HomeRow, above: &str) -> Res<Html<String>> {
         body.push_str(above);
     }
 
+    if let Some(p) = pets.first() {
+        body.push_str(&crate::guide::growing_up(&p.state));
+    }
+
     // AI Life Summary card
     if let Some(ref s) = bio {
         body.push_str(&format!(

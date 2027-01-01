@@ -89,6 +89,17 @@ struct Scan {
     out = minus ? 0 : v > 9999 ? 9999 : v;
     return true;
   }
+  bool number(long long &out) {  // a whole number, any size that matters
+    space();
+    const bool minus = p < end && *p == '-';
+    if (minus) p++;
+    if (p == end || !isdigit((unsigned char)*p)) return false;
+    long long v = 0;
+    for (; p < end && isdigit((unsigned char)*p); p++) if (v < 100000000000000LL) v = v * 10 + *p - '0';
+    if (p < end && strchr(".eE", *p) && *p) return false;
+    out = minus ? -v : v;
+    return true;
+  }
   bool skip() {  // any value
     space();
     if (p == end) return false;

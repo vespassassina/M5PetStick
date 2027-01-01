@@ -507,7 +507,7 @@ static int wait_s;  // before the next call
 
 // ---- the Hub
 // Behind the lock, from the loop
-static char pet_text[400], news_text[240], tree_text[600];
+static char pet_text[560], news_text[240], tree_text[600];
 static uint32_t pet_ver, news_n, tree_ver;
 static long pet_cfg_at = -1;
 static QueueHandle_t says, heard;
@@ -698,6 +698,11 @@ static void net_task(void *) {
       { Hold h; b = brain; }
       const bool moved = !b.host[0] && find_hub(b);
       if (moved) refused = false;
+      {  // what changed while it was out stays
+        Hold h;
+        if (!fetched(cur, s)) n.sky = false;  // that was the old town's weather
+        s = cur;
+      }
       tell(n, s, moved ? &b : nullptr);
       if (!calling()) radio_off();  // else the line comes back on it
       ESP_LOGI(TAG, "fetch ended with step %d", int(end));

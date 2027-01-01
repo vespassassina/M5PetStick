@@ -26,13 +26,13 @@ Look look(Kin k) {
   return l;
 }
 
-static void behind(Canvas &c, int sp, const Look &l, int x, int y, float t, int side, bool asleep, bool moving) {
+static void behind(Canvas &c, int sp, const Look &l, int x, int y, float t, int side, bool asleep, bool moving, int wide) {
   switch (sp) {
     case 1:  // Ember: ears and tail
       for (int s : {-1, 1})
         for (int i = 0; i < 7; i++) c.rect(x + s * 8 - i / 2, y - 16 + i, i + 1, 1, i < 3 ? l.mark : l.body);
-      c.oval(x - side * 15, y + 2, 6, 4, l.body);
-      c.oval(x - side * 19, y, 3, 2, l.belly);
+      c.oval(x - side * (15 + wide), y + 2, 6, 4, l.body);
+      c.oval(x - side * (19 + wide), y, 3, 2, l.belly);
       break;
     case 2:  // Bubble: antennae
       for (int s : {-1, 1}) {
@@ -47,27 +47,27 @@ static void behind(Canvas &c, int sp, const Look &l, int x, int y, float t, int 
       c.oval(x + 5, y - (fold ? 13 : 17), 3, fold ? 5 : 9, l.body);
       if (fold) c.oval(x + 9, y - 16, 5, 3, l.body);
       else c.oval(x + 5, y - 16, 1, 6, PINK);
-      c.oval(x - (side ? side : 1) * 13, y + 5, 3, 3, WHITE);
+      c.oval(x - (side ? side : 1) * (13 + wide), y + 5, 3, 3, WHITE);
       break;
     }
     case 4: {  // Plum: horns, small wings, a tail with a point
       for (int s : {-1, 1}) {
         for (int i = 0; i < 6; i++) c.rect(x + s * 6 - i / 2, y - 16 + i, i / 2 * 2 + 1, 1, CREAM);
         const int up = moving ? int(t * 8) % 2 * 3 : int(t * 1.5f) % 2;
-        for (int i = 0; i < 8; i++) c.rect(s > 0 ? x + 10 : x - 10 - 9 + i, y - 6 + i - (i < 4 ? up : 0), 10 - i, 1, i % 3 == 2 ? l.spot : l.mark == WHITE ? C(0xffc45a) : l.mark);
+        for (int i = 0; i < 8; i++) c.rect(s > 0 ? x + 10 + wide : x - 10 - wide - 9 + i, y - 6 + i - (i < 4 ? up : 0), 10 - i, 1, i % 3 == 2 ? l.spot : l.mark == WHITE ? C(0xffc45a) : l.mark);
       }
       const int d = side ? side : 1;
-      for (int i = 0; i < 6; i++) c.rect(x - d * (10 + i * 2) - 1, y + 8 - i * i / 7, 4, 3, l.body);
-      c.rect(x - d * 22 - 1, y + 2, 3, 4, l.spot);
+      for (int i = 0; i < 6; i++) c.rect(x - d * (10 + wide + i * 2) - 1, y + 8 - i * i / 7, 4, 3, l.body);
+      c.rect(x - d * (22 + wide) - 1, y + 2, 3, 4, l.spot);
       break;
     }
     case 5:  // Pebble: flippers
-      for (int s : {-1, 1}) c.oval(x + s * 13, y + 3 - (moving ? int(t * 8) % 2 * 3 : 0), 3, 6, l.body);
+      for (int s : {-1, 1}) c.oval(x + s * (13 + wide), y + 3 - (moving ? int(t * 8) % 2 * 3 : 0), 3, 6, l.body);
       break;
     case 6: {  // Buzz: wings and feelers
       const int beat = asleep ? 0 : int(t * (moving ? 16 : 4)) % 2;
       for (int s : {-1, 1}) {
-        c.oval(x + s * 13, y - 8 + beat * 2, 7, 5 - beat, WING);
+        c.oval(x + s * (13 + wide), y - 8 + beat * 2, 7, 5 - beat, WING);
         c.rect(x + s * 5, y - 16, 1, 7, INK);
         c.oval(x + s * 6, y - 17, 1, 1, INK);
       }
@@ -80,16 +80,20 @@ static void behind(Canvas &c, int sp, const Look &l, int x, int y, float t, int 
           if (i > 2) c.rect(x + s * 8 - i / 4, y - 15 + i, i / 2 + 1, 1, PINK);
         }
       const int d = side ? side : 1, sway = asleep ? 0 : std::lround(2 * std::sin(t * 2));
-      for (int i = 0; i < 12; i++) c.rect(x - d * (12 + std::min(i, 5)) - 1 - d * (i > 7 ? sway : 0), y + 7 - i, 3, 2, i > 8 ? l.mark : l.body);
+      for (int i = 0; i < 12; i++) c.rect(x - d * (12 + wide + std::min(i, 5)) - 1 - d * (i > 7 ? sway : 0), y + 7 - i, 3, 2, i > 8 ? l.mark : l.body);
       break;
     }
   }
 }
 
 void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir, Face face, int st) {
+  const int how = st >> 4;
+  st &= 15;
   const Look l = look(k);
   const int sp = (k / COATS) % SPECIES, coat = k % COATS;
   const bool baby = st == Baby;
+  const Build b = baby ? Build::Plain : Build(how);
+  const int wide = b == Build::Chubby ? 4 : b == Build::Slim ? -2 : 0;
   if (face == Face::No) dir = int(t * 6) % 2 ? 3 : -3;
   int step = moving ? int(t * 8) % 2 : 0;
   c.rect(x - 8 + baby, y + 9 + step, 5 - baby, 3, l.mark);
@@ -97,8 +101,8 @@ void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mou
   if (coat == 2 && sp == 6) for (int f : {x - 8, x + 4}) c.rect(f + baby, y + 10, 5 - baby, 2, WHITE);
   y -= step;
   if (baby) y += 2;  // small, and close to the ground
-  behind(c, sp, l, x, y, t, dir > 0 ? 1 : dir < 0 ? -1 : 0, asleep, moving);
-  const int rx = (sp == 2 ? 14 : 12) - baby * 2, ry = asleep ? 9 - baby : (sp == 2 ? 10 : 11) - baby * 2;
+  behind(c, sp, l, x, y, t, dir > 0 ? 1 : dir < 0 ? -1 : 0, asleep, moving, std::max(0, wide));
+  const int rx = (sp == 2 ? 14 : 12) - baby * 2 + wide, ry = (asleep ? 9 - baby : (sp == 2 ? 10 : 11) - baby * 2) + (b == Build::Chubby);
   c.oval(x, y, rx, ry, l.body);
   const bool back = face == Face::Back;
   if (sp == 6)  // stripes
@@ -107,7 +111,7 @@ void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mou
       const int w = std::lround(rx * std::sqrt(1.f - float((j + 1) * (j + 1)) / ((ry + 1) * (ry + 1))));
       c.rect(x - w, y + j, w * 2 + 1, 2, l.mark);
     }
-  else if (!back) c.oval(x, y + 4, 7, 5 - baby, l.belly);
+  else if (!back) c.oval(x, y + 4, 7 + std::max(0, wide), 5 - baby + (b == Build::Chubby), l.belly);
   if (sp == 5 && !back) for (int s : {-1, 1}) c.oval(x + s * 4, y - 2, 5, 5, l.belly);  // a white face
   if (sp == 7) for (int i : {-3, 0, 3}) c.rect(x + i, y - ry + 1, 1, i ? 2 : 3, l.mark == WHITE ? C(0x66718c) : l.mark);
   if (sp == 1 && back) { c.oval(x + 3, y + 5, 6, 4, l.mark); c.oval(x + 7, y + 3, 3, 2, l.belly); }  // tail
@@ -125,6 +129,11 @@ void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mou
     c.oval(x + rx - 3, y + 5, 1, 1, dot);
   }
   if (coat == 2 && !back) c.rect(x - 1, y - ry + 1, 3, 3, sp == 0 ? C(0xe2c49a) : WHITE);  // and a blaze
+  if (b == Build::Athletic) {  // arms, and a sweatband
+    for (int s : {-1, 1}) { c.oval(x + s * (rx + 2), y + 2, 4, 3, l.body); c.oval(x + s * (rx + 4), y - 2, 2, 3, l.body); }
+    c.rect(x - rx + 3, y - ry + 3, rx * 2 - 5, 2, RED);
+    c.rect(x - 2, y - ry + 3, 5, 2, WHITE);
+  }
   if (back) return;
   const bool blink = std::fmod(t + 2, 4.f) < .15f;
   const int e = baby ? 1 : 0;  // eyes closer together

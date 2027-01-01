@@ -89,13 +89,22 @@ Known: the brain refuses a message while the stick is offline, it does not queue
 ## Sprint 6: Claude
 - S6.1 Pairs over Bluetooth with the Claude desktop app, using the protocol of `claude-desktop-buddy` (needs the app's developer mode).
 - S6.2 Idle, working, waiting for you and done each show as something the pet does.
-- S6.3 Shows only. Approving from the stick is a separate decision.
+- S6.3 Answers permission requests (S6.11). It can do nothing else to Claude.
 - S6.4 Working: he sits still at a small laptop, when nothing else is on. His wants, his bed, an errand and your buttons come first. At sea it looks like idle.
 - S6.5 Waiting for you: a sign with "!" beside him, and he asks once. Asleep the sign stands there and he is silent. It wins over the envelope beside a sleeper.
 - S6.6 Done: a hop, a happy sound and a tick for 8 s. Idle: a small spark floats near him.
 - S6.7 The pairing code covers the screen, lights it, and stops the game until it is typed or given up.
 - S6.8 Off by default, on the setup page. Bluetooth runs only on USB. Nothing heard for 30 s: Claude is gone, he plays on.
 - S6.9 Claude waiting lights a dark screen once per wait. Never at his bedtime, nor in the first hour of a nap.
+- S6.10 Speaks the whole buddy protocol: state, message and log, tokens, time and owner's name; answers status, name, owner and unpair.
+- S6.11 A request waiting: A opens it before anything else. A allows once, B denies, C goes back. Ignored for 0.5 s; back after 30 s; answered elsewhere, it closes. A cut hint says "...".
+- S6.12 Else a short A listens; A again sends, B or holding cancels, 5 s ends it. B opens the tool row.
+- S6.13 The Claude screen (bottom button menu, only while connected): what it sent to show, and what it is doing. Any button leaves. A shake makes it dizzy.
+- S6.14 Takes a character pack dropped on the Claude app (1.8 MB, up to 32 GIFs, or words). It has its own flash and stays after a restart. No pack: a spark.
+- S6.15 While connected a small spark stands top right, beside the server's mark.
+- S6.16 How he is kept shows. A snack when not hungry fattens him, ball and walking train him, hunger thins him, left alone the muscle goes: chubby, slim, athletic. A baby does not change.
+- S6.17 The Hub has the manual (`/manual`, from `docs/MANUAL.md`). His Life tab shows him at each age reached and in each shape; ages to come stay a surprise.
+- S6.18 His town can be changed from his Settings on the Hub. The stick forgets the old place and looks the new one up at its next visit to the network; the Hub says if it was not found. Wi-Fi and the Hub address stay on the stick.
 
 ## Menus, tastes and quirks ([specs/habits.md](specs/habits.md))
 
