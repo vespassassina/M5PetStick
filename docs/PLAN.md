@@ -126,7 +126,8 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
   - [x] Send, upload or forget a tune on a pet's Settings tab
   - [ ] Hand check: send one, hear him play it
   - [x] Fix: his save fits the link and the Hub again (backups and messages from the Hub)
-  - [ ] Deploy that fix to the Hub, then see a new backup there
+  - [x] Deploy that fix to the Hub, then see a new backup there
+  - [ ] Seen once: the link dropped every few seconds after half an hour, apparently while sending a picture. Cause unknown; not reproduced
 
 Suggested order: 28, 29, 30, 31, 32, 33.
 
