@@ -67,7 +67,8 @@ Not confirmed on the device: tilt direction, sound.
 - S4.8 Pictures. Hold B 0.6 to 3 s and let go: a picture of the moment, without menus. He takes his own after 6 minutes together, then every 2 hours, and of a first fish and a city. 48 are kept. Full, his oldest goes; yours are never replaced by his.
 - S4.9 The album is on the bottom button: A older, B newer, C closes. The setup page shows the same pictures and saves one as a PNG with its date.
 - S4.10 A touch brings the picture close to him, twice as big, within half a second. 8 s without one and the island is back. Close while he eats, cooks, reads, paints, gardens or plays guitar. Wide for fishing, the ball, the kite, a slide, a party and the bottom menu.
-- S4.11 With the guitar he plays a real tune: one of three free ones, or yours. Yours is ringtone text (RTTTL) pasted on the setup page, kept on the stick, sent nowhere.
+- S4.11 With the guitar he plays a real tune: one of three free ones, or yours. Yours is ringtone text (RTTTL), 1 to 90 s, at most 511 characters: pasted on the setup page, or sent from the Hub. It is kept on the stick. The setup page sends it nowhere.
+- S4.14 On the Hub, a pet's Settings tab sends a tune: one from the pack in `tunes/` (old melodies and one of our own), your own text or file, or "forget yours". It waits until the stick says it has it.
 - S4.12 Thrown food and the ball make him drop what he does and run to them, 70 px/s. Asleep, the apple waits for the morning. Two snacks without hunger: stuffed for 30 s, with a belly and a burp; he refuses food and is slow with the ball. Not saved, no harm done.
 - S4.13 A touch, food, the ball, a shake, a bump, a lost fish and your return each get an emote: a small picture, up to 16 letters, or both, about 3 s. Never the same twice running for one cause. With the sunglasses he stops and faces you; not while his hands are busy. Asleep he shows none.
 

@@ -121,6 +121,10 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
   - [x] ES8311 hi-fi audio (Level 5 two-way voice, polyphonic chiptune & formant Animalese, SD Pet Radio)
   - [x] MicroSD unlimited album, backups, and mod packs
   - [x] Atomic ESP-NOW Pet Transfer between Cardputer-Adv (Home Base) and Plus2 (Pokéwalker)
+- [x] **Sprint 36: tunes from the Hub.**
+  - [x] Seven RTTTL tunes in `tunes/`
+  - [x] Send, upload or forget a tune on a pet's Settings tab
+  - [ ] Hand check: send one, hear him play it
 
 Suggested order: 28, 29, 30, 31, 32, 33.
 

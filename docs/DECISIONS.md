@@ -1,5 +1,11 @@
 # Decisions
 
+- 2027-01-01: Tunes go to the stick from the Hub (`tune`, answered by `tuned`).
+  The pack in `tunes/` holds only melodies older than copyright and one of our
+  own, because the repository is public. Your own copy of anything else can be
+  pasted on the Hub or the setup page. The Hub checks a tune with the same
+  rules as `core/song.cpp`, so it never queues one the stick would refuse.
+
 - 2027-01-01: Live Radio/Grove drivers (Sprint 34) & Push-to-Talk Voice
   Streaming (Sprint 35): added `main/radio.h/.cpp` (ESP-NOW RX/TX queue with
   GPIO19 IR blink feedback and passive Wi-Fi BSSID Travel Radar scan),
