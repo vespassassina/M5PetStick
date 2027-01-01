@@ -1,11 +1,115 @@
-//! Ringtones for his guitar: what the stick will take.
+//! Ringtones for his guitar: local `rtttl/` folder library + live `rtttl.com` search.
+
+use crate::app::App;
+use crate::store::Res;
+use std::path::PathBuf;
 
 /// The text as one line, if the stick can play it. The rules are those of `core/song.cpp`.
 pub fn clean(text: &str) -> Option<String> {
     let text = text.trim().replace(['\r', '\n', '\t'], " ");
     let (name, rest) = text.split_once(':')?;
-    let text = format!("{name}:{}", rest.replace(' ', "")); // what is checked is what is sent
-    (playable(&text)?).then_some(text)
+    // Normalize 64th-note durations (used on rtttl.com) to 32nd notes so core/song.cpp plays them cleanly.
+    let mut compact = format!("{name}:{}", rest.replace(' ', "")).replace(",64", ",32").replace(":64", ":32");
+    if compact.len() > 511 {
+        // Trim cleanly at a note comma boundary so long tunes play their intro cleanly on the stick.
+        if let Some(cut) = compact[..511].rfind(',') {
+            compact.truncate(cut);
+        }
+    }
+    (playable(&compact)?).then_some(compact)
+}
+
+/// Resolves the `rtttl/` folder: `RTTTL_DIR` env var, then `<data_dir>/rtttl`, then `./rtttl`.
+pub fn folder(app: &App) -> PathBuf {
+    if let Ok(env) = std::env::var("RTTTL_DIR") {
+        if !env.trim().is_empty() {
+            return PathBuf::from(env);
+        }
+    }
+    let in_data = app.dir().join("rtttl");
+    if in_data.is_dir() {
+        return in_data;
+    }
+    let local = PathBuf::from("rtttl");
+    if local.is_dir() {
+        return local;
+    }
+    in_data
+}
+
+/// Loads all valid `.rtttl` / `.txt` tunes from the local `rtttl/` folder (capped at 200 files).
+pub fn library(app: &App) -> Vec<(String, String, String)> {
+    let dir = folder(app);
+    let Ok(rd) = std::fs::read_dir(&dir) else { return Vec::new() };
+    let mut files: Vec<_> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file() && matches!(p.extension().and_then(|e| e.to_str()), Some("rtttl" | "txt")))
+        .collect();
+    files.sort();
+    let mut out = Vec::new();
+    for path in files.into_iter().take(200) {
+        let Ok(raw) = std::fs::read_to_string(&path) else { continue };
+        let Some(line) = raw.lines().find(|l| l.contains(':')) else { continue };
+        let Some(cleaned) = clean(line) else { continue };
+        let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("tune.rtttl").to_string();
+        let title = cleaned.split(':').next().unwrap_or(&fname).trim().to_string();
+        out.push((fname, title, cleaned));
+    }
+    out
+}
+
+/// Saves a validated RTTTL tune into `<folder>/<slug>.rtttl` so it stays in the local library.
+pub fn save_to_folder(app: &App, slug: &str, rtttl: &str) -> Res<String> {
+    let cleaned = clean(rtttl).ok_or("not a playable RTTTL tune")?;
+    let safe: String = slug.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(48).collect();
+    let fname = format!("{}.rtttl", if safe.is_empty() { "tune" } else { &safe });
+    let dir = folder(app);
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(dir.join(&fname), format!("{cleaned}\n"))?;
+    Ok(fname)
+}
+
+fn unescape_attr(s: &str) -> String {
+    s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
+}
+
+/// Searches `rtttl.com/ringtones/` (or a custom base URL in tests) for playable RTTTL tunes.
+pub async fn search_online(query: &str, base_url: &str) -> Res<Vec<(String, String, String)>> {
+    let q = query.trim();
+    let enc: String = q.bytes().map(|b| if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' { (b as char).to_string() } else if b == b' ' { "+".into() } else { format!("%{b:02X}") }).collect();
+    let url = if enc.is_empty() {
+        format!("{}/ringtones/?sort=popular", base_url.trim_end_matches('/'))
+    } else {
+        format!("{}/ringtones/?q={enc}&sort=popular", base_url.trim_end_matches('/'))
+    };
+    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(8)).user_agent("M5PetStick-Hub/2.1").build()?;
+    let body = client.get(&url).send().await?.text().await?;
+    let mut out = Vec::new();
+    let mut rest = body.as_str();
+    while let Some(pos) = rest.find(r#"data-rtttl=""#) {
+        rest = &rest[pos + 12..];
+        let Some(end) = rest.find('"') else { break };
+        let raw = unescape_attr(&rest[..end]);
+        rest = &rest[end + 1..];
+        let slug = rest
+            .find(r#"data-played-url="/ringtones/"#)
+            .and_then(|p| {
+                let s = &rest[p + 28..];
+                s.find("/played").map(|e| s[..e].to_string())
+            })
+            .unwrap_or_else(|| raw.split(':').next().unwrap_or("tune").to_ascii_lowercase());
+        if let Some(cleaned) = clean(&raw) {
+            let title = cleaned.split(':').next().unwrap_or(&slug).trim().to_string();
+            if !out.iter().any(|(s, _, _): &(String, String, String)| s == &slug) {
+                out.push((slug, title, cleaned));
+            }
+        }
+        if out.len() >= 20 {
+            break;
+        }
+    }
+    Ok(out)
 }
 
 fn playable(text: &str) -> Option<bool> {

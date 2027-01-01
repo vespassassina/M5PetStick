@@ -156,3 +156,49 @@ async fn encounter_cards_and_svg_download() {
     let body = svg.text().await.unwrap();
     assert!(body.contains("<svg") && body.contains("LEGENDARY") && body.contains("Shiny Hatch"));
 }
+
+#[tokio::test]
+async fn rtttl_folder_library_and_online_search_pick() {
+    let s = start().await;
+    let t = s.pair().await;
+    let mut ws = s.connect(&t).await.unwrap();
+    hello(&mut ws, "pip").await;
+
+    // Seed local <data_dir>/rtttl/ folder
+    let rdir = s.dir.path().join("rtttl");
+    std::fs::create_dir_all(&rdir).unwrap();
+    std::fs::write(rdir.join("iron-man.rtttl"), "IronMan:d=4,o=5,b=90:a4,c,8c,8d,d,16f,16e,16f,16e\n").unwrap();
+
+    let c = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+    let r = c.post(s.url("/login")).form(&[("password", "correct horse")]).send().await.unwrap();
+    let session = r.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
+
+    // Settings page shows local library tune + rtttl.com search UI
+    let html = c.get(s.url("/h/pip?tab=settings")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    assert!(html.contains("Guitar · Local Library (1 tunes)") && html.contains("IronMan") && html.contains("Search rtttl.com"));
+
+    // Picking a tune from rtttl.com saves it into rtttl/ and pushes to stick
+    let pick = c
+        .post(s.url("/h/pip/tunes/pick"))
+        .header("cookie", &session)
+        .form(&[("slug", "take-on-me"), ("tune", "TakeOnMe:d=4,o=4,b=160:8f#5,8f#5,8d5,8p,8b,8e5,8g#5,8a5,8b5")])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(pick.status(), 303);
+    assert!(rdir.join("take-on-me.rtttl").is_file());
+    let h = s.app.homes().unwrap()[0].id;
+    assert!(s.app.home(h).unwrap().get("tune").unwrap().unwrap().starts_with("TakeOnMe:"));
+
+    // Fake rtttl.com HTML search server test
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let app = axum::Router::new().fallback(|| async {
+        r#"<button data-rtttl="RickRoll:d=4,o=5,b=114:64c5,16p,4c#6,2d#6,8g#5" data-played-url="/ringtones/rick-roll/played"></button>"#
+    });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let found = petstick::tune::search_online("rick roll", &format!("http://{addr}")).await.unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, "rick-roll");
+    assert!(found[0].2.contains(":32c5"));  // 64th normalized to 32nd
+}

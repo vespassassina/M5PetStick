@@ -405,7 +405,7 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
                 choice("On the Hub", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
                 choice("Gets the agent's messages", "claude", h.claude as i64, &[(1, "Yes"), (0, "No")]),
                 button("Keep", "secondary"),
-                tune_cards(&base),
+                tune_cards(app, &base),
                 choice("Brightness", "bright", number("bright", 2), &[(1, "Low"), (2, "Middle"), (3, "High")]),
                 choice("Sound", "sound", number("sound", 1), &[(1, "On"), (0, "Off")]),
                 choice("Sleeps after", "sleep", number("sleep", 60), &[(30, "30 s"), (60, "1 min"), (120, "2 min")]),
@@ -502,19 +502,75 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
     })
 }
 
-/// His guitar: one from the pack, or your own as ringtone text, typed or from a file.
-fn tune_cards(base: &str) -> String {
+/// His guitar: local `rtttl/` library, live `rtttl.com` search, or custom ringtone text/file.
+fn tune_cards(app: &App, base: &str) -> String {
     let teach = button("Teach him", "primary");
     let forget = button("Forget yours", "ghost");
+    let lib = crate::tune::library(app);
+    let mut lib_rows = String::new();
+    for (fname, title, rtttl) in &lib {
+        lib_rows.push_str(&format!(
+            r#"<div class="row sys-row"><div><b>{}</b> <small class="hint">{}</small></div>{}</div>"#,
+            esc(title),
+            esc(fname),
+            form(&format!("{base}/tune"), &(hidden("tune", rtttl) + &button("Teach", "secondary"))),
+        ));
+    }
+    if lib_rows.is_empty() {
+        lib_rows.push_str(r#"<small class="hint">Put <code>.rtttl</code> files in your <code>rtttl/</code> folder (or search rtttl.com below) to build your library.</small>"#);
+    }
+    let online_js = format!(
+        r#"<script>(()=>{{const f=document.getElementById('rtttl-search'),out=document.getElementById('rtttl-results');
+if(!f||!out)return;
+f.addEventListener('submit',async e=>{{e.preventDefault();const q=f.q.value.trim();out.innerHTML='<small class="hint">Searching rtttl.com…</small>';
+try{{const r=await fetch('{base}/tunes/search?q='+encodeURIComponent(q));const list=await r.json();
+if(!list.length){{out.innerHTML='<small class="hint">No playable tunes found on rtttl.com for that query.</small>';return;}}
+out.innerHTML=list.map(t=>`<div class="row sys-row"><div><b>${{t.title}}</b> <small class="hint">${{t.slug}}</small></div><form method="post" action="{base}/tunes/pick" class="row"><input type="hidden" name="slug" value="${{t.slug}}"><input type="hidden" name="tune" value="${{t.rtttl.replace(/"/g,'&quot;')}}"><button class="btn btn-primary">Save &amp; Teach</button></form></div>`).join('');
+}}catch(_){{out.innerHTML='<small class="hint">Could not reach rtttl.com right now.</small>';}}}});}})();</script>"#
+    );
     format!(
-        r#"<div class="card form"><h3>Guitar</h3>
+        r#"<section class="card sys-card"><h3>Guitar · Local Library ({count} tunes)</h3><div class="scroll" style="max-height:18rem">{lib_rows}</div></section>
+<section class="card sys-card"><h3>Search rtttl.com</h3><small class="hint">Search <code>rtttl.com/ringtones</code> directly, save into your <code>rtttl/</code> folder, and teach your pet in one click.</small><form id="rtttl-search" class="row"><input class="input" type="search" name="q" placeholder="rick roll, pokemon, nokia, chop suey…"><button class="btn btn-primary" type="submit">Search</button></form><div id="rtttl-results"></div></section>
+<div class="card form"><h3>Custom RTTTL</h3>
 <form method="post" action="{base}/tune" class="form" data-tune-form>
 <textarea class="input" name="tune" rows="4" spellcheck="false" aria-label="Ringtone text" title="A ringtone in RTTTL text: 1 to 90 s, at most 511 characters. Any song you find in this format works." placeholder="name:d=4,o=5,b=120:c,e,g"></textarea><input class="input" type="file" accept=".rtttl,.txt" aria-label="Ringtone file">
-<div class="row">{teach}<button class="btn btn-secondary icon-btn" type="button" data-test title="Hear it" aria-label="Hear it">{}</button></div></form>{}</div><script>{}</script>"#,
+<div class="row">{teach}<button class="btn btn-secondary icon-btn" type="button" data-test title="Hear it" aria-label="Hear it">{}</button></div></form>{}</div><script>{}</script>{online_js}"#,
         icon("play"),
         form(&format!("{base}/tune"), &(hidden("forget", "1") + &forget)),
         include_str!("tune.js"),
+        count = lib.len(),
     )
+}
+
+pub async fn tune_search(_: Admin, State(app): State<App>, Path(slug): Path<String>, Query(q): Query<HashMap<String, String>>) -> Response {
+    if app.by_slug(&slug).is_none() {
+        return missing();
+    }
+    let query = q.get("q").map(String::as_str).unwrap_or("");
+    let base = std::env::var("RTTTL_SITE").unwrap_or_else(|_| "https://rtttl.com".into());
+    match crate::tune::search_online(query, &base).await {
+        Ok(list) => {
+            let items: Vec<_> = list.into_iter().map(|(s, t, r)| serde_json::json!({"slug": s, "title": t, "rtttl": r})).collect();
+            axum::Json(items).into_response()
+        }
+        Err(_) => (StatusCode::BAD_GATEWAY, axum::Json(serde_json::json!([]))).into_response(),
+    }
+}
+
+pub async fn tune_pick(_: Admin, State(app): State<App>, Path(slug): Path<String>, Form(f): Fields) -> Response {
+    let Some(h) = app.by_slug(&slug) else { return missing() };
+    let tslug = f.get("slug").map(String::as_str).unwrap_or("tune");
+    let raw = f.get("tune").map(String::as_str).unwrap_or("");
+    match crate::tune::clean(raw) {
+        Some(cleaned) => {
+            let _ = crate::tune::save_to_folder(&app, tslug, &cleaned);
+            match app.change_tune(h.id, &cleaned) {
+                Ok(()) => Redirect::to(&format!("/h/{slug}?tab=settings")).into_response(),
+                Err(e) => home_page(&app, &h, "settings", "", &alert("danger", &e.to_string())),
+            }
+        }
+        None => home_page(&app, &h, "settings", "", &alert("danger", "That ringtone cannot be played on the stick.")),
+    }
 }
 
 pub(crate) fn home_page(app: &App, h: &HomeRow, tab: &str, find: &str, above: &str) -> Response {
