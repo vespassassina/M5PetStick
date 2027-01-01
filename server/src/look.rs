@@ -6,7 +6,7 @@
 
 use crate::app::{App, HomeRow};
 use crate::html::esc;
-use crate::store::{Home, Res};
+use crate::store::{Home, Res, Pet};
 
 const STAGES: [&str; 6] = ["baby", "toddler", "pupil", "teen", "grown", "elder"];
 
@@ -105,9 +105,7 @@ fn grown(home: &Home, h: &HomeRow) -> Res<Option<Look>> {
     let Some(pet) = home.pet()? else { return Ok(None) };
     let stage = pet.stage.to_ascii_lowercase();
     let Some(level) = STAGES.iter().position(|s| *s == stage).filter(|l| *l > 0) else { return Ok(None) };
-    let seed = pet.state["id"].as_u64().filter(|n| *n != 0).unwrap_or_else(|| {
-        h.slug.bytes().fold(7u64, |a, b| a.wrapping_mul(31).wrapping_add(b.into()))
-    });
+    let seed = seed_of(&h.slug, Some(&pet));
     let who = format!("{stage}:{seed}");
     let kept = home.get("look.pet")?.unwrap_or_default();
     let mut parts = kept.splitn(4, '|');
@@ -116,19 +114,35 @@ fn grown(home: &Home, h: &HomeRow) -> Res<Option<Look>> {
             return Ok(Some(Look { key, banner: banner(seed, level, motif), motto: motto.into() }));
         }
     }
-    let history = home.history("", 300)?;
-    let favourite = TASTES
-        .iter()
-        .map(|t| (history.iter().filter(|n| n.what == t.0).count(), t))
-        .filter(|(n, _)| *n > 0)
-        .max_by_key(|(n, _)| *n)
-        .map(|(_, t)| t);
-    // No history yet: his seed alone has a taste.
-    let taste = favourite.unwrap_or(&TASTES[(seed % 5) as usize]);
+    let taste = &TASTES[taste(home, seed)?];
     let turn = seed as usize / 5 + level;
     let (key, motif, motto) = (taste.1[turn % 2], taste.2, taste.3[turn % 3]);
     home.set("look.pet", Some(&format!("{who}|{key}|{motif}|{motto}")))?;
     Ok(Some(Look { key: known(key).unwrap_or("classic"), banner: banner(seed, level, motif), motto: motto.into() }))
+}
+
+/// His own number: what the stick calls him, or else his home's name.
+pub(crate) fn seed_of(slug: &str, pet: Option<&Pet>) -> u64 {
+    pet.and_then(|p| p.state["id"].as_u64()).filter(|n| *n != 0).unwrap_or_else(|| {
+        slug.bytes().fold(7u64, |a, b| a.wrapping_mul(31).wrapping_add(b.into()))
+    })
+}
+
+/// How far he has grown, from 0 for a baby.
+pub(crate) fn level(stage: &str) -> usize {
+    STAGES.iter().position(|s| s.eq_ignore_ascii_case(stage)).unwrap_or(0)
+}
+
+/// Which of the tastes is his: what he does most, or with no history yet, what his seed says.
+pub(crate) fn taste(home: &Home, seed: u64) -> Res<usize> {
+    let history = home.history("", 300)?;
+    let favourite = TASTES
+        .iter()
+        .enumerate()
+        .map(|(i, t)| (history.iter().filter(|n| n.what == t.0).count(), i))
+        .filter(|(n, _)| *n > 0)
+        .max_by_key(|(n, _)| *n);
+    Ok(favourite.map_or((seed % TASTES.len() as u64) as usize, |f| f.1))
 }
 
 /// A strip of pixels: sky, his own hills, and what he likes lying about. More of it as he grows.

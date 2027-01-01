@@ -1,5 +1,10 @@
 # Decisions
 
+- 2027-01-01: His website is put together by the Hub from his number and what
+  he likes best, not by AI: free, the same every visit, works offline. Art,
+  film and song are drawn or written by the Hub; no video or music files, so
+  nothing to host and nothing with a licence. The owner's button makes a new
+  arrangement. Kept in his home as three small keys; the save is untouched.
 - 2027-01-01: Cardputer ADV and StickS3 use M5Unified (MIT) for screen, sound,
   motion and power. The drivers are the maker's own, and we have neither device
   to debug ours on. The Plus2 code is untouched. One S3 firmware serves both.

@@ -9,7 +9,7 @@ pub fn esc(s: &str) -> String {
 }
 
 pub async fn style() -> impl IntoResponse {
-    let css = concat!(include_str!("../../design/tokens.css"), include_str!("../../design/base.css"), include_str!("../../design/brand.css"), include_str!("app.css")).to_string() + &crate::look::css();
+    let css = concat!(include_str!("../../design/tokens.css"), include_str!("../../design/base.css"), include_str!("../../design/brand.css"), include_str!("app.css"), include_str!("site.css")).to_string() + &crate::look::css();
     ([(header::CONTENT_TYPE, "text/css")], css)
 }
 
