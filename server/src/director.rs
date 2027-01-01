@@ -284,6 +284,11 @@ pub async fn postcard_text(app: &App, home_id: i64, place: &str) -> Res<Option<S
 
 /// Shared helper to call the configured Brain model for plain text, respecting off-by-default & daily limits.
 pub(crate) async fn ask_text(app: &App, home_id: i64, prompt: &str, max_tokens: u32, max_chars: usize) -> Res<Option<String>> {
+    ask_text_within(app, home_id, prompt, max_tokens, max_chars, 8).await
+}
+
+/// The same, for answers that take longer to write.
+pub(crate) async fn ask_text_within(app: &App, home_id: i64, prompt: &str, max_tokens: u32, max_chars: usize, secs: u64) -> Res<Option<String>> {
     let cfg = load(app)?;
     if !cfg.enabled || cfg.endpoint.trim().is_empty() {
         return Ok(None);
@@ -292,7 +297,7 @@ pub(crate) async fn ask_text(app: &App, home_id: i64, prompt: &str, max_tokens: 
     if at_limit(app, &cfg, home_id, &day)? {
         return Ok(None);
     }
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(8)).build()?;
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(secs)).build()?;
     let mut req = client.post(&cfg.endpoint);
     if cfg.provider == "anthropic" {
         if !cfg.api_key.is_empty() {
