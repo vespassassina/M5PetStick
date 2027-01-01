@@ -18,7 +18,7 @@ pub async fn growth_sheet() -> impl IntoResponse {
 const AGES: [&str; 6] = ["baby", "toddler", "pupil", "teen", "grown", "elder"]; // as `STAGES` in `core/hub.cpp`
 const SHAPES: [&str; 4] = ["plain", "chubby", "slim", "athletic"]; // as `Build`
 
-/// How he has grown. The ages to come are not drawn: they stay a surprise.
+/// How he has grown. The ages to come and the other shapes are not drawn: they stay a surprise.
 pub(crate) fn growing_up(state: &Value) -> String {
     let (Some(kin), Some(stage)) = (state["kin"].as_u64(), state["stage"].as_str()) else { return String::new() };
     let Some(age) = AGES.iter().position(|&a| a == stage) else { return String::new() };
@@ -38,11 +38,10 @@ pub(crate) fn growing_up(state: &Value) -> String {
     if age > 0 {
         // A baby does not change shape.
         let build = state["build"].as_str().unwrap_or("plain");
-        out.push_str("<h3>Shapes</h3><ul>");
-        for (i, name) in SHAPES.iter().enumerate() {
-            out.push_str(&cell(AGES.len() + i, name, *name == build));
+        // His shape now, and no other: they come from how he lives.
+        if let Some(i) = SHAPES.iter().position(|&s| s == build) {
+            out.push_str(&format!("<h3>Shape</h3><ul>{}</ul>", cell(AGES.len() + i, build, true)));
         }
-        out.push_str("</ul>");
     }
     out + "</section>"
 }

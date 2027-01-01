@@ -147,7 +147,10 @@ async fn the_life_tab_shows_how_he_has_grown_and_keeps_the_rest_a_surprise() {
         assert!(!page.contains(&format!("--x:{later};--y:5")), "age {later} is still a surprise");
     }
     assert!(page.contains(r#"<li aria-current="true"><i class="grow" style="--x:8;--y:5""#), "his shape now");
-    assert!(page.contains("--x:6;--y:5") && page.contains("--x:9;--y:5"), "all the shapes he can take");
+    for other in [6, 7, 9] {
+        assert!(!page.contains(&format!("--x:{other};--y:5")), "shape {other} is not given away");
+    }
+    assert!(!page.contains("chubby") && !page.contains("athletic"), "nor named");
     let sheet = reqwest::get(s.url("/growth.png")).await.unwrap();
     assert_eq!(sheet.headers()["content-type"], "image/png");
 }
