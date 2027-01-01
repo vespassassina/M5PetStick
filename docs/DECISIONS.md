@@ -1,5 +1,8 @@
 # Decisions
 
+- 2027-01-01: An open menu shows the picked item's name at the bottom of the
+  screen. The icons alone did not say enough. It may cover his feet while the
+  menu is open.
 - 2027-01-01: The README, manual and setup guide claim only what the stick and
   the Hub really call. The beam, Travel Radar, StreetPass, IR wand, Cardputer
   port, live AI reactions and written postcards have code but no caller, so they

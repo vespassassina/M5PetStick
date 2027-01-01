@@ -130,6 +130,18 @@ static void petting() {  // S2.5
   g = island(); run(g, at(23), 60); g.love = 80; use(g, Tool::Hand, at(23));
   CHECK(g.love > 79 && g.heart == 0 && g.smile > 0);
 }
+static void menu_names() {  // the bottom of the screen says what is picked
+  Game g = island(); CHECK(!menu_name(g));
+  press(g, false); CHECK(std::string(menu_name(g)) == "Food");
+  auto named = pic(g); Game other = g; other.tool = Tool::Ball; CHECK(std::string(menu_name(other)) == "Play");
+  CHECK(!std::equal(named.end() - W * 24, named.end(), pic(other).end() - W * 24));  // written at the bottom
+  press(g, true); CHECK(std::string(menu_name(g)) == "Apple");
+  g.back = true; CHECK(std::string(menu_name(g)) == "Back");
+  g = island(); g.going = true; g.tools = 3; g.pick = Go::Door; CHECK(std::string(menu_name(g)) == "House");
+  g.pick = Go::Space; CHECK(std::string(menu_name(g)) == "Rocket");
+  for (int w = 1; w < int(Go::Count); w++) { g.pick = Go(w); CHECK(std::strlen(menu_name(g)) > 0 && std::strlen(menu_name(g)) <= 18); }
+  g.pick = Go::Guitar; g.trip = 100; CHECK(std::string(menu_name(g)) == "House");  // away, home is all there is
+}
 static void tools() {  // S2.6
   Game g = island(); CHECK(g.tools == 0);
   press(g, false); CHECK(g.tools > 0 && apple_count(g) == 0 && g.tool == Tool::Apple);  // B: first press only shows
@@ -1557,7 +1569,7 @@ static void menus() {  // S7.1, S7.2
   press(g, true); CHECK(g.sub && g.sweep > 0); const auto half = top(pic(g));
   run(g, {}, .5f); CHECK(g.sweep == 0); const auto things = top(pic(g));
   CHECK(half != things && half != row_of_tools && things != row_of_tools);
-  { Game plain = g; plain.sub = false; const auto a = pic(g), b = pic(plain); CHECK(std::equal(a.begin() + W * 32, a.end(), b.begin() + W * 32)); }  // one row, not two
+  { Game plain = g; plain.sub = false; const auto a = pic(g), b = pic(plain); CHECK(std::equal(a.begin() + W * 32, a.end() - W * 20, b.begin() + W * 32)); }  // one row, not two; the name is below
   for (int k = 0; k < ITEMS[0]; k++) press(g, false);
   CHECK(g.back && g.sub); CHECK(top(pic(g)) != things);
   press(g, true); CHECK(!g.sub && !g.back && g.tools > 0 && g.sweep > 0 && apple_count(g) == 0);
@@ -2772,7 +2784,7 @@ int main() {
   claude(); buddy();
   asked(); colleague(); gifs(); folder(); claude_screen();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
-  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
+  eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();

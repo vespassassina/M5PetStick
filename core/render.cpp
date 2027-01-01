@@ -627,6 +627,13 @@ static void tool_things(Canvas &c, const Game &g, int shift) {  // the arrow bac
   for (int i = 0; i < ITEMS[t]; i++) thing_icon(c, g.tool, i, x0 + i * 22 + 33, 18);
 }
 
+static void name_plate(Canvas &c, const char *s) {  // what is picked, at the very bottom
+  if (!s) return;
+  const int w = int(strlen(s)) * 12;
+  c.rect(W / 2 - w / 2 - 6, H - 18, w + 10, 18, NAVY);
+  text(c, s, W / 2 - w / 2, H - 16, WHITE);
+}
+
 void tool_row(Canvas &c, const Game &g) {
   c.rect(79, 6, 82, 24, NAVY);
   c.rect(77, 8, 86, 20, NAVY);
@@ -1578,6 +1585,22 @@ void buddy_face(Canvas &c, const Game &g, const Input &in) {
 }  // namespace draw
 using namespace draw;
 
+const char *menu_name(const Game &g) {
+  // the same names as the Hub's guide, server/src/guide.rs
+  static constexpr const char *TOOL[3] = {"Food", "Hand", "Play"};
+  static constexpr const char *THING[3][6] = {{"Apple", "Fish", "Bread", "Cake", "Carrot", "Cheese"}, {"Pat", "Tickle", "Brush", "Hug"}, {"Ball", "Bubbles", "Balloon", "Drum"}};
+  static constexpr const char *GO[] = {"House", "Boat", "Dance", "Fishing", "School", "Party", "Date", "Paint", "Garden", "Kite", "Guitar", "Stars", "Fly", "Trip", "Rocket", "Album", "Holiday", "Shop", "Wardrobe", "Village", "Play", "Ride", "Visit", "Outing", "Claude"};
+  static_assert(sizeof(GO) / sizeof(*GO) == int(Go::Count) - 1, "a name for each");
+  if (g.screen != Screen::Island || g.tools <= 0) return nullptr;
+  if (g.going) {
+    if (g.trip > 0 || journey::active(g) || g.pick == Go::None) return GO[0];
+    return GO[int(g.pick) - 1];
+  }
+  const int t = int(g.tool);
+  if (!g.sub) return TOOL[t];
+  return g.back ? "Back" : THING[t][g.item[t]];
+}
+
 void render(const Game &g, const Input &in, uint16_t *fb) {
   Canvas c{fb};
   if (in.pair >= 0) return pair_face(c, in.pair);
@@ -1601,7 +1624,10 @@ void render(const Game &g, const Input &in, uint16_t *fb) {
     else island(c, g, in);
     if (g.fade > 0) wipe(c, 1 - g.fade / (DOOR_TIME / 2), W / 2, 90);
     if (g.card && !away) postcard(c, g);
-    else if (g.tools > 0) g.going ? go_row(c, g, in) : tool_row(c, g);
+    else if (g.tools > 0) {
+      g.going ? go_row(c, g, in) : tool_row(c, g);
+      name_plate(c, menu_name(g));
+    }
     over();
     if (g.tools == 0 && !(g.card && !away) && !asking(g) && !journey::asking_choice(g)) {
       if (away || !g.inside) air(c, g, in);

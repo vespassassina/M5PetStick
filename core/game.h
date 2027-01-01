@@ -305,6 +305,7 @@ int season(int month, bool south);               // 0 winter, 1 spring, 2 summer
 float wind(const Input &in);                     // 0..1
 bool call_home(Game &g);                          // back from a trip early; false: he is not on one
 int age(const Game &g);                          // 0 small, 1 young, 2 grown
+const char *menu_name(const Game &g);  // what the menu has picked, nullptr when shut
 void render(const Game &g, const Input &in, uint16_t *fb);  // RGB565, W*H
 
 Mood buddy_mood(const Game &g, const Input &in);  // pack.h: how the Claude character feels

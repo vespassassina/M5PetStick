@@ -99,6 +99,8 @@ A is the big one on the front. B is on the side. C is the bottom one, also the p
 | Hold A and B, speak, let go before 3 s | Talk |
 | Hold A and B 3 s | Calls the ship. The same again sends it away |
 
+While a menu is open, the name of the picked item shows at the bottom of the screen.
+
 | Move | What happens |
 |---|---|
 | Tilt | He slides |
