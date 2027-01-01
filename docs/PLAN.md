@@ -142,6 +142,10 @@ Suggested order: 28, 29, 30, 31, 32, 33.
 - [x] **Sprint 38: a cleaner Hub.** Settings grouped by pet and by Hub; each pet has its own look.
   - [x] Deploy to the Hub (v2.3.0, 2027-01-01)
 
+- [x] **Sprint 39: moods and a fuller Life page.** Moods you can mend, hidden loneliness and love for you, item names in the menu, two switches, graphs on the Life page.
+  - [ ] Flash the stick (v2.4.0)
+  - [ ] Deploy to the Hub (v2.4.0)
+
 ## Later
 [PetGram community photo gallery](specs/petgram.md). (Blow and clap PDM mic driver + stick-to-stick Hub visits built 2026-12-31.)
 
