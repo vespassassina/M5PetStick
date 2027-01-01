@@ -122,7 +122,7 @@ He shows what he did. Words he does not know come back with a "?". "heard nothin
 | Choice | What happens to your voice |
 |---|---|
 | Off | Nothing is turned into text |
-| Parakeet on this server | It goes to a second container next to the Hub. It stays on your machine. About 1 GB of memory, 500 MB to download once. [Setup](https://github.com/vespassassina/M5PetStick/blob/main/docs/SETUP.md#voice) |
+| Parakeet on this server | It goes to a second container next to the Hub. It stays on your machine. About 750 MB of memory, 500 MB to download once. [Setup](https://github.com/vespassassina/M5PetStick/blob/main/docs/SETUP.md#voice) |
 | My own endpoint | It goes to the address you type: an OpenAI-style `/v1/audio/transcriptions`, with a key and a model if it wants them. A paid service charges you |
 
 The Hub keeps no recording. The key is not shown again.
