@@ -354,11 +354,10 @@ pub async fn full_backup(_: Admin, State(app): State<App>) -> Response {
 
 // ---- one home ----
 
-const HOME_TABS: [(&str, &str, &str); 6] = [
+const HOME_TABS: [(&str, &str, &str); 5] = [
     ("general", "", "General"),
     ("music", "?tab=music", "Music"),
     ("messages", "?tab=messages", "Messages"),
-    ("sharing", "?tab=sharing", "Sharing"),
     ("maker", "?tab=maker", "Maker"),
     ("stick", "?tab=stick", "Stick &amp; backup"),
 ];
@@ -376,7 +375,6 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
     Ok(match tab {
         "music" => format!(r#"{}<div class="sys-grid">{}</div>"#, waiting(&["tune"])?, tune_cards(app, &base)),
         "messages" => crate::channels::page::tell_tab(app, h)? + &history_card(app, home, &base, find)?,
-        "sharing" => crate::social::tab_html(app, h)?,
         "maker" => crate::maker::tab_html(app, h)?,
         "stick" => stick_tab(app, h, home, &base)?,
         _ => {

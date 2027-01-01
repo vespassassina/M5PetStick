@@ -44,7 +44,7 @@ async fn the_first_password_opens_system_and_a_wrong_one_does_not() {
     let mut ws = s.connect(&t).await.unwrap();
     hello(&mut ws, "<pip>&").await;
     for path in ["/system", "/system/basics", "/system/server", "/add", "/h/pip", "/h/pip?tab=music",
-                 "/h/pip?tab=messages", "/h/pip?tab=sharing", "/h/pip?tab=maker", "/h/pip?tab=stick", "/system/ai", "/system/channels", "/"] {
+                 "/h/pip?tab=messages", "/h/pip?tab=maker", "/h/pip?tab=stick", "/system/ai", "/system/channels", "/"] {
         let r = c.get(s.url(path)).header("cookie", session).send().await.unwrap();
         assert_eq!(r.status(), 200, "{path}");
         let body = r.text().await.unwrap();

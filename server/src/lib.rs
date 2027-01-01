@@ -9,7 +9,6 @@ pub mod life;
 mod look;
 mod manual;
 pub mod maker;
-pub mod social;
 mod diary;
 mod html;
 mod link;
@@ -60,7 +59,6 @@ pub fn router(app: App) -> Router {
         .route("/h/{slug}", get(system::home))
         .route("/h/{slug}/export/{gen}", get(system::export))
         .route("/h/{slug}/tell", post(channels::page::tell))
-        .route("/h/{slug}/social", post(social::act))
         .route("/h/{slug}/maker", post(maker::act))
         .route("/h/{slug}/tunes/search", get(system::tune_search))
         .route("/h/{slug}/tunes/pick", post(system::tune_pick))

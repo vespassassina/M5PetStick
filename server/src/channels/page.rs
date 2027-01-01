@@ -312,13 +312,10 @@ fn system_page(app: &App, above: &str) -> Html<String> {
         + &field("Token, if it asks", "token", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&cfg.ntfy.token)))
         + &button("Save", "secondary");
 
-    let about = crate::html::info("Taken out of anything a pet posts. Your town becomes \"the island\".");
-    let privacy = crate::social::privacy_form(app).unwrap_or_else(|e| alert("danger", &e.to_string()));
     s += &format!(
         r#"<div class="sys-grid">
   <section class="card sys-card"><div class="row sys-head"><h3>Mail</h3>{info}</div><form method="post" action="/system/channels" class="form">{account}</form></section>
   <section class="card sys-card"><h3>ntfy</h3><form method="post" action="/system/channels" class="form">{ntfy}</form></section>
-  <section class="card sys-card"><div class="row sys-head"><h3>Privacy filter</h3>{about}</div>{privacy}</section>
 </div>"#
     );
     shared("channels", &s)
@@ -369,11 +366,7 @@ fn set_shared(app: &App, f: &HashMap<String, String>) -> Res<()> {
 }
 
 pub(crate) async fn set_system(_: Admin, State(app): State<App>, Form(f): Fields) -> Response {
-    let done = match f.get("do").map(String::as_str) {
-        Some("privacy") => crate::social::set_privacy(&app, &f),
-        _ => set_shared(&app, &f),
-    };
-    match done {
+    match set_shared(&app, &f) {
         Ok(()) => Redirect::to("/system/channels").into_response(),
         Err(e) => system_page(&app, &alert("danger", &e.to_string())).into_response(),
     }
