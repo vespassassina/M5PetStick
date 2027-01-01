@@ -159,6 +159,7 @@ static int spoken_mood;
 static int64_t said_at;
 static int note;
 static const Song *volatile strummed;  // the guitar: nothing else sounds meanwhile
+static bool asked;  // a tune somebody asked for through the Hub is heard, however long the answer took
 
 static void sing(void *) {
   xSemaphoreTake(mouth, portMAX_DELAY);
@@ -308,7 +309,7 @@ static void hub_tick() {
     } else if (m.kind == HubMsg::Card) {
       apply_card(g, m);
     } else if (m.kind == HubMsg::Control) {
-      apply_ctrl(g, m);
+      if (apply_ctrl(g, m, in.own) && g.strum) asked = true;
     } else if (m.kind == HubMsg::Visit) {
       apply_visit(g, m);
     } else if (m.kind == HubMsg::Load) {
@@ -728,8 +729,8 @@ extern "C" void app_main() {
     turn_page();
     if (strummed && !(g.hobby_t > 0 && g.hobby == Hobby::Guitar)) hush();
     if (g.strum) {
-      if (audible((now - touch) / 1e6f)) strum(g.song);
-      g.strum = false;
+      if (asked || audible((now - touch) / 1e6f)) strum(g.song);
+      g.strum = asked = false;
     }
     if (g.speak_line) {
       const bool speech_sfx = g.sound == Sound::None || g.sound == Sound::Chat || g.sound == Sound::Hello ||

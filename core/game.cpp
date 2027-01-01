@@ -170,6 +170,13 @@ static void look_up(Game &g, float room) {  // he lets go of what he is at, and 
   g.dance = g.greet = g.hug = g.cheer = g.doing = g.hobby_t = g.refuse = g.toy_t = g.pet_t = 0;
   if (!g.feast) g.party = 0;
 }
+void strike_up(Game &g, const Song *own) {  // asked for a tune: he drops what he is at
+  if (g.hobby_t > 0 && g.hobby == Hobby::Guitar) return;
+  look_up(g, 0);
+  g.errand = Go::None;
+  pack_up(g);
+  play(g, Hobby::Guitar, own);
+}
 static void eat(Game &g, const Input &in, Apple &a) {
   const bool wanted = g.hunger >= 20;
   const int like = taste(g, Tool::Apple, a.kind);
@@ -182,7 +189,7 @@ static void eat(Game &g, const Input &in, Apple &a) {
   body(g, g.hunger < 40 ? 8 : 2, 0);  // a snack he did not need goes to his middle
   add(g.hunger, -30);
   company(g, 10, like > 0 ? 3 : like < 0 ? -3 : 1);
-  if (like < 0) cross(g, 40, 0);
+  if (like < 0) cross(g, 25, 0);
   count(g.fed);
   if (wanted) shop::earn(g, in, shop::Care);
   g.touched = true;
@@ -911,7 +918,7 @@ static bool slides(Game &g, const Input &in, float dt) {
   g.x += g.slide * dt;
   if (g.x <= lo(g.inside) || g.x >= hi(g.inside)) {
     g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
-    if (std::fabs(g.slide) > 50) { begin(g, Aside::Dizzy); say(g, Sound::No); react(g, Event::Bumped); cross(g, 30, 3); }  // bump
+    if (std::fabs(g.slide) > 50) { begin(g, Aside::Dizzy); say(g, Sound::No); react(g, Event::Bumped); cross(g, 12, 1); }  // bump
     g.slide = 0;
   }
   g.goal = g.x;
@@ -1117,7 +1124,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     } else use(g, in);
     g.tools = 3;
   }
-  if (in.shake && g.emote_t <= 0 && !g.asleep) { react(g, Event::Shaken); cross(g, 70, 5); }
+  if (in.shake && g.emote_t <= 0 && !g.asleep) { react(g, Event::Shaken); cross(g, 18, 1); }  // the fourth in a few minutes
   things_move(g, in, dt);
   if (g.asleep) { g.aside = Aside::None; g.slide = g.emote_t = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = g.toy_t = g.pet_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
   if (g.door > 0) {

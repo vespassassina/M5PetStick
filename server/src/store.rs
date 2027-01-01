@@ -381,6 +381,19 @@ impl Home {
         let _ = self.set("log", serde_json::to_string(&lines[drop..]).ok().as_deref());
     }
 
+    /// What was said between him and an AI or a voice, and what came of it: the last 100.
+    pub fn talked(&self, what: &str, back: &str) {
+        let cut = |s: &str| s.chars().take(400).collect::<String>();
+        let mut lines = self.talk_lines().unwrap_or_default();
+        lines.push((now(), cut(what), cut(back)));
+        let drop = lines.len().saturating_sub(100);
+        let _ = self.set("ai_log", serde_json::to_string(&lines[drop..]).ok().as_deref());
+    }
+
+    pub fn talk_lines(&self) -> Res<Vec<(i64, String, String)>> {
+        Ok(self.get("ai_log")?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default())
+    }
+
     pub fn log_lines(&self) -> Res<Vec<(i64, String)>> {
         Ok(self.get("log")?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default())
     }

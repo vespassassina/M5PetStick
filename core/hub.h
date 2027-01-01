@@ -53,7 +53,7 @@ bool apply_act(Game &g, const HubMsg &m);             // SV7: executes only when
 bool apply_made(Game &g, const HubMsg &m);            // SV9: equips/places a Maker item
 bool apply_place(Game &g, const HubMsg &m);           // Sprint 20: launches verified solvable AI place
 bool apply_card(Game &g, const HubMsg &m);            // S5.6: sets written postcard caption
-bool apply_ctrl(Game &g, const HubMsg &m);            // Level 5: AgentChan game/pet/StackChan/HA control
+bool apply_ctrl(Game &g, const HubMsg &m, const Song *own = nullptr);  // own: your tune.  Level 5: AgentChan game/pet/StackChan/HA control
 bool apply_visit(Game &g, const HubMsg &m);           // Stick-to-stick visit: another real pet drops by
 void push_to_talk(Game &g, bool active);              // Level 5: explicit Push-to-Talk (no wake word)
 

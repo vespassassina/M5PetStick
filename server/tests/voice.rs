@@ -211,3 +211,49 @@ async fn at_the_limit_or_with_a_bad_answer_the_words_come_back() {
         assert_eq!(asked.lock().unwrap().len(), 1);
     }
 }
+
+// ---- what was said is written down ----
+
+fn talked(s: &Server) -> Vec<(String, String)> {
+    let home = s.app.home(s.app.homes().unwrap()[0].id).unwrap();
+    home.talk_lines().unwrap().into_iter().map(|(_, what, back)| (what, back)).collect()
+}
+
+async fn ai_page(s: &Server) -> String {
+    let c = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+    let r = c.post(s.url("/login")).form(&[("password", "correct horse")]).send().await.unwrap();
+    let cookie = r.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
+    c.get(s.url("/system/ai")).header("cookie", &cookie).send().await.unwrap().text().await.unwrap()
+}
+
+#[tokio::test]
+async fn a_known_word_is_written_down() {
+    let (s, mut ws, _) = talk("Go to <Rome>.", "unused", 10).await;
+    next(&mut ws).await;
+    assert_eq!(talked(&s), [("heard \"Go to <Rome>.\"".into(), "\"place\", rome (known word)".into())]);
+    let page = ai_page(&s).await;
+    assert!(page.contains("Go to &lt;Rome&gt;.") && !page.contains("<Rome>"), "shown, and escaped");
+}
+
+#[tokio::test]
+async fn the_ai_and_what_came_of_it_are_written_down() {
+    let (s, mut ws, _) = talk("I am starving.", r#"{"cmd":"feed","say":"yum, thanks!"}"#, 10).await;
+    next(&mut ws).await;
+    let log = talked(&s);
+    assert_eq!(log.len(), 2, "{log:?}");
+    assert!(log[0].0.contains("Your human said to you") && log[0].1.contains(r#""cmd":"feed""#), "{log:?}");
+    assert_eq!(log[1], ("heard \"I am starving.\"".into(), "\"yum, thanks!\", feed (AI)".into()));
+}
+
+#[tokio::test]
+async fn the_log_keeps_the_last_hundred() {
+    let s = start().await;
+    let _ws = stick(&s).await;
+    let home = s.app.home(s.app.homes().unwrap()[0].id).unwrap();
+    for i in 0..105 {
+        home.talked(&format!("{i}"), &"x".repeat(900));
+    }
+    let log = home.talk_lines().unwrap();
+    assert_eq!((log.len(), log[0].1.as_str(), log[99].1.as_str()), (100, "5", "104"));
+    assert_eq!(log[0].2.chars().count(), 400, "long replies are cut");
+}

@@ -83,7 +83,9 @@ Not confirmed on the device: tilt direction, sound.
 - S5.7 Brain gone, wrong token, garbage or a 1 MB message: the pet plays on.
 - S5.8 On USB it stays connected. On battery it connects when picked up, for 20 s at most.
 - S5.9 On USB, mail, a visit or his return lights the screen for 20 s, as if picked up. Never at his bedtime, nor in the first hour of a nap.
-- S5.10 Voice: a short A listens, A again or 5 s sends. The sound goes to the Hub, which gets the text from the endpoint set on its Speech page and matches English command words. Words that match none go to the brain if it is on and under its limit; it may pick only a command from the list (no StackChan) and a reply of 16 characters. The pet shows what was done or replied, or what was heard with a "?". Speech off or down: he says so.
+- S5.10 Voice: a short A listens, A again or 5 s sends. The sound goes to the Hub, which gets the text from the endpoint set on its Speech page and matches English command words. Words that match none go to the brain if it is on and under its limit; it may pick only a command from the list (no StackChan) and a reply of 16 characters. The pet shows what was done or replied, or what was heard with a "?". Speech off or down: he says so. "guitar", "tune", "song", "sing" or "music" has him drop what he does and play (S4.11), heard however long ago a button was pressed; too small, stuffed or worn out, he says so.
+- S5.11 The AI page lists the last 100 lines of each stick: what was heard and done, and each prompt and reply of the model, cut at 400 characters. Never sound or keys.
+- S5.12 One shake, bump or disliked food does not make him cross: it takes several in a few minutes.
 
 Known: the brain refuses a message while the stick is offline, it does not queue. AgentChan ignores event frames today; until it learns them, moments are sent and nothing reacts.
 

@@ -170,6 +170,13 @@ pub fn remember(app: &App, home_id: i64, line: &str) -> Res<()> {
     home.set("ai_memory", Some(&serde_json::to_string(&mem)?))
 }
 
+/// Writes down what the model was asked and what it answered.
+fn note(app: &App, home_id: i64, prompt: &str, reply: &str) {
+    if let Ok(home) = app.home(home_id) {
+        home.talked(prompt, reply);
+    }
+}
+
 /// Ask the configured Director model for a single fixed-list reaction.
 /// Returns Ok(None) when AI is off (SV6) or at daily limit (SV8, SV20).
 pub async fn ask(app: &App, home_id: i64, event: &str) -> Res<Option<Directive>> {
@@ -219,6 +226,7 @@ pub async fn ask(app: &App, home_id: i64, event: &str) -> Res<Option<Directive>>
         .or_else(|| body["choices"][0]["message"]["content"].as_str())
         .or_else(|| body["text"].as_str())
         .unwrap_or("");
+    note(app, home_id, &prompt, text);
     let Some(dir) = parse_directive(text) else {
         return Ok(None);
     };
@@ -265,6 +273,7 @@ pub async fn postcard_text(app: &App, home_id: i64, place: &str) -> Res<Option<S
         .or_else(|| body["choices"][0]["message"]["content"].as_str())
         .or_else(|| body["text"].as_str())
         .unwrap_or("");
+    note(app, home_id, &prompt, raw);
     let clean: String = raw.chars().filter(|c| c.is_ascii() && !c.is_control() && *c != '"').take(48).collect::<String>().trim().into();
     if clean.is_empty() {
         return Ok(None);
@@ -308,6 +317,7 @@ pub(crate) async fn ask_text(app: &App, home_id: i64, prompt: &str, max_tokens: 
         .or_else(|| body["choices"][0]["message"]["content"].as_str())
         .or_else(|| body["text"].as_str())
         .unwrap_or("");
+    note(app, home_id, prompt, raw);
     let clean: String = raw.chars().filter(|c| !c.is_control()).take(max_chars).collect::<String>().trim().into();
     if clean.is_empty() { Ok(None) } else { Ok(Some(clean)) }
 }

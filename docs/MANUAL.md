@@ -116,7 +116,7 @@ While a menu is open, the name of the picked item shows at the bottom of the scr
 | Move | What happens |
 |---|---|
 | Tilt | He slides |
-| Shake | He gets dizzy |
+| Shake | He gets dizzy. Again and again, and he is cross |
 | Turn it face down | Quiet, screen off |
 | Flick, when fishing | Casts and pulls |
 | Clap, blow, play music | He answers |
@@ -133,6 +133,7 @@ Tap A, say one thing in English, tap A again. Five seconds at most. Or hold A an
 | feed, eat, food, apple, hungry | Eats |
 | dance | Dances |
 | play, ball | Plays ball |
+| guitar, tune, song, sing, music | Plays a tune on the guitar: yours, if you sent one. Heard if sound is on |
 | Paris, Rome, Pisa | Flies there |
 | cave, explore | Goes exploring |
 | pet, love, cuddle, hug, good | Is petted |
@@ -140,6 +141,8 @@ Tap A, say one thing in English, tap A again. Five seconds at most. Or hold A an
 | friend | Calls StackChan |
 
 He shows what he did. These words work at once and cost nothing.
+
+The guitar waits until he is a pupil, about 20 days old, and until he is neither stuffed nor worn out.
 
 **Other words** go to the AI, if you turned it on (see AI). It may pick one of the things above (not StackChan) and answer in up to 16 characters. Your words, as text, go to that provider; the sound does not. Each is one small call within your daily limits, and a paid service charges you.
 
@@ -197,7 +200,7 @@ He tells you with his face and a bubble. There are no bars on the stick.
 | Hungry | He has not eaten | Food |
 | Tired | He has been up long | Pat him: he goes to bed |
 | Bored | Nothing to do | Play |
-| Cross | Shaken, bumped, or food he hates | A pat, or time. He will not play |
+| Cross | Shaken or bumped over and over, or food he hates | A pat, or time. He will not play |
 | Lonely | Too long without you | Pat, play, feed |
 | Sad | Left lonely or starving so long that he loves you less | The same, many times. Favourites count more |
 
@@ -225,6 +228,8 @@ Both are on at first. Change them on the stick's setup page or on his Settings p
 **Maker.** Ask for new clothes, a toy, furniture, a place or a surprise, and pick one of three. It works without AI. With it, the surprise is invented for him.
 
 **AI.** It writes up his life and adds moments to the Life tab, invents the Maker's surprise, and answers spoken words he does not know. Off until you turn it on, under Settings, AI & voice: Anthropic, or an OpenAI-style address such as a local model. Set a daily limit for each pet and for all. A paid service charges you.
+
+**What was said.** The same page lists the last 100 lines of each pet: what was heard, what he was told to do, what the AI was asked and what it answered. Text only. It stays on your Hub, backups included.
 
 **His look.** All pets start the same. When he grows he picks his own colours, banner and motto, from what he likes to do. On his settings you can pick a look, or hand the choice back.
 

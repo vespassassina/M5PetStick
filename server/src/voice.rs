@@ -114,10 +114,11 @@ fn wav(pcm: &[i16]) -> Vec<u8> {
 
 /// (command, its number, the words that mean it). The first that matches wins,
 /// so "good night" is sleep before "good" is a pat.
-const WORDS: [(&str, u64, &[&str]); 11] = [
+const WORDS: [(&str, u64, &[&str]); 12] = [
     ("sleep", 0, &["sleep", "nap", "bed", "night"]),
     ("feed", 0, &["feed", "eat", "food", "apple", "hungry"]),
     ("dance", 0, &["dance", "dancing"]),
+    ("guitar", 0, &["guitar", "tune", "song", "sing", "music"]),
     ("play", 0, &["play", "ball"]),
     ("place", 0, &["paris"]),
     ("place", 1, &["rome"]),
@@ -165,11 +166,12 @@ fn puzzled(text: &str) -> Vec<String> {
 }
 
 /// What the brain may pick, by name: the word list's commands, no others.
-const PICKS: [(&str, &str, u64); 9] = [
+const PICKS: [(&str, &str, u64); 10] = [
     ("feed", "feed", 0),
     ("sleep", "sleep", 0),
     ("dance", "dance", 0),
     ("play", "play", 0),
+    ("guitar", "guitar", 0),
     ("pet", "pet", 0),
     ("cave", "cave", 0),
     ("paris", "place", 0),
@@ -190,13 +192,25 @@ fn brainy(raw: &str) -> Option<Vec<String>> {
     Some(act((cmd, *arg), if say.is_empty() { name } else { say }))
 }
 
-/// What goes back to the stick for these words. Known words cost nothing.
-async fn answer(app: &App, home: i64, text: &str) -> Vec<String> {
+/// What he is told to do, in a few words, for the log.
+fn told(messages: &[String]) -> String {
+    let each = messages.iter().filter_map(|m| serde_json::from_str::<Value>(m).ok()).map(|v| {
+        let (cmd, arg) = (v["cmd"].as_str().unwrap_or(""), v["arg"].as_u64().unwrap_or(0));
+        if cmd == "say" {
+            return format!("\"{}\"", v["say"].as_str().unwrap_or(""));
+        }
+        PICKS.iter().find(|p| p.1 == cmd && p.2 == arg).map_or(cmd, |p| p.0).to_string()
+    });
+    each.collect::<Vec<_>>().join(", ")
+}
+
+/// What goes back to the stick for these words, and who worked it out. Known words cost nothing.
+async fn answer(app: &App, home: i64, text: &str) -> (Vec<String>, &'static str) {
     if let Some(c) = command(text) {
-        return act(c, c.0);
+        return (act(c, c.0), "known word");
     }
     if words(text).is_empty() {
-        return puzzled(text);
+        return (puzzled(text), "nothing heard");
     }
     let names: Vec<&str> = PICKS.iter().map(|p| p.0).collect();
     let prompt = format!(
@@ -212,7 +226,7 @@ async fn answer(app: &App, home: i64, text: &str) -> Vec<String> {
             None
         }
     }
-    .unwrap_or_else(|| puzzled(text))
+    .map_or_else(|| (puzzled(text), "not understood"), |m| (m, "AI"))
 }
 
 // ---- the endpoint ----
@@ -241,6 +255,11 @@ pub(crate) fn hear(app: &App, id: i64, adpcm: Vec<u8>) {
     agent::tell(&app, id, "pet_voice", 0);
     tokio::spawn(async move {
         let send = |m: String| app.push(id, Push::Send(m));
+        let note = |what: &str, back: &str| {
+            if let Ok(home) = app.home(id) {
+                home.talked(what, back);
+            }
+        };
         let cfg = load(&app).unwrap_or_default();
         if cfg.mode == Mode::Off {
             return send(ctrl("say", 0, "no speech set"));
@@ -249,9 +268,14 @@ pub(crate) fn hear(app: &App, id: i64, adpcm: Vec<u8>) {
             return send(ctrl("say", 0, "busy, again"));
         };
         match transcribe(&cfg, wav(&decode(&adpcm))).await {
-            Ok(text) => answer(&app, id, &text).await.into_iter().for_each(send),
+            Ok(text) => {
+                let (messages, by) = answer(&app, id, &text).await;
+                note(&format!("heard \"{text}\""), &format!("{} ({by})", told(&messages)));
+                messages.into_iter().for_each(send);
+            }
             Err(e) => {
                 eprintln!("home {id}: speech: {e}");
+                note("speech", &format!("no answer: {e}"));
                 send(ctrl("say", 0, "speech is down"));
             }
         }
@@ -327,12 +351,20 @@ mod tests {
             ("Let's play ball!", Some(("play", 0))),
             ("Good night.", Some(("sleep", 0))),
             ("good boy", Some(("pet", 0))),
+            ("Play guitar.", Some(("guitar", 0))), // not the ball
+            ("play a tune for me", Some(("guitar", 0))),
+            ("sing me a song", Some(("guitar", 0))),
             ("Go to Rome.", Some(("place", 1))),
             ("this is a carpet", None), // not "pet"
             ("", None),
         ] {
             assert_eq!(command(said), want, "{said}");
         }
+    }
+
+    #[test]
+    fn the_brain_may_pick_the_guitar() {
+        assert_eq!(brainy(r#"{"cmd":"guitar","say":"la la"}"#), Some(act(("guitar", 0), "la la")));
     }
 
     #[test]

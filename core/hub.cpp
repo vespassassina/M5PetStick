@@ -281,8 +281,8 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     m.len = strlen(text);
     m.kind = HubMsg::Tune;
   } else if (!strcmp(type, "ctrl") && cmd_s[0]) {
-    static const char *const CMDS[] = {"feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha", "sleep"};
-    for (int i = 0; i < 11; i++)
+    static const char *const CMDS[] = {"feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha", "sleep", "guitar"};
+    for (int i = 0; i < 12; i++)
       if (!strcmp(cmd_s, CMDS[i])) { m.ctrl_cmd = uint8_t(i + 1); m.kind = HubMsg::Control; break; }
   } else if (!strcmp(type, "visit") && has_kin) {
     m.kind = HubMsg::Visit;
@@ -307,7 +307,7 @@ void push_to_talk(Game &g, bool active) {
   if (active) { g.front = true; g.sound = Sound::Chat; }
 }
 
-bool apply_ctrl(Game &g, const HubMsg &m) {
+bool apply_ctrl(Game &g, const HubMsg &m, const Song *own) {
   if (m.kind != HubMsg::Control || m.ctrl_cmd == 0) return false;
   if (g.screen != Screen::Island || g.asleep || g.nap) return false;
   switch (m.ctrl_cmd) {
@@ -334,6 +334,11 @@ bool apply_ctrl(Game &g, const HubMsg &m) {
     case 11:  // sleep: a nap ends by itself below 20, so not before
       if (g.energy >= 20) g.nap = true;
       else emote(g, Emote::Question, "not tired");
+      break;
+    case 12:  // guitar
+      if (stage(g) < Pupil) emote(g, Emote::Question, "too small");
+      else if (g.stuffed > 0 || want(g) == Want::Rest) emote(g, Emote::Sweat, "too tired");
+      else strike_up(g, own);
       break;
     default: return false;
   }

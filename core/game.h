@@ -288,6 +288,7 @@ void update(Game &g, const Input &in, float dt);
 void elapse(Game &g, float seconds, int hour);   // time passed unwatched; hour = now. Wants stop after 48 h, his age does not
 void welcome(Game &g, float away, int hour);     // you are back after this many seconds
 Want want(const Game &g);
+void strike_up(Game &g, const Song *own);  // asked for a tune: he drops what he is at. own: yours
 Build build(const Game &g);
 bool asking(const Game &g);                      // at sea: which way?
 bool yawning(const Game &g, const Input &in);

@@ -150,6 +150,13 @@ Suggested order: 28, 29, 30, 31, 32, 33.
   - [x] Flash the stick (2027-01-01)
   - [x] Deploy to the Hub (2027-01-01)
 
+- [ ] **Sprint 41: guitar by voice, patience, AI log.**
+  - [x] "play guitar" plays a tune
+  - [x] Harder to make cross
+  - [x] What was said, on the AI page
+  - [ ] Flash the stick
+  - [ ] Deploy to the Hub
+
 ## Later
 
 - A slow AI answer holds a speech slot, so another stick may hear "busy, again". Free the slot before asking.

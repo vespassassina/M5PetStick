@@ -142,8 +142,10 @@ static void moods() {  // he needs his human
   g = island(); g.lonely = 80; CHECK(feeling(g) == Feeling::Lonely); auto sad = pic(g); Game fine = g; fine.lonely = 0; CHECK(sad != pic(fine));
   bool told = false; for (int k = 0; k < 300; k++) { g.sound = Sound::None; run(g, {}, .1f); told |= g.emote == Emote::Tear; } CHECK(told);  // and he says so
   g = island(); g.lonely = 50; use(g, Tool::Ball); CHECK(g.lonely < 50);
-  // shaken he is cross: no games until a pat
-  g = island(); Input shake; shake.shake = true; run(g, shake, .1f); CHECK(feeling(g) == Feeling::Angry && g.bond < 60);
+  // one shake or two and he does not mind; keep at it and he is cross: no games until a pat
+  g = island(); Input shake; shake.shake = true;
+  for (int k = 0; k < 3; k++) { run(g, shake, .1f); run(g, {}, 4); CHECK(feeling(g) != Feeling::Angry); }
+  run(g, shake, .1f); CHECK(feeling(g) == Feeling::Angry && g.bond < 60);
   run(g, {}, 4); use(g, Tool::Ball); CHECK(!g.ball.on && g.refuse > 0); run(g, {}, 3); use(g, Tool::Hand); CHECK(feeling(g) != Feeling::Angry);
   g = island(); g.temper = 70; run(g, {}, 20 * 60); CHECK(feeling(g) != Feeling::Angry);  // or time
   // tired: a pat tucks him in
@@ -2393,6 +2395,17 @@ static void daily_activities_24() {  // 72 mundane, common, fun & uncommon activ
   const char *c_bad = R"({"type":"ctrl","cmd":"wipe","arg":0,"say":""})";
   CHECK(!read_hub(c_bad, strlen(c_bad), m));
 }
+static void asked_for_a_tune() {  // "play guitar", heard by the Hub
+  const char *c = R"({"type":"ctrl","cmd":"guitar","arg":0,"say":""})";
+  HubMsg m; CHECK(read_hub(c, strlen(c), m) && m.kind == HubMsg::Control);
+  Game g = island(); g.life = 20 * 86400;
+  CHECK(apply_ctrl(g, m) && g.strum && g.hobby == Hobby::Guitar && g.hobby_t > 0 && g.song == &free_tune(0));
+  static Song mine; CHECK(read_song("x:d=4,o=5,b=100:c,d,e", mine));
+  g = island(); g.life = 20 * 86400; CHECK(apply_ctrl(g, m, &mine) && g.song == &mine);  // the tune you gave him
+  g.strum = false; CHECK(apply_ctrl(g, m, &mine) && !g.strum);  // already playing: no restart
+  g = island(); g.life = 4 * 86400; CHECK(apply_ctrl(g, m) && !g.strum && !strcmp(g.says, "too small"));  // says why
+  g = island(); g.life = 20 * 86400; g.energy = 90; CHECK(apply_ctrl(g, m) && !g.strum && !strcmp(g.says, "too tired"));
+}
 static void growth_rate_and_rng() {  // 1 human day = 3 pet months (4 human days = 1 pet year) + RNG seed mixing
   Game g = island();
   g.life = 1 * 86400; CHECK(pet_months(g) == 3.f && stage(g) == Baby);
@@ -2866,6 +2879,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep(); asked_for_a_tune();
   puts("all tests passed");
 }

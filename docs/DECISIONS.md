@@ -1,5 +1,13 @@
 # Decisions
 
+- 2027-01-01: The Hub writes down AI and voice talk, the last 100 lines of each
+  stick, on the AI page. To see what he made of your words. Text only, never
+  sound or keys.
+- 2027-01-01: One shake no longer makes him cross; it takes about four in a few
+  minutes. Shaking is play as often as it is rough.
+- 2027-01-01: "guitar" and friends have him play. "play guitar" used to throw
+  the ball, on the word "play". A tune you ask for is heard even if no button
+  was pressed lately.
 - 2027-01-01: Spoken words that match no command go to the brain, when it is on.
   Known words stay local: instant and free. The brain may only pick from a
   fixed list and reply in 16 characters, so a strange answer does no harm. It

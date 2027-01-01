@@ -215,9 +215,41 @@ fn agent_card(app: &App) -> String {
     card("AgentChan", "Optional, for memory, push-to-talk and control. In AgentChan open Pairing, then copy its address and 8-character code here.", &pair)
 }
 
+/// What was heard and what the AI was asked, every stick together, newest first.
+fn talk_card(app: &App) -> String {
+    let mut lines = Vec::new();
+    let homes = app.homes().unwrap_or_default();
+    for h in &homes {
+        let said = app.home(h.id).and_then(|home| home.talk_lines()).unwrap_or_default();
+        lines.extend(said.into_iter().map(|l| (l, h.slug.as_str())));
+    }
+    lines.sort_by_key(|((at, _, _), _)| *at);
+    let rows: String = lines
+        .iter()
+        .rev()
+        .take(100)
+        .map(|((at, what, back), slug)| {
+            let who = if homes.len() > 1 { format!("<td>{}</td>", esc(slug)) } else { String::new() };
+            let short: String = what.chars().take(60).collect();
+            let more = if short.len() < what.len() { "…" } else { "" };
+            format!(r#"<tr><td class="whole">{}</td>{who}<td title="{}">{}{more}</td><td>{}</td></tr>"#, when(app, *at), esc(what), esc(&short), esc(back))
+        })
+        .collect();
+    if rows.is_empty() {
+        return String::new();
+    }
+    format!(r#"<details class="card" open><summary>What was said</summary><div class="scroll tall"><table class="table">{rows}</table></div></details>"#)
+}
+
 /// The three minds the pets can borrow, on one page. Each form says its own answer on top.
 pub(crate) fn ai_page(app: &App, said: &str) -> Html<String> {
-    let body = format!(r#"{said}<div class="sys-grid">{}{}{}</div>"#, crate::director::section(app), crate::voice::section(app), agent_card(app));
+    let body = format!(
+        r#"{said}<div class="sys-grid">{}{}{}</div>{}"#,
+        crate::director::section(app),
+        crate::voice::section(app),
+        agent_card(app),
+        talk_card(app)
+    );
     shared("ai", &body)
 }
 
