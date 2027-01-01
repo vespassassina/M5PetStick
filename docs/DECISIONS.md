@@ -1,5 +1,13 @@
 # Decisions
 
+- 2027-01-01: Local `rtttl/` folder library & live `rtttl.com` search in Hub:
+  gitignored `rtttl/` so copyrighted pop melodies stay local, added `tune::folder()`,
+  `tune::library()`, `tune::save_to_folder()`, and `tune::search_online()` in
+  `server/src/tune.rs` (normalizing `,64` → `,32` and truncating cleanly at a
+  note boundary to `<= 511` bytes). Added Local Library + live `rtttl.com`
+  search and 1-click "Save & Teach" to `/h/{slug}?tab=settings`
+  (`GET /h/{slug}/tunes/search`, `POST /h/{slug}/tunes/pick`).
+
 - 2027-01-01: No tune pack: the owner did not like any of them on a guitar.
   The Hub sends only what is pasted or loaded, and `tunes/` is gone. This
   supersedes both tune entries below; **Test** stays.

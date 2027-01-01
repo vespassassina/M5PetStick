@@ -11,3 +11,4 @@ server/target/
 scripts/deploy.env
 server/data/
 server/backups/
+rtttl/
