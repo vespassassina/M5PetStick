@@ -67,6 +67,9 @@ fn waiting(app: &App, id: i64, turn: &mut Turn, out: &mut Vec<Value>) -> Res<()>
         m.as_object_mut().map(|o| o.remove("at"));
         out.push(m);
     }
+    if let Some(tune) = home.get("tune")? {
+        out.push(json!({ "type": "tune", "tune": tune }));
+    }
     if home.get("come")?.is_some() {
         out.push(json!({ "type": "come" }));
         home.set("come", None)?;
@@ -171,6 +174,7 @@ fn heard(app: &App, id: i64, turn: &mut Turn, m: &Value) -> Res<Vec<Value>> {
             }
         }
         "was_set" => home.set("set", None)?,
+        "tuned" => home.set("tune", None)?,
         "ack" => agent::ack(app, id, &word(&m["id"], 48)),
         "talk" => agent::talk(app, id, &word(&m["state"], 16), &word(&m["text"], 200)),
         _ => {}

@@ -395,12 +395,12 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
         "social" => crate::social::tab_html(app, h)?,
         "maker" => crate::maker::tab_html(app, h)?,
         "settings" => {
-            let waiting = if home.get("set")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
+            let waiting = if home.get("set")?.is_some() || home.get("tune")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
             let cur_name = home.pet()?.map(|p| p.name).unwrap_or_else(|| h.slug.clone());
             format!(
                 r#"{waiting}<form method="post" action="{base}/rename" class="form card">{}{}</form>
 <form method="post" action="{base}/settings" class="form">{}{}{}{}{}{}{}</form>
-<form method="post" action="{base}/flags" class="form card">{}{}{}</form>"#,
+<form method="post" action="{base}/flags" class="form card">{}{}{}</form>{}"#,
                 field("Pet name", "name", "text", &format!(r#"required maxlength="24" value="{}""#, esc(&cur_name))),
                 button("Rename", "primary"),
                 choice("Brightness", "bright", number("bright", 2), &[(1, "Low"), (2, "Middle"), (3, "High")]),
@@ -413,6 +413,7 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
                 choice("On the Hub", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
                 choice("Gets the agent's messages", "claude", h.claude as i64, &[(1, "Yes"), (0, "No")]),
                 button("Keep", "secondary"),
+                tune_cards(&base),
             )
         }
         "stick" => {
@@ -502,6 +503,18 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
     })
 }
 
+/// His guitar: one from the pack, or your own as ringtone text, typed or from a file.
+fn tune_cards(base: &str) -> String {
+    let picks: String = crate::tune::PACK.iter().map(|(name, _)| format!("<option>{name}</option>")).collect();
+    format!(
+        r#"<form method="post" action="{base}/tune" class="form card"><label class="field"><span class="label">Tune for his guitar</span><select class="input" name="pick">{picks}</select></label>{}</form>
+<form method="post" action="{base}/tune" class="form card"><label class="field" title="Ringtone text (RTTTL), 1 to 90 s, at most 511 characters"><span class="label">Your own</span><textarea class="input" name="tune" rows="4" spellcheck="false" required placeholder="name:d=4,o=5,b=120:c,e,g"></textarea></label><input class="input" type="file" accept=".rtttl,.txt" aria-label="Ringtone file" onchange="this.files[0]?.text().then(t=>this.form.tune.value=t)">{}</form>{}"#,
+        button("Teach him", "primary"),
+        button("Teach him", "primary"),
+        form(&format!("{base}/tune"), &(hidden("forget", "1") + &button("Forget yours", "secondary"))),
+    )
+}
+
 pub(crate) fn home_page(app: &App, h: &HomeRow, tab: &str, find: &str, above: &str) -> Response {
     let base = format!("/h/{}", h.slug);
     let body = app.home(h.id).and_then(|home| home_tab(app, h, &home, tab, find));
@@ -587,6 +600,17 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
                 app.set_flags(h.id, num("hidden") == Some(1), num("claude") == Some(1))?;
                 back("settings")
             }
+            "tune" => {
+                let pick = get("pick");
+                let text = if num("forget") == Some(1) {
+                    String::new()
+                } else {
+                    let pasted = crate::tune::PACK.iter().find(|(name, _)| *name == pick).map_or_else(|| get("tune"), |(_, t)| t);
+                    crate::tune::clean(pasted).ok_or("That is not a ringtone he can play. It looks like name:d=4,o=5,b=120:c,e,g and lasts 1 to 90 s.")?
+                };
+                app.change_tune(h.id, &text)?;
+                back("settings")
+            }
             "restore" => {
                 app.restore(h.id, num("save").ok_or("which save?")?)?;
                 app.log(&format!("{slug}: a save is to be put back"));
@@ -625,6 +649,6 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
     }
     match done {
         Ok(to) => Redirect::to(&to).into_response(),
-        Err(e) => home_page(&app, &h, "pets", "", &alert("danger", &e.to_string())),
+        Err(e) => home_page(&app, &h, if action == "tune" { "settings" } else { "pets" }, "", &alert("danger", &e.to_string())),
     }
 }

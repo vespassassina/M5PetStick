@@ -384,6 +384,13 @@ impl App {
         Ok(())
     }
 
+    /// A ringtone for his guitar, "" to forget it. It waits for him like a setting.
+    pub fn change_tune(&self, id: i64, text: &str) -> Res<()> {
+        self.home(id)?.set("tune", Some(text))?;
+        self.push(id, Push::Look);
+        Ok(())
+    }
+
     // ---- all of it, as one file ----
 
     /// Every database and picture. The disk can be lost and this puts it all back.
