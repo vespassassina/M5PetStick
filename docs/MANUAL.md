@@ -225,6 +225,7 @@ Both are on at first. Change them on the stick's setup page or on his Settings p
 |---|---|
 | Front | All your pets, this manual, Settings |
 | His page | Tabs: Diary, Photos, Life, Tree. The ? lists what he knows |
+| His website | A home page he arranges to his own taste, with his art, photos, film, song and diary. Redecorate it from his settings |
 | His settings (the cog on his page) | General: name, look, visibility, screen, sound, weather, town, Claude, bad moods, menu names. Then Music, Messages, Maker, Stick & backup |
 | His Life tab | How he is now, loneliness and love for you included. Days on the Hub, moments this week, pictures, places. Graphs of the last 14 days |
 | Settings (on the front) | General: password, your birthday, public link, new sticks. AI & voice, Channels, Server |

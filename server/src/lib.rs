@@ -6,6 +6,7 @@ pub mod director;
 pub mod discover;
 pub mod guide;
 pub mod life;
+mod site;
 mod look;
 mod manual;
 pub mod maker;
@@ -44,7 +45,8 @@ pub fn router(app: App) -> Router {
         .route("/p/{slug}/life", get(life::page))
         .route("/p/{slug}/cards", get(cards::page))
         .route("/p/{slug}/card/{file}", get(cards::svg))
-        .route("/p/{slug}/site", get(life::site))
+        .route("/p/{slug}/site", get(site::page))
+        .route("/p/{slug}/site/redo", post(site::redo))
         .route("/p/{slug}/life/ai", post(life::ai_act))
         .route("/p/{slug}/show", get(pages::show))
         .route("/p/{slug}/pic/{file}", get(pages::picture))

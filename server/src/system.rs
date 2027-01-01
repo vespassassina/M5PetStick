@@ -451,7 +451,7 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
                 r#"{}<div class="sys-grid">{}{}{}{}{}</div>"#,
                 waiting(&["set"])?,
                 card("Pet", "", &rename),
-                card("Look", "Colours for his pages. He picks his own as he grows, with a banner and a motto.", &crate::look::picker(app, h)),
+                card("Look", "Colours for his pages. He picks his own as he grows, with a banner and a motto.", &(crate::look::picker(app, h) + &format!(r#"<form method="post" action="/p/{}/site/redo" class="row"><button class="btn btn-secondary" title="He puts his home page together afresh">Redecorate his website</button></form>"#, h.slug))),
                 card("On the stick", "Sent to him when his stick is next online.", &settings),
                 card("On the Hub", "", &hub),
                 card("Put aside", "He leaves the front page and keeps everything. Only a pet put aside can be deleted.", &leave),

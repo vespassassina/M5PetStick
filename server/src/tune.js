@@ -3,11 +3,11 @@ document.querySelectorAll('[data-tune-form]').forEach(form => {
   const test = form.querySelector('[data-test]'), file = form.querySelector('[type=file]');
   let audio;
   const stop = () => { audio?.close(); audio = null; test.classList.remove('playing'); test.title = 'Hear it'; };
-  file.addEventListener('change', () => file.files[0]?.text().then(t => form.tune.value = t));
+  file?.addEventListener('change', () => file.files[0]?.text().then(t => form.tune.value = t));
   test.addEventListener('click', () => {
     if (audio) return stop();
     const text = form.tune.value.toLowerCase().split(':');
-    if (text.length < 3) return form.tune.reportValidity();
+    if (text.length < 3) return form.tune.reportValidity?.();
     const head = Object.fromEntries(text[1].replace(/\s/g, '').split(',').map(p => p.split('=')));
     audio = new AudioContext();
     const out = audio.createGain(), osc = audio.createOscillator();

@@ -124,6 +124,15 @@ Known: the brain refuses a message while the stick is offline, it does not queue
 - S7.11 The bottom menu has two levels: Home, Play, Friends, Travel, Town, then their things. The bottom button moves, the front one goes in or does it, an arrow goes back. Left for 3 s it closes and does nothing. At sea or on a trip: only the house.
 - S7.10 Beside his pages on the Hub: every menu and what each thing is. Of the bottom row, only what this pet has grown into.
 
+## His website (`/p/<pet>/site`)
+
+- S10.1 His own home page, shown to whoever may see his pages. He arranges it from his number and what he likes best: one of six layouts, eight themes, patterns, frames, stickers and a greeting. It stays the same between visits.
+- S10.2 It holds what is his: about, pixel art, his shown photos, a film of him, his song, what he likes, his diary. A hidden photo never shows. More of it the older he is.
+- S10.3 Pictures, film and song are made by the Hub. Nothing is loaded from outside.
+- S10.4 For who asks for less motion nothing moves until they press Play, and no sound plays unasked.
+- S10.5 Only the owner can have him redecorate (his Settings, General).
+- S10.6 The page counts its visits.
+
 ## Later, each needs its own yes
 - It hears you: blow and clap, screen lit only, sound never stored or sent.
 - Visits between two sticks. Needs a second stick.
