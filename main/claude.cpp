@@ -296,6 +296,13 @@ bool claude_start(int battery, bool usb) {
   ble_store_config_init();
   store = ble_hs_cfg.store_write_cb;
   ble_hs_cfg.store_write_cb = keep;
+  // it aborts the stick when its stack does not fit, so look first
+  if (heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE + 512) {
+    ESP_LOGE(TAG, "no room for Bluetooth");
+    nimble_port_deinit();
+    free(reader.buf);
+    return false;
+  }
   nimble_port_freertos_init(host);
   ESP_LOGI(TAG, "%s, %u bytes free", name, unsigned(esp_get_free_heap_size()));
   return on = true;

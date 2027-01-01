@@ -53,7 +53,8 @@ static int64_t sky_at = -24 * 3600 * SEC, try_at = -24 * 3600 * SEC, fresh_at = 
 // ---- polaroids
 
 static void take(uint16_t *fb) {  // a white flash, then the moment as it is
-  static uint16_t small[THUMB_W * THUMB_H];
+  // over 1 KB, malloc takes from PSRAM: internal RAM is for Bluetooth and Wi-Fi
+  static uint16_t *const small = (uint16_t *)malloc(THUMB_W * THUMB_H * sizeof(uint16_t));
   const Snap who = g.shot;
   g.shot = Snap::None;
   std::fill(fb, fb + W * H, 0xffff);
@@ -65,7 +66,7 @@ static void take(uint16_t *fb) {  // a white flash, then the moment as it is
   s.who = uint8_t(who);
   s.kin = g.species;
   if (!roll_put(fb, s)) { if (who == Snap::You) g.sound = Sound::No; return; }
-  thumb(fb, small);
+  if (small) thumb(fb, small);
   in.thumb = small;
   g.print_t = PRINT;
 }

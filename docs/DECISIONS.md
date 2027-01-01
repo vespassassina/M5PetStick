@@ -1,5 +1,9 @@
 # Decisions
 
+- 2027-01-01: Big buffers live in PSRAM. Static arrays had left 1.3 KB of
+  internal RAM, so starting Bluetooth on USB aborted the stick in a loop. Over
+  1 KB, use `malloc` once, not a static array. Bluetooth now checks for room
+  and gives up instead of aborting. 22 KB of static DRAM is free.
 - 2027-01-01: The Hub is grouped by who a setting belongs to. A pet's page has
   four tabs (Diary, Photos, Life, Tree) and a cog with six groups. The Hub's
   Settings has four: General, AI & voice, Channels, Server. The Homes tab

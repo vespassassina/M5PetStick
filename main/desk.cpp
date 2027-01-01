@@ -50,7 +50,9 @@ static bool send(esp_transport_handle_t ws, char *text, int len, bool binary = f
 
 // Only the start of a message is kept, however long it is: it holds more than fits on the stick.
 static Ended talk(esp_transport_handle_t ws, const Line &l) {
-  static char buf[4096 + 512];  // the end is a bin
+  constexpr int SIZE = 4096 + 512;  // the end is a bin
+  static char *const buf = (char *)malloc(SIZE);  // PSRAM
+  if (!buf) return Ended::Cut;
   constexpr int KEEP = 4096;
   static Mail m;
   constexpr int64_t QUIET = 70 * 1000000LL;  // the brain pings every 25 s
@@ -70,7 +72,7 @@ static Ended talk(esp_transport_handle_t ws, const Line &l) {
     if (ready < 0 || esp_timer_get_time() - heard > QUIET) return Ended::Cut;
     if (!ready) continue;
     const bool full = have >= KEEP;
-    const int n = esp_transport_read(ws, full ? buf + KEEP : buf + have, full ? int(sizeof buf) - KEEP : KEEP - have, 2000);
+    const int n = esp_transport_read(ws, full ? buf + KEEP : buf + have, full ? SIZE - KEEP : KEEP - have, 2000);
     if (n < 0) return Ended::Cut;
     if (!n) continue;  // the socket's own business
     heard = esp_timer_get_time();

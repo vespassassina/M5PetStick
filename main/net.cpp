@@ -122,18 +122,20 @@ static esp_err_t on_settings(httpd_req_t *r) {
 static esp_err_t on_photos(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
   static Shot all[SHOTS];  // one server task
-  static char out[SHOTS * 64 + 8];
+  constexpr size_t SIZE = SHOTS * 64 + 8;
+  static char *const out = (char *)malloc(SIZE);  // PSRAM
+  if (!out) return refuse(r, "500 Internal Server Error");
   const int n = roll_list(all);
-  size_t at = snprintf(out, sizeof out, "[");
+  size_t at = snprintf(out, SIZE, "[");
   for (int k = 0; k < n; k++) {
     const int i = shot_nth(all, n, k);
     if (i < 0) break;
     const Shot &s = all[i];
-    at += snprintf(out + at, sizeof out - at, "%s{\"n\":%d,\"him\":%d,\"t\":\"", k ? "," : "", i, s.who == uint8_t(Snap::Him));
-    if (s.year) at += snprintf(out + at, sizeof out - at, "%04u-%02u-%02u %02u:%02u", s.year % 10000u, s.month % 100u, s.day % 100u, s.hour % 100u, s.minute % 100u);
-    at += snprintf(out + at, sizeof out - at, "\"}");
+    at += snprintf(out + at, SIZE - at, "%s{\"n\":%d,\"him\":%d,\"t\":\"", k ? "," : "", i, s.who == uint8_t(Snap::Him));
+    if (s.year) at += snprintf(out + at, SIZE - at, "%04u-%02u-%02u %02u:%02u", s.year % 10000u, s.month % 100u, s.day % 100u, s.hour % 100u, s.minute % 100u);
+    at += snprintf(out + at, SIZE - at, "\"}");
   }
-  snprintf(out + at, sizeof out - at, "]");
+  snprintf(out + at, SIZE - at, "]");
   return json(r, out);
 }
 static esp_err_t on_photo(httpd_req_t *r) {  // /photo?n=slot: the pixels, RGB565, low byte first
@@ -174,8 +176,11 @@ static void order(Do what, int code = 0) {
 static esp_err_t on_save(httpd_req_t *r) {
   if (!guest(r)) return refuse(r, "403 Forbidden");
   if (step == Step::Busy) return refuse(r, "409 Conflict");
-  static char body[1024 + 3 * TUNE_TEXT], song[TUNE_TEXT];  // one server task
-  if (r->content_len == 0 || r->content_len > sizeof body) return refuse(r, "413 Content Too Large");
+  constexpr size_t SIZE = 1024 + 3 * TUNE_TEXT;
+  static char *const body = (char *)malloc(SIZE);  // PSRAM
+  static char song[TUNE_TEXT];  // one server task
+  if (!body) return refuse(r, "500 Internal Server Error");
+  if (r->content_len == 0 || r->content_len > SIZE) return refuse(r, "413 Content Too Large");
   for (size_t got = 0; got < r->content_len;) {
     const int n = httpd_req_recv(r, body + got, r->content_len - got);
     if (n <= 0) return ESP_FAIL;
@@ -377,12 +382,14 @@ static Step fetch(Settings &s, News &n, int city = -1) {
     if (esp_netif_sntp_sync_wait(pdMS_TO_TICKS(8000)) == ESP_OK) n.time = true;
     esp_netif_sntp_deinit();
   }
-  static char body[3072];  // only this task
+  constexpr size_t SIZE = 3072;
+  static char *const body = (char *)malloc(SIZE);  // PSRAM; only this task
+  if (!body) return Step::Sky;
   if (city >= 0 && !stopped()) {  // where he is, home place or not
     float lat, lon;
     city_where(city, lat, lon);
     Report r;
-    if (forecast(lat, lon, body, sizeof body, r)) { n.city = city; n.there = r; }
+    if (forecast(lat, lon, body, SIZE, r)) { n.city = city; n.there = r; }
   }
   if (!s.place[0]) return n.time ? Step::Ok : Step::Sky;
   if (stopped()) return Step::Sky;
@@ -391,12 +398,12 @@ static Step fetch(Settings &s, News &n, int city = -1) {
     char url[384], name[3 * 64 + 1];
     if (!url_text(s.place, name, sizeof name)) return Step::Place;
     snprintf(url, sizeof url, "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=%s", name);
-    if (!get(url, body, sizeof body, true)) return Step::Sky;  // Lyon has 4 KB of postcodes, after what we need
+    if (!get(url, body, SIZE, true)) return Step::Sky;  // Lyon has 4 KB of postcodes, after what we need
     if (!parse_place(body, s)) return Step::Place;
   }
   if (stopped()) return Step::Sky;
   Report r;
-  if (!forecast(s.lat, s.lon, body, sizeof body, r)) return Step::Sky;
+  if (!forecast(s.lat, s.lon, body, SIZE, r)) return Step::Sky;
   s.rise = int16_t(r.rise);
   s.set = int16_t(r.set);
   if (time(nullptr) > 1767225600) s.shift = zone_shift(time(nullptr), r.offset);
