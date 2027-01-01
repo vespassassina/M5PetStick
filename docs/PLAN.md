@@ -143,12 +143,12 @@ Suggested order: 28, 29, 30, 31, 32, 33.
   - [x] Deploy to the Hub (v2.3.0, 2027-01-01)
 
 - [x] **Sprint 39: moods and a fuller Life page.** Moods you can mend, hidden loneliness and love for you, item names in the menu, two switches, graphs on the Life page.
-  - [ ] Flash the stick (v2.4.0)
+  - [x] Flash the stick (v2.4.0, with Sprint 40, 2027-01-01)
   - [x] Deploy to the Hub (v2.4.0, 2027-01-01)
 
 - [x] **Sprint 40: two-level menu, words to the brain.** Five groups under the bottom button; unknown spoken words go to the brain.
-  - [ ] Flash the stick
-  - [ ] Deploy to the Hub
+  - [x] Flash the stick (2027-01-01)
+  - [x] Deploy to the Hub (2027-01-01)
 
 ## Later
 
