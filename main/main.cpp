@@ -513,7 +513,8 @@ extern "C" void app_main() {
   Rest rest;
   bool dark = false, unlit = true, swallow = true, was_c = false;
   int64_t c_at = 0;  // when the bottom button went down
-  int64_t dark_since = 0, idle_max = S.sleep * SEC;
+  int64_t dark_since = 0;
+  bool glance = false;  // it woke by itself: dark again sooner
   int64_t last = esp_timer_get_time(), active = last, woke = last, saved = last, minute = last, hour = last, felt = last;
   int64_t looked = last;
   bool call = false;  // he has something to show: light up by himself
@@ -568,11 +569,11 @@ extern "C" void app_main() {
       dark = false;
       unlit = swallow = true;
       now = last = active = woke = saved = minute = esp_timer_get_time();
-      idle_max = button ? S.sleep * SEC : std::min<int64_t>(20, S.sleep) * SEC;
+      glance = !button;
       tick = xTaskGetTickCount();
     }
 
-    const Power pwr = power_policy(in.battery, on_usb, (now - active) / 1e6f);
+    const Power pwr = power_policy(in.battery, on_usb, (now - active) / 1e6f, S.sleep);
     vTaskDelayUntil(&tick, pdMS_TO_TICKS(1000 / pwr.fps));
     now = esp_timer_get_time();
     const float dt = std::min((now - last) / 1e6f, .25f);
@@ -650,7 +651,7 @@ extern "C" void app_main() {
     if (in.a || in.b || c || in.shake || moved) {
       touch = now;
       active = hand = now;
-      idle_max = S.sleep * SEC;
+      glance = false;
     }
     if (g.screen == Screen::Setup || g.casts > 0 || strummed) active = now;  // stays lit while he fishes or you hear him play
     if (now - minute > 60 * SEC) {
@@ -681,7 +682,7 @@ extern "C" void app_main() {
     if (g.scene != Scene::None) active = now;    // a flight, a lesson: they all end
     news = false;
 
-    const Power pwr_now = power_policy(in.battery, on_usb, (now - active) / 1e6f);
+    const Power pwr_now = power_policy(in.battery, on_usb, (now - active) / 1e6f, glance ? std::min<int>(20, S.sleep) : S.sleep);
     in.dock = pwr_now.dock;
     bool off = !on_usb && (now - active > int64_t(pwr_now.sleep_sec) * SEC);
     if (in.face_down) { hush(); off = true; }  // Sprint 28.1: instant mute + screen off when face-down

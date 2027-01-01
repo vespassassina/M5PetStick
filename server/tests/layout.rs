@@ -33,7 +33,7 @@ async fn a_pets_settings_are_six_groups_and_hold_only_what_is_his() {
         assert!(general.contains(&format!(">{tab}</a>")), "{tab}");
     }
     assert!(general.contains(r#"action="/h/momo/rename""#) && general.contains(r#"action="/h/momo/look""#));
-    assert!(!general.contains("Sleeps after"), "a switch that does nothing");
+    assert!(general.contains("Sleeps after"));
     assert_eq!(general.matches("Listens for Claude").count() + general.matches("Claude buddy").count(), 1);
 
     assert!(read(&c, &s, "/h/momo?tab=music").await.contains("Custom RTTTL"));

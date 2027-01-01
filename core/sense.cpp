@@ -51,14 +51,14 @@ int steps(Steps &s, float x, float y, float z, float dt) {
 
 bool audible(float since) { return since <= 10; }
 
-Power power_policy(int battery, bool on_usb, float idle_sec) {
+Power power_policy(int battery, bool on_usb, float idle_sec, int sleep_set) {
   if (on_usb) return {false, 20, 1800, idle_sec >= 30.f};  // on charger: full brightness, Desk Dock after 30 s
   const bool dim = idle_sec >= 30.f;
   const int fps = dim ? 5 : 20;
   int sleep_sec = 30;
-  if (battery > 50) sleep_sec = 600;     // >50%: up to 10 min dimmed
+  if (battery > 50) sleep_sec = 600;
   else if (battery >= 15) sleep_sec = 30 + (battery - 15) * (600 - 30) / 35;  // proportional 15..50%
-  return {dim, fps, sleep_sec, false};
+  return {dim, fps, std::min(sleep_set, sleep_sec), false};
 }
 
 MicEvent mic_detect(Mic &m, const short *pcm, int count, float dt) {

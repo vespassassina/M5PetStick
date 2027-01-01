@@ -30,7 +30,7 @@ Not confirmed on the device: tilt direction, sound.
 - S2.6 Tool row as in `DESIGN.md`. The ball: it fetches, fun is fed.
 - S2.7 Picked up after 10 min or more: it turns and greets within 1 s of the screen lighting.
 - S2.8 Every action is saved within 2 s. A version 1 save loads with species and hunger intact. (R6)
-- S2.9 Screen off means light sleep. Button or pick-up wakes it in under 1 s. A waking shake drops nothing. (R7, R9)
+- S2.9 On battery the screen goes off after "Sleeps after" (30 s, 1 or 2 min; 1 min at first), sooner on a low battery; 20 s if it woke by itself. On USB it stays lit. Screen off means light sleep. Button or pick-up wakes it in under 1 s. A waking shake drops nothing. (R7, R9)
 - S2.10 Below 15 % battery it yawns and a small battery shows. (R8)
 - S2.11 Clock set on the stick with A and B; Central European summer time is automatic. (R10)
 - S2.12 Away 48 h or more: drives stop rising, grass is long, it sulks 10 s, then runs to you.
