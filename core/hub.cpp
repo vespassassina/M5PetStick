@@ -170,7 +170,7 @@ int pet_json(const Game &g, const Stick &k, char *out, size_t cap) {
 bool read_hub(const char *p, size_t len, HubMsg &m) {
   m = HubMsg{};
   char type[8] = {}, act_s[12] = {}, sfx_s[12] = {}, cmd_s[12] = {};
-  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false, has_seed = false, has_kin = false;
+  bool cut = false, has_save = false, has_seq = false, has_n = false, has_v = false, bad_act = false, has_px = false, has_seed = false, has_kin = false, has_tune = false;
   uint32_t seq = 0, n = 0, v = 0, save = 0, bright = 0, sound = 0, sleep = 0, claude = 0, weather = 0, clock = 0, emo = 0, mk = 0, mw = 0, mh = 0, pseed = 0, pwall = 0, pfloor = 0, pacc = 0, pby = 0, carg = 0, vkin = 0;
   const bool ok = each(p, len, [&](const char *k, Scan &s) {
     if (!strcmp(k, "type")) return s.text(type, sizeof type, cut);
@@ -188,6 +188,11 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     if (!strcmp(k, "by")) { if (!whole(s, pby) || pby > 1) { bad_act = true; return false; } m.place_by = uint8_t(pby); return true; }
     if (!strcmp(k, "name")) return s.text(m.place_name, sizeof m.place_name, cut);
     if (!strcmp(k, "text")) return s.text(m.card_text, sizeof m.card_text, cut);
+    if (!strcmp(k, "tune")) {
+      static_assert(TUNE_TEXT <= SAVE_SIZE, "a tune fits where a save does");
+      has_tune = s.text(reinterpret_cast<char *>(m.data), TUNE_TEXT, cut) && !cut;
+      return has_tune;
+    }
     if (!strcmp(k, "cmd")) return s.text(cmd_s, sizeof cmd_s, cut);
     if (!strcmp(k, "arg")) { if (!whole(s, carg)) return false; m.ctrl_arg = carg; return true; }
     if (!strcmp(k, "kin")) { if (!whole(s, vkin) || vkin >= uint32_t(SPECIES * COATS)) { bad_act = true; return false; } m.visit_kin = uint8_t(vkin); has_kin = true; return true; }
@@ -255,6 +260,12 @@ bool read_hub(const char *p, size_t len, HubMsg &m) {
     m.kind = HubMsg::Place;
   } else if (!strcmp(type, "card") && m.card_text[0]) {
     m.kind = HubMsg::Card;
+  } else if (!strcmp(type, "tune") && has_tune) {
+    static Song s;
+    const char *text = reinterpret_cast<const char *>(m.data);
+    if (*text && !read_song(text, s)) return false;
+    m.len = strlen(text);
+    m.kind = HubMsg::Tune;
   } else if (!strcmp(type, "ctrl") && cmd_s[0]) {
     static const char *const CMDS[] = {"feed", "pet", "play", "dance", "activity", "place", "cave", "say", "stackchan", "ha"};
     for (int i = 0; i < 10; i++)

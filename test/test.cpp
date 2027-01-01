@@ -21,6 +21,9 @@
 #include "../core/web.h"
 #include "../core/outside.h"
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -2458,6 +2461,27 @@ static void sprint35_voice_stream() {
   CHECK(jlen > 40 && strstr(js, "\"type\":\"voice\"") && strstr(js, "\"rate\":8000") && strstr(js, "\"hex\":\""));
   CHECK(voice_frame_json(packed, nbytes, 8000, js, 20) == 0);  // buffer too small -> safely rejected
 }
+static void sprint36_hub_tunes() {
+  Song s;
+  int found = 0;
+  for (const auto &f : std::filesystem::directory_iterator("tunes")) {  // the pack the Hub offers
+    std::ifstream in(f.path());
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(read_song(text.c_str(), s));
+    found++;
+  }
+  CHECK(found >= 7);
+
+  static HubMsg m;
+  auto hear = [&](const std::string &j) { return read_hub(j.data(), j.size(), m); };
+  const std::string one = "mine:d=4,b=60:c,d,e";
+  CHECK(hear("{\"type\":\"tune\",\"tune\":\"" + one + "\"}") && m.kind == HubMsg::Tune && m.len == one.size() && !strcmp((const char *)m.data, one.c_str()));
+  CHECK(hear("{\"type\":\"tune\",\"tune\":\"\"}") && m.kind == HubMsg::Tune && m.len == 0 && !m.data[0]);  // forget it
+  CHECK(!hear("{\"type\":\"tune\"}"));
+  CHECK(!hear("{\"type\":\"tune\",\"tune\":\"hello\"}"));
+  CHECK(!hear("{\"type\":\"tune\",\"tune\":\"" + one + std::string(TUNE_TEXT, ' ') + "\"}"));  // too long
+}
+
 int main() {
   claude(); colleague();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
@@ -2468,6 +2492,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream(); sprint36_hub_tunes();
   puts("all tests passed");
 }
