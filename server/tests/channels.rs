@@ -449,7 +449,7 @@ async fn keys_are_never_shown_again() {
     assert_eq!(cfg.channels[0].kinds, ["big"]);
     assert_eq!((cfg.mail.password.as_str(), cfg.ntfy.token.as_str()), ("SECRET-mail", "SECRET-ntfy"));
 
-    for path in ["/h/pip?tab=tell", "/h/pip?tab=log", "/system/channels", "/system/server", "/p/pip", "/h/pip/export/0"] {
+    for path in ["/h/pip?tab=messages", "/h/pip?tab=log", "/system/channels", "/system/server", "/p/pip", "/h/pip/export/0"] {
         let body = c.get(s.url(path)).header("cookie", &session).send().await.unwrap().text().await.unwrap();
         assert!(!body.contains("SECRET"), "{path}");
     }
@@ -524,10 +524,10 @@ async fn hub_overhaul_gmail_app_password_and_new_channels() {
 
     // silence is the pet's own, set on his page
     post("/h/pip/tell", &[("do", "hush"), ("hours", "24")]).await.unwrap();
-    let tell = c.get(s.url("/h/pip?tab=tell")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    let tell = c.get(s.url("/h/pip?tab=messages")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
     assert!(tell.contains("Silent until"), "{tell}");
     post("/h/pip/tell", &[("do", "hush"), ("hours", "0")]).await.unwrap();
-    let tell = c.get(s.url("/h/pip?tab=tell")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    let tell = c.get(s.url("/h/pip?tab=messages")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
     assert!(!tell.contains("Silent until"), "{tell}");
 
     // one mail form and one ntfy form: saving one leaves the other
@@ -540,7 +540,7 @@ async fn hub_overhaul_gmail_app_password_and_new_channels() {
     assert!(ch_html.contains("myaccount.google.com/apppasswords"), "Gmail App Password link");
     assert!(!ch_html.contains("/h/pip") && !ch_html.contains("Silence"), "no pet settings under System");
 
-    // /system/basics shows Standalone & Level 5 AgentChan card
-    let basics_html = c.get(s.url("/system/basics")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    // the AgentChan card sits with the other minds
+    let basics_html = c.get(s.url("/system/ai")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
     assert!(basics_html.contains("Standalone") && basics_html.contains("AgentChan") && basics_html.contains("ABCD-EFGH"));
 }

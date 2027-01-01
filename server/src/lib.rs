@@ -6,6 +6,7 @@ pub mod director;
 pub mod discover;
 pub mod guide;
 pub mod life;
+mod look;
 mod manual;
 pub mod maker;
 pub mod social;
@@ -50,8 +51,9 @@ pub fn router(app: App) -> Router {
         .route("/login", get(system::login_page).post(system::login))
         .route("/logout", post(system::logout))
         .route("/add", get(system::add).post(system::add_code))
-        .route("/system", get(system::homes))
+        .route("/system", get(system::basics))
         .route("/system/basics", get(system::basics).post(system::set_basics))
+        .route("/system/ai", get(system::ai))
         .route("/system/server", get(system::server))
         .route("/system/order", post(system::order))
         .route("/system/full-backup", get(system::full_backup))

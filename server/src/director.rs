@@ -4,7 +4,7 @@
 use crate::app::{App, Push};
 use crate::html::esc;
 use crate::store::{now, Res};
-use crate::system::{alert, button, choice, field, shared, Admin};
+use crate::system::{alert, button, choice, field, Admin};
 use axum::extract::{Form, State};
 use axum::response::{Html, IntoResponse, Response};
 use rusqlite::params;
@@ -361,7 +361,7 @@ pub async fn invent_surprise(app: &App, home_id: i64, prompt: &str) -> Res<Optio
     Ok(Some(("Surprise!".into(), "whoa!".into(), raw.chars().take(140).collect())))
 }
 
-fn render_page(app: &App, said: &str) -> Html<String> {
+pub(crate) fn section(app: &App) -> String {
     let cfg = load(app).unwrap_or_default();
     let day = app.local(now()).format("%Y-%m-%d").to_string();
     let (calls, all_mc) = spent_today(app, None, &day).unwrap_or((0, 0));
@@ -377,8 +377,7 @@ fn render_page(app: &App, said: &str) -> Html<String> {
         r#"<span class="badge badge-success">On</span>"#
     };
     let body = format!(
-        r#"{said}<div class="card"><div class="row"><h3>Brain</h3>{status}</div><small>Today: {calls} calls · ${dollars:.4} / ${lim_dollars:.2}</small></div>
-<form method="post" action="/system/brain" class="form card">{}{}{}{}{}{}{}{}</form>"#,
+        r#"<div class="card stack"><div><div class="row"><h3>Brain</h3>{status}</div><small>Today: {calls} calls · ${dollars:.4} / ${lim_dollars:.2}</small></div><form method="post" action="/system/brain" class="form">{}{}{}{}{}{}{}{}</form></div>"#,
         choice("Brain", "enabled", cfg.enabled as i64, &[(0, "Off"), (1, "On")]),
         choice("Provider", "provider", if cfg.provider == "openai" { 1 } else { 0 }, &[(0, "Anthropic"), (1, "OpenAI / Local")]),
         field("Endpoint", "endpoint", "url", &format!(r#"value="{}""#, esc(&cfg.endpoint))),
@@ -388,7 +387,11 @@ fn render_page(app: &App, said: &str) -> Html<String> {
         field("Total daily limit (cents)", "global_limit_cents", "number", &format!(r#"min="0" max="10000" value="{}""#, cfg.global_limit_cents)),
         button("Save", "primary"),
     );
-    shared("brain", &body)
+    body
+}
+
+fn render_page(app: &App, said: &str) -> Html<String> {
+    crate::system::ai_page(app, said)
 }
 
 pub async fn page(_: Admin, State(app): State<App>) -> Html<String> {

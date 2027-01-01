@@ -165,7 +165,7 @@ Settings, as environment variables next to `compose.yml`:
 ### First visit
 
 1. Open `http://HOST:8095`.
-2. Open System and type a password. **The first one typed is the password.** Do it at once.
+2. Open Settings and type a password. **The first one typed is the password.** Do it at once.
 
 ### Pair the stick
 
@@ -179,22 +179,22 @@ By hand, if it can not be found:
 
 ### Let him write to you
 
-Off until you add a way. On the pet's page open **Telling you**, pick one, press **Test**, and tick what you want to hear.
+Off until you add a way. In the pet's settings open **Messages**, pick one, press **Test**, and tick what you want to hear.
 
 | Way | What you need |
 |---|---|
 | Telegram | A bot from [BotFather](https://t.me/BotFather), one for each pet. Paste its token, then press Start in the chat. The bot answers with a code: type it on the same page |
 | ntfy | The ntfy app. Subscribe to the topic the Hub makes. On ntfy.sh anyone who knows the topic can read it |
-| Email | A mail account. Type it once in **System**, Channels |
+| Email | A mail account. Type it once in **Settings**, Channels |
 | Discord | A webhook of a channel. All in that channel see it |
 
 At most three messages a day for each chat, none from 22:00 to 08:00. On Telegram you can write `how are you`, `picture`, `where are you`, `come home`, `hush`.
 
-Keys are never shown again and are not in backups. After a lost disk, System lists what to type again.
+Keys are never shown again and are not in backups. After a lost disk, Settings lists what to type again.
 
 ## Voice
 
-Optional. Press A on the stick and say "sleep" or "dance". The Hub turns the sound into text with one of two things, picked on its System, Speech page: your own OpenAI-style endpoint, or Parakeet (English) in a second container.
+Optional. Press A on the stick and say "sleep" or "dance". The Hub turns the sound into text with one of two things, picked in Settings, AI & voice: your own OpenAI-style endpoint, or Parakeet (English) in a second container.
 
 For Parakeet, copy `server/stt` to the Hub's host and, in that folder:
 

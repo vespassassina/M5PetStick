@@ -3,7 +3,7 @@
 use crate::agent;
 use crate::discover;
 use crate::app::{hex, random, App, HomeRow};
-use crate::html::{esc, icon, icon_link, page};
+use crate::html::{esc, icon, icon_link, word_link, page, page_look};
 use crate::pages::dot;
 use crate::store::{now, Home, Res};
 use axum::body::Body;
@@ -73,9 +73,9 @@ pub(crate) fn tabs(base: &str, here: &str, all: &[(&str, &str, &str)]) -> String
 }
 
 pub(crate) fn shared(here: &str, body: &str) -> Html<String> {
-    let t = tabs("/system", here, &[("homes", "", "Homes"), ("basics", "/basics", "Basics"), ("brain", "/brain", "Brain"), ("speech", "/speech", "Speech"), ("server", "/server", "Server"), ("channels", "/channels", "Channels")]);
+    let t = tabs("/system", here, &[("general", "", "General"), ("ai", "/ai", "AI &amp; voice"), ("channels", "/channels", "Channels"), ("server", "/server", "Server")]);
     let out = form("/logout", &format!(r#"<button class="btn btn-ghost" title="Lock" aria-label="Lock">{}</button>"#, icon("out")));
-    page("System", &out, &(t + body))
+    page("Settings", &out, &(t + body))
 }
 
 pub(crate) fn when(app: &App, at: i64) -> String {
@@ -142,35 +142,59 @@ pub async fn add_code(_: Admin, State(app): State<App>) -> Html<String> {
 
 // ---- shared ----
 
-pub async fn homes(_: Admin, State(app): State<App>) -> Html<String> {
-    let mut rows = String::new();
-    for h in app.homes().unwrap_or_default() {
-        let badge = |w: &str| format!(r#"<span class="badge">{w}</span>"#);
-        let state = if h.aside { badge("put aside") } else if h.hidden { badge("hidden") } else { String::new() };
-        let seen = if h.seen > 0 { when(&app, h.seen) } else { "never".into() };
-        rows.push_str(&format!(
-            r#"<div class="row sys-row">
-  <div class="row">{} <b>{}</b> {state} <small class="hint">Last seen: {seen}</small></div>
-  <div class="row"><a class="btn btn-ghost" href="/p/{slug}">View Blog</a><a class="btn btn-primary" href="/h/{slug}">Manage →</a></div>
-</div>"#,
-            dot(&app, &h),
-            esc(&h.slug),
-            slug = esc(&h.slug),
-        ));
-    }
-    if rows.is_empty() {
-        rows.push_str(r#"<small class="hint">No sticks paired yet. Click Add a pet to pair your first M5StickC Plus2.</small>"#);
-    }
-    shared(
-        "homes",
-        &format!(
-            r#"<section class="card sys-card"><div class="row sys-row"><h3>Your Pets</h3>{}</div>{rows}</section>"#,
-            icon_link("/add", "plus", "Add a pet")
-        ),
-    )
+fn card(title: &str, info: &str, inside: &str) -> String {
+    let info = if info.is_empty() { String::new() } else { crate::html::info(info) };
+    format!(r#"<section class="card sys-card"><div class="row sys-head"><h3>{title}</h3>{info}</div>{inside}</section>"#)
 }
 
-fn basics_page(app: &App, said: &str) -> Html<String> {
+fn general_page(app: &App, said: &str) -> Html<String> {
+    let find = form(
+        "/system/basics",
+        &format!("{}{}", choice("Take in new sticks", "find", discover::finds(app) as i64, &[(1, "On"), (0, "Off")]), button("Save", "secondary")),
+    );
+    let url = app.get("public_url").unwrap_or_default();
+    let web = form(
+        "/system/basics",
+        &format!(
+            "{}{}",
+            field("Address", "public_url", "url", &format!(r#"value="{}" placeholder="http://petstick.local:8095""#, esc(&url))),
+            button("Save", "secondary"),
+        ),
+    );
+    let bday = app.get("owner_bday").unwrap_or_default();
+    let birthday = form(
+        "/system/basics",
+        &format!(
+            "{}{}",
+            field("Month and day", "owner_bday", "text", &format!(r#"value="{}" placeholder="05-14" pattern="[0-1][0-9]-[0-3][0-9]""#, esc(&bday))),
+            button("Save", "secondary"),
+        ),
+    );
+    let password = format!(
+        r#"<form method="post" action="/system/basics" class="row">{}{}</form>"#,
+        field("New password", "password", "password", r#"required minlength="8" autocomplete="new-password""#),
+        button("Change", "secondary"),
+    );
+    let add = format!(r#"<div class="row"><a class="btn btn-primary" href="/add">{} Add a pet</a></div>"#, icon("plus"));
+    let away: String = app
+        .homes()
+        .unwrap_or_default()
+        .iter()
+        .filter(|h| h.aside || h.hidden)
+        .map(|h| format!(r#"<a class="btn btn-secondary" href="/h/{0}">{0}</a>"#, esc(&h.slug)))
+        .collect();
+    let away = if away.is_empty() { away } else { card("Not on the front page", "Pets hidden or put aside.", &format!(r#"<div class="row">{away}</div>"#)) };
+    let body = format!(
+        r#"{said}<div class="sys-grid">{away}{}{}{}{}</div>"#,
+        card("Sticks", "A stick on your Wi-Fi with no server of its own moves in by itself.", &(find + &add)),
+        card("Your birthday", "Your pets remember it and celebrate with you.", &birthday),
+        card("Public link", "Put in the notifications and postcards your pets send, so you can tap through.", &web),
+        card("Password", "At least 8 characters. Changing it signs out every browser.", &password),
+    );
+    shared("general", &body)
+}
+
+fn agent_card(app: &App) -> String {
     let linked = match agent::address(app) {
         Some(url) => {
             let (tone, word) = if agent::connected(app) { ("success", "Level 5 · connected") } else { ("warning", "not reachable") };
@@ -180,63 +204,43 @@ fn basics_page(app: &App, said: &str) -> Html<String> {
                 form("/system/basics", &format!(r#"<input type="hidden" name="forget" value="1">{}"#, button("Disconnect", "secondary")))
             )
         }
-        None => r#"<div class="row"><span class="badge badge-accent">Standalone</span><small class="hint">No AgentChan needed. Pair one below only for Level 5 (memory, push-to-talk &amp; control).</small></div>"#.into(),
+        None => r#"<div class="row"><span class="badge">Standalone</span></div>"#.into(),
     };
-    let find = form(
-        "/system/basics",
-        &format!("{}{}", choice("Auto-discover new sticks", "find", discover::finds(app) as i64, &[(1, "On"), (0, "Off")]), button("Save", "secondary")),
-    );
-    let url = app.get("public_url").unwrap_or_default();
-    let web = form(
-        "/system/basics",
-        &format!(
-            "{}{}",
-            field("Public Hub URL", "public_url", "url", &format!(r#"value="{}" placeholder="http://petstick.local:8095""#, esc(&url))),
-            button("Save", "secondary"),
-        ),
-    );
-    let bday = app.get("owner_bday").unwrap_or_default();
-    let birthday = form(
-        "/system/basics",
-        &format!(
-            "{}{}",
-            field("Your birthday (MM-DD)", "owner_bday", "text", &format!(r#"value="{}" placeholder="05-14" pattern="[0-1][0-9]-[0-3][0-9]""#, esc(&bday))),
-            button("Save", "secondary"),
-        ),
-    );
-    let body = format!(
-        r#"{said}<div class="sys-grid">
-  <section class="card sys-card"><h3>AgentChan (Optional · Level 5)</h3>{linked}<small class="hint">1. In AgentChan, open Pairing and copy its address &amp; 8-character code.<br>2. Paste both below (spaces or dashes are formatted automatically).</small><form method="post" action="/system/basics" class="form">{}{}{}</form></section>
-  <section class="card sys-card"><h3>Website &amp; Notifications Link</h3><small class="hint">Added as a clickable deep link inside your pet's notifications and postcards.</small>{web}</section>
-  <section class="card sys-card"><h3>Sticks &amp; Discovery</h3><small class="hint">A stick on your Wi-Fi with no server of its own moves in automatically.</small>{find}</section>
-  <section class="card sys-card"><h3>Owner Birthday</h3><small class="hint">So your pet remembers and celebrates with you.</small>{birthday}</section>
-  <section class="card sys-card"><h3>Hub Password</h3><small class="hint">Changing the password signs out all browsers.</small><form method="post" action="/system/basics" class="form">{}{}</form></section>
-</div>"#,
+    let pair = format!(
+        r#"{linked}<form method="post" action="/system/basics" class="form">{}{}{}</form>"#,
         field("AgentChan address", "agent", "text", r#"required autocomplete="off" placeholder="http://agentchan.local:8080""#),
         field("Pairing code", "code", "text", r#"required autocomplete="off" placeholder="ABCD-EFGH""#),
-        button("Pair AgentChan", "primary"),
-        field("New password (8+ chars)", "password", "password", r#"required minlength="8" autocomplete="new-password""#),
-        button("Change password", "secondary"),
+        button("Pair AgentChan", "secondary"),
     );
-    shared("basics", &body)
+    card("AgentChan", "Optional, for memory, push-to-talk and control. In AgentChan open Pairing, then copy its address and 8-character code here.", &pair)
+}
+
+/// The three minds the pets can borrow, on one page. Each form says its own answer on top.
+pub(crate) fn ai_page(app: &App, said: &str) -> Html<String> {
+    let body = format!(r#"{said}<div class="sys-grid">{}{}{}</div>"#, crate::director::section(app), crate::voice::section(app), agent_card(app));
+    shared("ai", &body)
+}
+
+pub async fn ai(_: Admin, State(app): State<App>) -> Html<String> {
+    ai_page(&app, "")
 }
 
 pub async fn basics(_: Admin, State(app): State<App>) -> Html<String> {
-    basics_page(&app, "")
+    general_page(&app, "")
 }
 
 pub async fn set_basics(_: Admin, State(app): State<App>, Form(f): Fields) -> Response {
     let get = |k: &str| f.get(k).map(String::as_str).unwrap_or("");
     if f.contains_key("forget") {
         agent::forget(&app);
-        return basics_page(&app, "").into_response();
+        return ai_page(&app, "").into_response();
     }
     if f.contains_key("find") {
         let said = match app.set("find", (get("find") == "0").then_some("off")) {
             Ok(()) => String::new(),
             Err(e) => alert("danger", &e.to_string()),
         };
-        return basics_page(&app, &said).into_response();
+        return general_page(&app, &said).into_response();
     }
     if f.contains_key("public_url") {
         let raw = get("public_url").trim().trim_end_matches('/');
@@ -247,7 +251,7 @@ pub async fn set_basics(_: Admin, State(app): State<App>, Form(f): Fields) -> Re
         } else {
             alert("danger", "Address must start with http:// or https://")
         };
-        return basics_page(&app, &said).into_response();
+        return general_page(&app, &said).into_response();
     }
     if f.contains_key("owner_bday") {
         let raw = get("owner_bday").trim();
@@ -261,19 +265,19 @@ pub async fn set_basics(_: Admin, State(app): State<App>, Form(f): Fields) -> Re
         } else {
             app.set("owner_bday", (!raw.is_empty()).then_some(raw)).err().map_or(String::new(), |e| alert("danger", &e.to_string()))
         };
-        return basics_page(&app, &said).into_response();
+        return general_page(&app, &said).into_response();
     }
     if f.contains_key("agent") {
         let said = match agent::pair(&app, get("agent"), get("code")).await {
             Ok(()) => String::new(),
             Err(e) => alert("danger", &e.to_string()),
         };
-        return basics_page(&app, &said).into_response();
+        return ai_page(&app, &said).into_response();
     }
     match app.set_password(get("password")) {
         // every session ends with the old password, this one too
         Ok(()) => Redirect::to("/login").into_response(),
-        Err(e) => basics_page(&app, &alert("danger", &e.to_string())).into_response(),
+        Err(e) => general_page(&app, &alert("danger", &e.to_string())).into_response(),
     }
 }
 
@@ -350,147 +354,59 @@ pub async fn full_backup(_: Admin, State(app): State<App>) -> Response {
 
 // ---- one home ----
 
-const HOME_TABS: [(&str, &str, &str); 9] = [
-    ("pets", "", "Pets"),
-    ("history", "?tab=history", "History"),
-    ("settings", "?tab=settings", "Settings"),
-    ("stick", "?tab=stick", "Stick"),
-    ("tell", "?tab=tell", "Telling you"),
-    ("social", "?tab=social", "World"),
+const HOME_TABS: [(&str, &str, &str); 6] = [
+    ("general", "", "General"),
+    ("music", "?tab=music", "Music"),
+    ("messages", "?tab=messages", "Messages"),
+    ("sharing", "?tab=sharing", "Sharing"),
     ("maker", "?tab=maker", "Maker"),
-    ("backup", "?tab=backup", "Backup"),
-    ("log", "?tab=log", "Log"),
+    ("stick", "?tab=stick", "Stick &amp; backup"),
 ];
 
 fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<String> {
     let base = format!("/h/{}", h.slug);
-    let pet = home.pet()?;
-    let state = pet.as_ref().map(|p| p.state.clone()).unwrap_or_default();
-    let number = |k: &str, or: i64| state[k].as_i64().unwrap_or(or);
-    Ok(match tab {
-        "history" => {
-            let mut rows = String::new();
-            let mut day = String::new();
-            for n in home.history(find, 300)? {
-                let at = app.local(n.at);
-                let d = at.format("%Y-%m-%d").to_string();
-                if d != day {
-                    rows.push_str(&format!(r#"<tr><th colspan="3">{d}</th></tr>"#));
-                    day = d;
-                }
-                let words = if n.line.is_empty() { &n.place } else { &n.line };
-                rows.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td></tr>", at.format("%H:%M"), esc(&n.what), esc(words)));
+    let waiting = |keys: &[&str]| -> Res<String> {
+        for k in keys {
+            if home.get(k)?.is_some() {
+                return Ok(alert("warning", "Waiting for him."));
             }
-            let wipe = if rows.contains("<td>wrote</td>") {
-                form(&format!("{base}/forget"), &button("Wipe what was written to him", "danger"))
-            } else {
-                String::new()
-            };
-            format!(
-                r#"<form class="row" action="{base}"><input type="hidden" name="tab" value="history"><input class="input" type="search" name="find" value="{}" aria-label="Search" placeholder="Search"></form><div class="scroll"><table class="table">{rows}</table></div>{wipe}"#,
-                esc(find)
-            )
         }
-        "tell" => crate::channels::page::tell_tab(app, h)?,
-        "social" => crate::social::tab_html(app, h)?,
+        Ok(String::new())
+    };
+    Ok(match tab {
+        "music" => format!(r#"{}<div class="sys-grid">{}</div>"#, waiting(&["tune"])?, tune_cards(app, &base)),
+        "messages" => crate::channels::page::tell_tab(app, h)? + &history_card(app, home, &base, find)?,
+        "sharing" => crate::social::tab_html(app, h)?,
         "maker" => crate::maker::tab_html(app, h)?,
-        "settings" => {
-            let waiting = if home.get("set")?.is_some() || home.get("tune")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
-            let cur_name = home.pet()?.map(|p| p.name).unwrap_or_else(|| h.slug.clone());
-            format!(
-                r#"{waiting}<div class="sys-grid"><div class="form"><form method="post" action="{base}/rename" class="form card">{}{}</form>
-<form method="post" action="{base}/flags" class="form card">{}{}{}</form>{}</div><form method="post" action="{base}/settings" class="form card">{}{}{}{}{}{}{}{}</form></div>"#,
-                field("Pet name", "name", "text", &format!(r#"required maxlength="24" value="{}""#, esc(&cur_name))),
-                button("Rename", "primary"),
-                choice("On the Hub", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
-                choice("Gets the agent's messages", "claude", h.claude as i64, &[(1, "Yes"), (0, "No")]),
-                button("Keep", "secondary"),
-                tune_cards(app, &base),
+        "stick" => stick_tab(app, h, home, &base)?,
+        _ => {
+            let state = home.pet()?.map(|p| (p.name, p.state)).unwrap_or_else(|| (h.slug.clone(), Default::default()));
+            let (name, state) = state;
+            let number = |k: &str, or: i64| state[k].as_i64().unwrap_or(or);
+            let settings = format!(
+                r#"<form method="post" action="{base}/settings" class="form">{}{}{}{}{}{}{}</form>"#,
                 choice("Brightness", "bright", number("bright", 2), &[(1, "Low"), (2, "Middle"), (3, "High")]),
                 choice("Sound", "sound", number("sound", 1), &[(1, "On"), (0, "Off")]),
-                choice("Sleeps after", "sleep", number("sleep", 60), &[(30, "30 s"), (60, "1 min"), (120, "2 min")]),
-                choice("Listens for Claude", "claude", number("claude", 0), &[(1, "Yes"), (0, "No")]),
+                choice("Claude buddy", "claude", number("claude", 0), &[(1, "On"), (0, "Off")]),
                 choice("Weather outside", "weather", number("weather", 1), &[(1, "Show"), (0, "Hide")]),
                 choice("Time outside", "clock", number("clock", 1), &[(1, "Show"), (0, "Hide")]),
                 town_field(&state),
                 button("Send to him", "primary"),
-            )
-        }
-        "stick" => {
-            let seen = if h.seen > 0 { when(app, h.seen) } else { "never".into() };
-            let others: Vec<_> = app.homes().unwrap_or_default().into_iter().filter(|o| o.id != h.id && !o.aside).collect();
-            let visit_card = if others.is_empty() {
-                String::new()
-            } else {
-                let mut btns = String::new();
-                for o in others {
-                    btns.push_str(&form(
-                        &format!("{base}/visit_stick"),
-                        &format!(r#"<input type="hidden" name="target" value="{}">{}"#, esc(&o.slug), button(&format!("Visit {}", esc(&o.slug)), "primary")),
-                    ));
-                }
-                format!(r#"<div class="card"><h4>Visit another stick</h4><div class="row">{btns}</div></div>"#)
-            };
-            format!(
-                r#"<div class="card"><table class="table"><tr><th>Now</th><td>{}</td></tr><tr><th>Last seen</th><td>{seen}</td></tr><tr><th>Battery</th><td>{} %</td></tr><tr><th>Firmware</th><td>{}</td></tr></table></div>{visit_card}{}"#,
-                dot(app, h),
-                state["battery"].as_i64().map_or("?".into(), |b| b.to_string()),
-                esc(state["fw"].as_str().unwrap_or("?")),
-                form(&format!("{base}/pair"), &button("Pair a new stick in his place", "secondary")),
-            )
-        }
-        "backup" => {
-            let mut rows = String::new();
-            for s in home.saves()? {
-                let put = format!(
-                    r#"<details><summary class="btn btn-ghost">Put back</summary>{}</details>"#,
-                    form(&format!("{base}/restore"), &(hidden("save", &s.id.to_string()) + &button("Yes, put him back to this", "danger")))
-                );
-                rows.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{put}</td></tr>", when(app, s.at), esc(&s.why)));
-            }
-            let waiting = if home.get("restore")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
-            format!(r#"{waiting}<div class="scroll"><table class="table">{rows}</table></div>"#)
-        }
-        "log" => lines(app, home.log_lines()?),
-        _ => {
-            let mut rows = String::new();
-            for p in home.pets()? {
-                rows.push_str(&format!(
-                    r#"<tr><td>{}</td><td>{}</td><td class="whole">{} – {}</td><td>{}</td></tr>"#,
-                    esc(&p.name),
-                    esc(&p.stage),
-                    app.local(p.first).format("%Y-%m-%d"),
-                    app.local(p.last).format("%Y-%m-%d"),
-                    icon_link(&format!("{base}/export/{}", p.gen), "down", "Export"),
-                ));
-            }
-            let mut pictures = String::new();
-            for p in home.pictures(None)? {
-                let id = p.id.to_string();
-                let (op, eye, word) = if p.hidden { ("show", "eye-off", "Show") } else { ("hide", "eye", "Hide") };
-                let act = |op: &str, i: &str, word: &str| {
-                    form(
-                        &format!("{base}/picture"),
-                        &format!(
-                            r#"{}{}<button class="btn btn-ghost" title="{word}" aria-label="{word}">{}</button>"#,
-                            hidden("id", &id),
-                            hidden("do", op),
-                            icon(i)
-                        ),
-                    )
-                };
-                pictures.push_str(&format!(
-                    r#"<div class="card"><img class="picture" src="/p/{}/pic/{id}.png" alt="{}" loading="lazy"><div class="row">{}<details><summary class="btn btn-ghost" title="Delete" aria-label="Delete">{}</summary>{}</details></div></div>"#,
-                    h.slug,
-                    esc(&p.line),
-                    act(op, eye, word),
-                    icon("trash"),
-                    act("delete", "trash", "Delete for good"),
-                ));
-            }
-            let aside = if h.aside {
+            );
+            let rename = format!(
+                r#"<form method="post" action="{base}/rename" class="row">{}{}</form>"#,
+                field("Name", "name", "text", &format!(r#"required maxlength="24" value="{}""#, esc(&name))),
+                button("Rename", "secondary"),
+            );
+            let hub = format!(
+                r#"<form method="post" action="{base}/flags" class="form">{}{}{}</form>"#,
+                choice("His pages", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
+                choice("Gets the agent's messages", "claude", h.claude as i64, &[(1, "Yes"), (0, "No")]),
+                button("Keep", "secondary"),
+            );
+            let leave = if h.aside {
                 format!(
-                    r#"{}<form method="post" action="{base}/delete" class="form card">{}{}</form>"#,
+                    r#"{}<form method="post" action="{base}/delete" class="form">{}{}</form>"#,
                     form(&format!("{base}/aside"), &(hidden("aside", "0") + &button("Bring him back", "primary"))),
                     field("Delete for good: type his name", "name", "text", &format!(r#"required placeholder="{}""#, h.slug)),
                     button("Delete", "danger"),
@@ -498,9 +414,90 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
             } else {
                 form(&format!("{base}/aside"), &(hidden("aside", "1") + &button("Put aside", "secondary")))
             };
-            format!(r#"<div class="scroll"><table class="table">{rows}</table></div><div class="cards">{pictures}</div>{aside}"#)
+            format!(
+                r#"{}<div class="sys-grid">{}{}{}{}{}</div>"#,
+                waiting(&["set"])?,
+                card("Pet", "", &rename),
+                card("Look", "Colours for his pages. He picks his own as he grows, with a banner and a motto.", &crate::look::picker(app, h)),
+                card("On the stick", "Sent to him when his stick is next online.", &settings),
+                card("On the Hub", "", &hub),
+                card("Put aside", "He leaves the front page and keeps everything. Only a pet put aside can be deleted.", &leave),
+            )
         }
     })
+}
+
+/// What happened to him, searchable, and the way to wipe what was written.
+fn history_card(app: &App, home: &Home, base: &str, find: &str) -> Res<String> {
+    let mut rows = String::new();
+    let mut day = String::new();
+    for n in home.history(find, 300)? {
+        let at = app.local(n.at);
+        let d = at.format("%Y-%m-%d").to_string();
+        if d != day {
+            rows.push_str(&format!(r#"<tr><th colspan="3">{d}</th></tr>"#));
+            day = d;
+        }
+        let words = if n.line.is_empty() { &n.place } else { &n.line };
+        rows.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td></tr>", at.format("%H:%M"), esc(&n.what), esc(words)));
+    }
+    let wipe = if rows.contains("<td>wrote</td>") {
+        form(&format!("{base}/forget"), &button("Wipe what was written to him", "danger"))
+    } else {
+        String::new()
+    };
+    let inside = format!(
+        r#"<form class="row" action="{base}"><input type="hidden" name="tab" value="messages"><input class="input" type="search" name="find" value="{}" aria-label="Search" placeholder="Search"></form><div class="scroll tall"><table class="table">{rows}</table></div>{wipe}"#,
+        esc(find)
+    );
+    Ok(card("History", "", &inside))
+}
+
+fn stick_tab(app: &App, h: &HomeRow, home: &Home, base: &str) -> Res<String> {
+    let state = home.pet()?.map(|p| p.state).unwrap_or_default();
+    let seen = if h.seen > 0 { when(app, h.seen) } else { "never".into() };
+    let mut visits = String::new();
+    for o in app.homes().unwrap_or_default().into_iter().filter(|o| o.id != h.id && !o.aside) {
+        visits.push_str(&form(
+            &format!("{base}/visit_stick"),
+            &format!(r#"<input type="hidden" name="target" value="{}">{}"#, esc(&o.slug), button(&format!("Visit {}", esc(&o.slug)), "secondary")),
+        ));
+    }
+    let stick = format!(
+        r#"<table class="table"><tr><th>Now</th><td>{}</td></tr><tr><th>Last seen</th><td>{seen}</td></tr><tr><th>Battery</th><td>{} %</td></tr><tr><th>Firmware</th><td>{}</td></tr></table>{}"#,
+        dot(app, h),
+        state["battery"].as_i64().map_or("?".into(), |b| b.to_string()),
+        esc(state["fw"].as_str().unwrap_or("?")),
+        form(&format!("{base}/pair"), &button("Pair a new stick in his place", "secondary")),
+    );
+    let mut saves = String::new();
+    for s in home.saves()? {
+        let put = format!(
+            r#"<details><summary class="btn btn-ghost">Put back</summary>{}</details>"#,
+            form(&format!("{base}/restore"), &(hidden("save", &s.id.to_string()) + &button("Yes, put him back to this", "danger")))
+        );
+        saves.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{put}</td></tr>", when(app, s.at), esc(&s.why)));
+    }
+    let waiting = if home.get("restore")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
+    let mut pets = String::new();
+    for p in home.pets()? {
+        pets.push_str(&format!(
+            r#"<tr><td>{}</td><td>{}</td><td class="whole">{} – {}</td><td>{}</td></tr>"#,
+            esc(&p.name),
+            esc(&p.stage),
+            app.local(p.first).format("%Y-%m-%d"),
+            app.local(p.last).format("%Y-%m-%d"),
+            icon_link(&format!("{base}/export/{}", p.gen), "down", "Export"),
+        ));
+    }
+    let visit = if visits.is_empty() { String::new() } else { card("Visit another stick", "", &format!(r#"<div class="row">{visits}</div>"#)) };
+    Ok(format!(
+        r#"{waiting}<div class="sys-grid">{}{visit}{}{}</div><details class="card"><summary>Log</summary>{}</details>"#,
+        card("Stick", "", &stick),
+        card("Saves", "Copies of him, kept by the Hub.", &format!(r#"<div class="scroll tall"><table class="table">{saves}</table></div>"#)),
+        card("His pets", "Every pet that lived on this stick.", &format!(r#"<div class="scroll"><table class="table">{pets}</table></div>"#)),
+        lines(app, home.log_lines()?),
+    ))
 }
 
 /// His guitar: local `rtttl/` library, live `rtttl.com` search, or custom ringtone text/file.
@@ -566,11 +563,11 @@ pub async fn tune_pick(_: Admin, State(app): State<App>, Path(slug): Path<String
         Some(cleaned) => {
             let _ = crate::tune::save_to_folder(&app, tslug, &cleaned);
             match app.change_tune(h.id, &cleaned) {
-                Ok(()) => Redirect::to(&format!("/h/{slug}?tab=settings")).into_response(),
-                Err(e) => home_page(&app, &h, "settings", "", &alert("danger", &e.to_string())),
+                Ok(()) => Redirect::to(&format!("/h/{slug}?tab=music")).into_response(),
+                Err(e) => home_page(&app, &h, "music", "", &alert("danger", &e.to_string())),
             }
         }
-        None => home_page(&app, &h, "settings", "", &alert("danger", "That ringtone cannot be played on the stick.")),
+        None => home_page(&app, &h, "music", "", &alert("danger", "That ringtone cannot be played on the stick.")),
     }
 }
 
@@ -578,8 +575,9 @@ pub(crate) fn home_page(app: &App, h: &HomeRow, tab: &str, find: &str, above: &s
     let base = format!("/h/{}", h.slug);
     let body = app.home(h.id).and_then(|home| home_tab(app, h, &home, tab, find));
     let body = body.unwrap_or_else(|e| alert("danger", &format!("{e}. Restore it from a full backup.")));
-    let nav = icon_link(&format!("/p/{}", h.slug), "eye", "His page") + &icon_link("/system", "cog", "System");
-    page(&h.slug, &nav, &(tabs(&base, tab, &HOME_TABS) + above + &body)).into_response()
+    let nav = word_link(&format!("/p/{}", h.slug), "eye", "His page") + &word_link("/system", "cog", "Hub settings");
+    let name = app.home(h.id).and_then(|home| home.pets()).ok().and_then(|p| p.first().map(|p| p.name.clone()));
+    page_look(name.as_deref().unwrap_or(&h.slug), &nav, &(tabs(&base, tab, &HOME_TABS) + above + &body), crate::look::of(app, h).key).into_response()
 }
 
 pub(crate) fn missing() -> Response {
@@ -589,7 +587,7 @@ pub(crate) fn missing() -> Response {
 pub async fn home(_: Admin, State(app): State<App>, Path(slug): Path<String>, Query(q): Query<HashMap<String, String>>) -> Response {
     let Some(h) = app.by_slug(&slug) else { return missing() };
     let get = |k: &str| q.get(k).map_or("", |s| s);
-    let tab = if q.contains_key("tab") { get("tab") } else { "pets" };
+    let tab = if q.contains_key("tab") { get("tab") } else { "general" };
     home_page(&app, &h, tab, get("find"), "")
 }
 
@@ -624,13 +622,17 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
     let Some(h) = app.by_slug(&slug) else { return missing() };
     let get = |k: &str| f.get(k).map_or("", |s| s);
     let num = |k: &str| get(k).parse::<i64>().ok();
-    let back = |tab: &str| if tab == "pets" { format!("/h/{slug}") } else { format!("/h/{slug}?tab={tab}") };
+    let back = |tab: &str| if tab == "general" { format!("/h/{slug}") } else { format!("/h/{slug}?tab={tab}") };
     let done: Res<String> = (|| {
         Ok(match action.as_str() {
+            "look" => {
+                crate::look::set(&app.home(h.id)?, get("look"))?;
+                back("general")
+            }
             "rename" => {
                 let clean = app.home(h.id)?.rename(get("name"))?;
                 app.log(&format!("{slug}: renamed to {clean}"));
-                back("settings")
+                back("general")
             }
             "visit_stick" => {
                 // Stick-to-stick visit: send this pet (kin + name) to visit another home's stick
@@ -654,7 +656,7 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
             }
             "settings" => {
                 let mut change = serde_json::Map::new();
-                for (k, ok) in [("bright", &[1, 2, 3][..]), ("sound", &[0, 1]), ("sleep", &[30, 60, 120]), ("claude", &[0, 1]), ("weather", &[0, 1]), ("clock", &[0, 1])] {
+                for (k, ok) in [("bright", &[1, 2, 3][..]), ("sound", &[0, 1]), ("claude", &[0, 1]), ("weather", &[0, 1]), ("clock", &[0, 1])] {
                     if let Some(v) = num(k).filter(|v| ok.contains(v)) {
                         change.insert(k.into(), v.into());
                     }
@@ -671,11 +673,11 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
                     }
                 }
                 app.change_setting(h.id, change.into())?;
-                back("settings")
+                back("general")
             }
             "flags" => {
                 app.set_flags(h.id, num("hidden") == Some(1), num("claude") == Some(1))?;
-                back("settings")
+                back("general")
             }
             "tune" => {
                 let text = if num("forget") == Some(1) {
@@ -684,21 +686,21 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
                     crate::tune::clean(get("tune")).ok_or("That is not a ringtone he can play. It looks like name:d=4,o=5,b=120:c,e,g and lasts 1 to 90 s.")?
                 };
                 app.change_tune(h.id, &text)?;
-                back("settings")
+                back("music")
             }
             "restore" => {
                 app.restore(h.id, num("save").ok_or("which save?")?)?;
                 app.log(&format!("{slug}: a save is to be put back"));
-                back("backup")
+                back("stick")
             }
             "forget" => {
                 app.home(h.id)?.forget_written()?;
-                back("history")
+                back("messages")
             }
             "aside" => {
                 app.set_aside(h.id, num("aside") == Some(1))?;
                 app.log(&format!("{slug}: {}", if num("aside") == Some(1) { "put aside" } else { "brought back" }));
-                back("pets")
+                back("general")
             }
             "delete" => {
                 app.delete_home(h.id, get("name"))?;
@@ -714,7 +716,7 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
                     "delete" => home.delete_picture(id)?,
                     _ => return Err("hide, show or delete".into()),
                 }
-                back("pets")
+                format!("/p/{slug}/pics")
             }
             _ => return Err("no such thing to do".into()),
         })
@@ -724,6 +726,6 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
     }
     match done {
         Ok(to) => Redirect::to(&to).into_response(),
-        Err(e) => home_page(&app, &h, if action == "tune" { "settings" } else { "pets" }, "", &alert("danger", &e.to_string())),
+        Err(e) => home_page(&app, &h, if action == "tune" { "music" } else { "general" }, "", &alert("danger", &e.to_string())),
     }
 }

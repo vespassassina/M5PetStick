@@ -23,11 +23,11 @@ async fn a_tune_sent_from_the_page_reaches_the_stick_until_he_has_it() {
     assert_eq!(r.status(), 303);
     let m = next(&mut ws).await;
     assert_eq!((m["type"].as_str(), m["tune"].as_str()), (Some("tune"), Some("mine:d=4,b=60:c,d,e")));
-    let page = c.get(s.url("/h/pip?tab=settings")).header("cookie", &cookie).send().await.unwrap().text().await.unwrap();
+    let page = c.get(s.url("/h/pip?tab=music")).header("cookie", &cookie).send().await.unwrap().text().await.unwrap();
     assert!(page.contains("Waiting for him"));
     say(&mut ws, json!({ "type": "tuned" })).await;
     news(&mut ws, 7, "fed", "").await; // heard: nothing is left to send
-    let page = c.get(s.url("/h/pip?tab=settings")).header("cookie", &cookie).send().await.unwrap().text().await.unwrap();
+    let page = c.get(s.url("/h/pip?tab=music")).header("cookie", &cookie).send().await.unwrap().text().await.unwrap();
     assert!(!page.contains("Waiting for him"));
 
     // Forget it.

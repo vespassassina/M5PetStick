@@ -36,7 +36,7 @@ A small server in one Docker container, for your home network. It is optional.
 | Diary | One page for each pet. Every day he writes about it, with his pictures |
 | Pictures | His album, by adventures, friends and discoveries, with a slideshow |
 | Telling you | He writes to you on Telegram, ntfy, email or Discord. Off until you set it up |
-| System | History, settings, and a backup every night |
+| Settings | His look, sound and messages, history, and a backup every night |
 
 A stick on the same network finds it and moves in by itself.
 
@@ -49,8 +49,8 @@ cargo build --release          # for a Linux host: cargo zigbuild --release --ta
 
 Then:
 
-1. Open `http://<your host>:8095`. Open System and type a password. **The first one typed is the password**, so do it at once.
-2. A stick on the same network with an empty AgentChan field moves in by itself: when you save its setup page, at start, or within half an hour on the island. Turn this off in System, Basics.
+1. Open `http://<your host>:8095`. Open Settings and type a password. **The first one typed is the password**, so do it at once.
+2. A stick on the same network with an empty AgentChan field moves in by itself: when you save its setup page, at start, or within half an hour on the island. Turn this off in Settings, General.
 3. A stick that can not be found (another network, or Docker on a Mac or Windows): on the Hub, add a pet, then type `<your host>:8095` in the AgentChan field and the code under Desk code.
 
 **Backups.** One full backup a night goes to `server/backups`, and seven are kept. Put that folder on another disk (`PETSTICK_BACKUPS`). Channel keys are not in them.
@@ -59,7 +59,7 @@ It speaks plain HTTP, and it uses the host's network to hear sticks (TCP 8095, U
 
 ### With AI
 
-If you run an AgentChan server, pair the Hub with it in System, Basics, and choose which pets hear it. What the agent sends arrives on the stick as mail. A stick without a Hub can pair with AgentChan directly.
+If you run an AgentChan server, pair the Hub with it in Settings, AI & voice, and choose which pets hear it. What the agent sends arrives on the stick as mail. A stick without a Hub can pair with AgentChan directly.
 
 An AI that answers what you do with him, and makes new things for him, is in the [plan](docs/PLAN.md). It is not built. When it is, it will be off until you turn it on, with its cost shown and a limit a day.
 

@@ -3,7 +3,8 @@
 use crate::app::{App, HomeRow};
 use crate::diary;
 use crate::guide;
-use crate::html::{esc, icon, icon_link, page};
+use crate::system::{form, hidden, session};
+use crate::html::{esc, icon, icon_link, word_link, page, page_look};
 use crate::store::{now, Home, News, Pet, Picture};
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -63,7 +64,7 @@ fn card(app: &App, h: &HomeRow) -> String {
             esc(&e.to_string())
         )
     });
-    format!(r#"<a class="card" href="/p/{}" data-id="{}">{inside}</a>"#, h.slug, h.id)
+    format!(r#"<a class="card" href="/p/{}" data-id="{}" data-look="{}">{inside}</a>"#, h.slug, h.id, crate::look::of(app, h).key)
 }
 
 /// Dragging sorts the cards on desktop. On phones, touch scrolls cleanly.
@@ -83,7 +84,7 @@ pub async fn hub(State(app): State<App>) -> Html<String> {
         body.push_str(&card(&app, h));
     }
     body.push_str(&format!(r#"<a class="card nothing" href="/add" title="Add a pet" aria-label="Add a pet">{}</a></div>{SORT}"#, icon("plus")));
-    page("Hub", &(icon_link("/manual", "book", "Manual") + &icon_link("/system", "cog", "System")), &body)
+    page("Hub", &(word_link("/manual", "book", "Manual") + &word_link("/system", "cog", "Settings")), &body)
 }
 
 const ALBUMS: [&str; 3] = ["adventures", "friends", "discoveries"];
@@ -117,7 +118,7 @@ pub(crate) fn profile(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pic
         esc(name),
         esc(doing),
         tab("", "book", "Diary"),
-        tab("/pics", "grid", "Pictures"),
+        tab("/pics", "grid", "Photos"),
         tab("/life", "star", "Life"),
         tab("/tree", "tree", "Tree"),
     )
@@ -169,13 +170,14 @@ pub(crate) fn gathered(home: &Home, slug: &str) -> crate::store::Res<(Vec<Pet>, 
 }
 
 /// `pet` and `pictures` are his, for the guide to his menus beside the page.
-pub(crate) fn pet_page(h: &HomeRow, pet: Option<&Pet>, name: &str, pictures: &[Picture], body: &str) -> Html<String> {
+pub(crate) fn pet_page(app: &App, h: &HomeRow, pet: Option<&Pet>, name: &str, pictures: &[Picture], body: &str) -> Html<String> {
     let slug = &h.slug;
     let album = pictures.iter().any(|p| pet.is_some_and(|mine| mine.gen == p.gen));
     let guide = guide::aside(pet.map(|p| &p.state), album);
-    let body = format!(r#"<div class="with-guide"><div class="beside">{body}</div>{guide}</div>"#);
-    let nav = icon_link(&format!("/p/{slug}/show"), "play", "Slideshow") + &icon_link("/manual", "book", "Manual") + &icon_link(&format!("/h/{slug}"), "cog", "System");
-    page(name, &nav, &body)
+    let look = crate::look::of(app, h);
+    let body = format!(r#"<div class="beside">{}{body}</div>{guide}"#, look.head());
+    let nav = guide::button() + &icon_link(&format!("/p/{slug}/show"), "play", "Slideshow") + &icon_link("/manual", "book", "Manual") + &icon_link(&format!("/h/{slug}"), "cog", "Settings");
+    page_look(name, &nav, &body, look.key)
 }
 
 pub(crate) fn answer(h: &HomeRow, out: crate::store::Res<Html<String>>) -> Response {
@@ -219,9 +221,15 @@ pub async fn blog(State(app): State<App>, Path(slug): Path<String>) -> Response 
             body.push_str(&format!(r#"<details class="card"><summary>{} {}</summary><div class="grid">{}</div></details>"#, icon("star"), esc(&past.name), tiles(&app, &slug, &theirs)));
         }
         body.push_str("</div>");
-        Ok(pet_page(&h, pets.first(), &name, &mine, &body))
+        Ok(pet_page(&app, &h, pets.first(), &name, &mine, &body))
     })();
     answer(&h, out)
+}
+
+/// A pet put aside is gone for visitors; his photos stay in the owner's reach.
+fn for_photos(app: &App, slug: &str, headers: &HeaderMap) -> Option<HomeRow> {
+    let owner = session(headers).is_some_and(|s| app.logged_in(s));
+    app.by_slug(slug).filter(|h| owner || !h.aside)
 }
 
 fn tiles(app: &App, slug: &str, pictures: &[&Picture]) -> String {
@@ -230,8 +238,9 @@ fn tiles(app: &App, slug: &str, pictures: &[&Picture]) -> String {
         .map(|p| {
             let words = esc(&p.line);
             let place = if p.place.is_empty() { String::new() } else { format!("{} · ", esc(&p.place)) };
+            let link = if p.hidden { String::new() } else { format!(r#" href="/p/{slug}/show#p{}""#, p.id) };
             format!(
-                r#"<a href="/p/{slug}/show#p{0}" title="{words} · {place}{1}"><img class="picture" src="/p/{slug}/pic/{0}.png" alt="{words}" loading="lazy"></a>"#,
+                r#"<a{link} title="{words} · {place}{1}"><img class="picture" src="/p/{slug}/pic/{0}.png" alt="{words}" loading="lazy"></a>"#,
                 p.id,
                 when(app, p.at),
             )
@@ -239,8 +248,8 @@ fn tiles(app: &App, slug: &str, pictures: &[&Picture]) -> String {
         .collect()
 }
 
-pub async fn pictures(State(app): State<App>, Path(slug): Path<String>, Query(q): Query<HashMap<String, String>>) -> Response {
-    let Some(h) = shown(&app, &slug) else { return missing() };
+pub async fn pictures(State(app): State<App>, Path(slug): Path<String>, Query(q): Query<HashMap<String, String>>, headers: HeaderMap) -> Response {
+    let Some(h) = for_photos(&app, &slug, &headers) else { return missing() };
     let album = q.get("album").map(String::as_str).filter(|a| ALBUMS.contains(a));
     let out = (|| -> crate::store::Res<Html<String>> {
         let home = app.home(h.id)?;
@@ -260,15 +269,45 @@ pub async fn pictures(State(app): State<App>, Path(slug): Path<String>, Query(q)
         body.push_str(&chip(Some("discoveries"), "Discoveries"));
         body.push_str("</nav>");
         let shots = home.pictures(album)?;
-        let mine: Vec<&Picture> = shots.iter().filter(|p| !p.hidden && p.gen == now_gen).collect();
+        let owner = session(&headers).is_some_and(|s| app.logged_in(s));
+        let mine: Vec<&Picture> = shots.iter().filter(|p| (owner || !p.hidden) && p.gen == now_gen).collect();
+        let earlier: Vec<&Picture> = shots.iter().filter(|p| owner && p.gen != now_gen).collect();
         if mine.is_empty() {
             body.push_str(&format!(r#"<div class="card nothing" title="No pictures yet">{}</div>"#, icon("grid")));
+        } else if owner {
+            body.push_str(&owned(&app, &slug, &mine));
         } else {
             body.push_str(&format!(r#"<div class="grid">{}</div>"#, tiles(&app, &slug, &mine)));
         }
-        Ok(pet_page(&h, pets.first(), &name, &own, &body))
+        if !earlier.is_empty() {
+            body.push_str(&format!(r#"<details class="card"><summary>Earlier pets</summary>{}</details>"#, owned(&app, &slug, &earlier)));
+        }
+        Ok(pet_page(&app, &h, pets.first(), &name, &own, &body))
     })();
     answer(&h, out)
+}
+
+/// The owner's photos, each with what he may do to it.
+fn owned(app: &App, slug: &str, pictures: &[&Picture]) -> String {
+    let mut out = String::from(r#"<div class="grid">"#);
+    for p in pictures {
+        let (op, eye, word) = if p.hidden { ("show", "eye-off", "Show") } else { ("hide", "eye", "Hide") };
+        let act = |op: &str, i: &str, word: &str| {
+            form(
+                &format!("/h/{slug}/picture"),
+                &format!(r#"{}{}<button class="btn btn-ghost icon-btn" title="{word}" aria-label="{word}">{}</button>"#, hidden("id", &p.id.to_string()), hidden("do", op), icon(i)),
+            )
+        };
+        out.push_str(&format!(
+            r#"<figure class="owned{}">{}<figcaption class="row">{}<details><summary class="btn btn-ghost icon-btn" title="Delete" aria-label="Delete">{}</summary>{}</details></figcaption></figure>"#,
+            if p.hidden { " is-hidden" } else { "" },
+            tiles(app, slug, &[*p]),
+            act(op, eye, word),
+            icon("trash"),
+            act("delete", "trash", "Delete for good"),
+        ));
+    }
+    out + "</div>"
 }
 
 const SLIDES: &str = r#"<script>
@@ -282,8 +321,8 @@ document.querySelector('[data-next]')?.addEventListener('click',()=>s.length&&go
 document.querySelector('[data-full]').onclick=()=>document.documentElement.requestFullscreen?.();
 </script>"#;
 
-pub async fn show(State(app): State<App>, Path(slug): Path<String>) -> Response {
-    let Some(h) = shown(&app, &slug) else { return missing() };
+pub async fn show(State(app): State<App>, Path(slug): Path<String>, headers: HeaderMap) -> Response {
+    let Some(h) = for_photos(&app, &slug, &headers) else { return missing() };
     let pictures = app.home(h.id).and_then(|home| home.pictures(None)).unwrap_or_default();
     let mut body = String::from(r#"<div class="show">"#);
     for p in pictures.iter().filter(|p| !p.hidden) {
@@ -308,7 +347,7 @@ pub async fn show(State(app): State<App>, Path(slug): Path<String>) -> Response 
 pub async fn picture(State(app): State<App>, headers: HeaderMap, Path((slug, file)): Path<(String, String)>) -> Response {
     let owner = crate::system::session(&headers).is_some_and(|s| app.logged_in(s));
     let id = file.strip_suffix(".png").and_then(|f| f.parse::<i64>().ok());
-    match (shown(&app, &slug), id) {
+    match (for_photos(&app, &slug, &headers), id) {
         (Some(h), Some(id)) => match app.home(h.id).and_then(|home| home.picture_file(id, owner)) {
             Ok(b) => ([(header::CONTENT_TYPE, "image/png")], b).into_response(),
             Err(_) => missing(),
