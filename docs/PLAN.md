@@ -159,7 +159,7 @@ Suggested order: 28, 29, 30, 31, 32, 33.
 
 - [ ] **Sprint 42: make things by voice.** "make me a red hat" and he gets one.
   - [x] Hub: wish, drawing, simple shapes
-  - [ ] Deploy to the Hub
+  - [x] Deploy to the Hub
   - [ ] Try it on the stick
 
 ## Later
