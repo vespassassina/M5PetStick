@@ -1,5 +1,14 @@
 # Decisions
 
+- 2027-01-01: Silencing is per pet (Telling you tab). The Hub-wide Quiet switch
+  is gone: it sat on a page about Mail and ntfy, and its job was a pet's. A
+  silence set there before the update ends. The Channels page keeps only the two
+  services.
+
+- 2027-01-01: The tune list grows with melodies older than copyright only, 15
+  now. Songs still in copyright stay out, as before; the owner can paste their
+  own. **Test** plays a tune in the browser, so the stick is not needed to choose.
+
 - 2027-01-01: His save outgrew the link: as hex it is 1673 bytes on the stick
   (limit 1100) and 1648 characters on the Hub (limit 1024). The stick hung up
   and retried for ever, so nothing from the Hub arrived, and no backup had been

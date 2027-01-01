@@ -522,10 +522,23 @@ async fn hub_overhaul_gmail_app_password_and_new_channels() {
     let cfg = channels::load(&s.app).unwrap();
     assert_eq!(cfg.channels.len(), 3);
 
-    // /system/channels lists pet channels overview and Gmail App Password guidance
+    // silence is the pet's own, set on his page
+    post("/h/pip/tell", &[("do", "hush"), ("hours", "24")]).await.unwrap();
+    let tell = c.get(s.url("/h/pip?tab=tell")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    assert!(tell.contains("Silent until"), "{tell}");
+    post("/h/pip/tell", &[("do", "hush"), ("hours", "0")]).await.unwrap();
+    let tell = c.get(s.url("/h/pip?tab=tell")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    assert!(!tell.contains("Silent until"), "{tell}");
+
+    // one mail form and one ntfy form: saving one leaves the other
+    post("/system/channels", &[("server", "https://ntfy.example.com"), ("token", "")]).await.unwrap();
+    assert_eq!(channels::load(&s.app).unwrap().mail.password, "abcdefghijklmnop");
+    assert_eq!(channels::load(&s.app).unwrap().ntfy.server, "https://ntfy.example.com");
+
+    // /system/channels holds what the pets share, and nothing of one pet
     let ch_html = c.get(s.url("/system/channels")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
     assert!(ch_html.contains("myaccount.google.com/apppasswords"), "Gmail App Password link");
-    assert!(ch_html.contains("Manage channels") && ch_html.contains("Slack") && ch_html.contains("Pushover"), "pet channel badges");
+    assert!(!ch_html.contains("/h/pip") && !ch_html.contains("Silence"), "no pet settings under System");
 
     // /system/basics shows Standalone & Level 5 AgentChan card
     let basics_html = c.get(s.url("/system/basics")).header("cookie", &session).send().await.unwrap().text().await.unwrap();

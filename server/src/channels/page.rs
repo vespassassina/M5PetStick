@@ -3,7 +3,7 @@
 
 use super::{load, name, send, title, update, Channel, Mail, KINDS};
 use crate::app::{hex, random, App, HomeRow};
-use crate::html::esc;
+use crate::html::{esc, icon};
 use crate::store::{now, Res};
 use crate::system::{alert, button, choice, field, form, hidden, home_page, missing, shared, when, Admin};
 use axum::extract::{Form, Path, State};
@@ -80,6 +80,19 @@ fn card(action: &str, c: &Channel) -> String {
     s + "</div></div>"
 }
 
+/// Silence for this pet alone. His "hush" in a chat sets the same thing.
+fn hush_card(app: &App, h: &HomeRow, action: &str) -> String {
+    let until: i64 = app.get(&format!("hush_until:{}", h.id)).and_then(|v| v.parse().ok()).unwrap_or(0);
+    let note = match until {
+        i64::MAX => alert("warning", "Silent until you say."),
+        u if u > now() => alert("warning", &format!("Silent until {}.", when(app, u))),
+        _ => String::new(),
+    };
+    let lengths = [(0, "Off"), (1, "An hour"), (24, "A day"), (-1, "Until I say")];
+    let pick = hidden("do", "hush") + &choice("Silence him", "hours", 0, &lengths) + &button("Set", "secondary");
+    format!(r#"<div class="card"><h3>Quiet</h3>{note}{}</div>"#, form(action, &pick))
+}
+
 pub(crate) fn tell_tab(app: &App, h: &HomeRow) -> Res<String> {
     let cfg = load(app)?;
     let action = format!("/h/{}/tell", h.slug);
@@ -87,6 +100,7 @@ pub(crate) fn tell_tab(app: &App, h: &HomeRow) -> Res<String> {
     for c in cfg.channels.iter().filter(|c| c.home == h.id) {
         s += &card(&action, c);
     }
+    s += &hush_card(app, h, &action);
     s += "</div>";
     let mut ways = String::from(r#"<label class="field"><span class="label">Channel</span><select class="input" name="kind" id="ch-kind">"#);
     for (key, word) in WAYS {
@@ -192,6 +206,15 @@ async fn act(app: &App, h: &HomeRow, f: &HashMap<String, String>) -> Res<String>
     if what == "add" {
         return new_channel(app, h.id, f);
     }
+    if what == "hush" {
+        let until = match get("hours").parse::<i64>()? {
+            n if n < 0 => i64::MAX,
+            0 => 0,
+            n => now() + n.min(24 * 30) * 3600,
+        };
+        app.set(&format!("hush_until:{}", h.id), Some(&until.to_string()))?;
+        return Ok("Saved.".into());
+    }
     let id: u32 = get("id").parse()?;
     let cfg = load(app)?;
     let c = cfg.channel(id).filter(|c| c.home == h.id).ok_or("that channel is not here")?.clone();
@@ -250,7 +273,7 @@ pub(crate) async fn tell(_: Admin, State(app): State<App>, Path(slug): Path<Stri
     home_page(&app, &h, "tell", "", &above)
 }
 
-// ---- the Hub's share: the mail account, the ntfy server, silence ----
+// ---- the Hub's share: the mail account and the ntfy server ----
 
 fn system_page(app: &App, above: &str) -> Html<String> {
     let cfg = load(app).unwrap_or_default();
@@ -260,7 +283,7 @@ fn system_page(app: &App, above: &str) -> Html<String> {
         s += &alert("warning", &format!("Keys are not in backups. Add these again on each pet's page: {}.", missing.join(", ")));
     }
     let m = &cfg.mail;
-    let mut presets = String::from(r#"<label class="field"><span class="label">Mail</span><select class="input" name="preset">"#);
+    let mut presets = String::from(r#"<label class="field"><span class="label">Service</span><select class="input" name="preset" onchange="this.form.querySelector('details').open=this.value==='custom'">"#);
     for (key, word, ..) in PRESETS {
         let sel = if key == m.preset { " selected" } else { "" };
         presets += &format!(r#"<option value="{key}"{sel}>{word}</option>"#);
@@ -269,47 +292,30 @@ fn system_page(app: &App, above: &str) -> Html<String> {
     let kept = |v: &str| if v.is_empty() { "" } else { r#"placeholder="saved (leave blank to keep)""# };
     let text = |label, name, v: &str| field(label, name, "text", &format!(r#"value="{}" autocomplete="off""#, esc(v)));
 
-    // Overview of every pet's configured channels (Telegram, Discord, Slack, Pushover, ntfy, Email, Webhook)
-    let mut pet_links = String::new();
-    for h in app.homes().unwrap_or_default().into_iter().filter(|h| !h.aside) {
-        let active: Vec<String> = cfg.channels.iter().filter(|c| c.home == h.id).map(|c| format!(r#"<span class="badge badge-success">{}</span>"#, title(&c.kind))).collect();
-        let badges = if active.is_empty() { r#"<span class="badge">none yet</span>"#.into() } else { active.join(" ") };
-        pet_links.push_str(&format!(
-            r#"<div class="row sys-row"><div><b>{}</b> {badges}</div><a class="btn btn-primary" href="/h/{}?tab=tell">Manage channels →</a></div>"#,
-            esc(&h.slug),
-            esc(&h.slug),
-        ));
-    }
-    if pet_links.is_empty() {
-        pet_links.push_str(r#"<small class="hint">Pair a stick first to add Telegram, Discord, Slack, Pushover, ntfy, or Email channels.</small>"#);
-    }
-
-    let account = hidden("do", "keys")
-        + &presets
-        + r#"<small class="hint"><b>Gmail:</b> regular passwords will not work. Create a 16-letter <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Google App Password</a> (spaces are removed automatically).</small>"#
-        + &text("Email / User", "user", &m.user)
-        + &field("App Password / SMTP Password", "password", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&m.password)))
-        + &text("From (optional, defaults to User)", "from", &m.from)
-        + &text("SMTP Host (Another only)", "host", &m.host)
-        + &field("SMTP Port (Another only)", "port", "number", &format!(r#"value="{}""#, if m.port == 0 { 587 } else { m.port }))
-        + &text("ntfy server", "server", &cfg.ntfy.server)
-        + &field("ntfy token (optional)", "token", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&cfg.ntfy.token)))
-        + &button("Save mail & ntfy", "primary");
-
-    let mut hush_note = String::new();
-    if cfg.quiet_until == i64::MAX {
-        hush_note = alert("warning", "Silent until you say.");
-    } else if cfg.quiet_until > now() {
-        hush_note = alert("warning", &format!("Silent until {}.", when(app, cfg.quiet_until)));
-    }
-    let lengths = [(0, "Off"), (1, "An hour"), (24, "A day"), (-1, "Until I say")];
-    let hush = hidden("do", "hush") + &choice("Silence everyone", "hours", 0, &lengths) + &button("Set", "secondary");
+    let info = format!(
+        r#"<a class="btn btn-ghost icon-btn" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener" title="Gmail needs a 16-letter App Password, not your own. Make one here." aria-label="Make a Gmail App Password">{}</a>"#,
+        icon("info")
+    );
+    let open = if m.preset == "custom" { " open" } else { "" };
+    let account = format!(
+        r#"{}{presets}{}{}<details{open}><summary class="btn btn-ghost">More</summary><div class="form">{}{}{}</div></details>{}"#,
+        hidden("do", "keys"),
+        text("Email", "user", &m.user),
+        field("Password", "password", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&m.password))),
+        text("From, if not the email", "from", &m.from),
+        text("SMTP host", "host", &m.host),
+        field("SMTP port", "port", "number", &format!(r#"value="{}""#, if m.port == 0 { 587 } else { m.port })),
+        button("Save", "primary"),
+    );
+    let ntfy = hidden("do", "keys")
+        + &text("Server", "server", &cfg.ntfy.server)
+        + &field("Token, if it asks", "token", "password", &format!(r#"autocomplete="new-password" {}"#, kept(&cfg.ntfy.token)))
+        + &button("Save", "secondary");
 
     s += &format!(
         r#"<div class="sys-grid">
-  <section class="card sys-card"><h3>Pet Channels (Telegram, Discord, Slack, Pushover, ntfy, Email, Webhook)</h3><small class="hint">Each pet has its own notification channels so multiple pets never mix.</small>{pet_links}</section>
-  <section class="card sys-card"><h3>Email (Gmail App Password) &amp; ntfy Server</h3><form method="post" action="/system/channels" class="form">{account}</form></section>
-  <section class="card sys-card"><h3>Global Quiet / Silence</h3>{hush_note}<form method="post" action="/system/channels" class="form">{hush}</form></section>
+  <section class="card sys-card"><div class="row sys-head"><h3>Mail</h3>{info}</div><form method="post" action="/system/channels" class="form">{account}</form></section>
+  <section class="card sys-card"><h3>ntfy</h3><form method="post" action="/system/channels" class="form">{ntfy}</form></section>
 </div>"#
     );
     shared("channels", &s)
@@ -321,34 +327,35 @@ pub(crate) async fn system(_: Admin, State(app): State<App>) -> Html<String> {
 
 fn set_shared(app: &App, f: &HashMap<String, String>) -> Res<()> {
     let get = |k: &str| f.get(k).map_or("", |s| s.trim());
-    if get("do") == "hush" {
-        let until = match get("hours").parse::<i64>()? {
-            h if h < 0 => i64::MAX,
-            0 => 0,
-            h => now() + h.min(24 * 30) * 3600,
-        };
-        return update(app, |cfg| cfg.quiet_until = until);
-    }
-    let preset = PRESETS.iter().find(|p| p.0 == get("preset")).ok_or("choose a mail service")?;
-    let (host, port, tls) = match preset.0 {
-        "custom" => {
-            let port = get("port").parse().unwrap_or(587);
-            (get("host").to_string(), port, if port == 465 { "tls" } else { "starttls" })
+    // the mail form and the ntfy form each send only their own fields
+    let mail = match f.contains_key("preset") {
+        false => None,
+        true => {
+            let preset = PRESETS.iter().find(|p| p.0 == get("preset")).ok_or("choose a mail service")?;
+            let (host, port, tls) = match preset.0 {
+                "custom" => {
+                    let port = get("port").parse().unwrap_or(587);
+                    (get("host").to_string(), port, if port == 465 { "tls" } else { "starttls" })
+                }
+                _ => (preset.2.to_string(), preset.3, preset.4),
+            };
+            Some((preset.0, host, port, tls))
         }
-        _ => (preset.2.to_string(), preset.3, preset.4),
     };
     let server = get("server").trim_end_matches('/');
     if !server.is_empty() && !server.starts_with("https://") && !server.starts_with("http://") {
         return Err("the ntfy server is a web address".into());
     }
     update(app, |cfg| {
-        let password = match get("password") {
-            "" => std::mem::take(&mut cfg.mail.password),
-            // Gmail App Passwords are often pasted with spaces ("abcd efgh ijkl mnop") — strip whitespace!
-            p if preset.0 == "gmail" => p.chars().filter(|c| !c.is_whitespace()).collect(),
-            p => p.to_string(),
-        };
-        cfg.mail = Mail { preset: preset.0.into(), host, port, tls: tls.into(), user: get("user").into(), password, from: get("from").into() };
+        if let Some((preset, host, port, tls)) = mail {
+            let password = match get("password") {
+                "" => std::mem::take(&mut cfg.mail.password),
+                // Gmail App Passwords are often pasted with spaces ("abcd efgh ijkl mnop")
+                p if preset == "gmail" => p.chars().filter(|c| !c.is_whitespace()).collect(),
+                p => p.to_string(),
+            };
+            cfg.mail = Mail { preset: preset.into(), host, port, tls: tls.into(), user: get("user").into(), password, from: get("from").into() };
+        }
         if !server.is_empty() {
             cfg.ntfy.server = server.into();
         }

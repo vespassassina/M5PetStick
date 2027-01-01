@@ -310,8 +310,13 @@ div.card.nothing { min-height: 12rem; }
 .sys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--space-4); align-items: start; }
 .sys-card { display: grid; gap: var(--space-3); align-content: start; box-shadow: var(--elev-sm); }
 .sys-card h3 { margin: 0; }
+.sys-head { justify-content: space-between; }
 .sys-row { justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
 .sys-row:first-of-type { border-top: 0; padding-top: 0; }
+details > .form { margin-top: var(--space-3); }
+.pick { flex-wrap: nowrap; }
+.pick .input { flex: 1; min-width: 0; }
+.playing { border-color: var(--accent); color: var(--accent-text); }
 .hint { display: block; color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.45; }
 .hint a { color: var(--accent-text); text-decoration: underline; }
 select.input { appearance: auto; }
@@ -494,3 +499,6 @@ main:has(.with-guide) { max-width: 80rem; }
   .grown > .tree text { font-size: var(--fs-lg); }
   .code { font-size: var(--fs-2xl); }
 }
+
+input[type="file"].input { display: flex; align-items: center; padding: var(--space-2) var(--space-3); }
+input[type="file"].input::file-selector-button { font: inherit; color: var(--accent-text); background: none; border: 0; margin-right: var(--space-3); cursor: pointer; }
