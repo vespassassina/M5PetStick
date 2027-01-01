@@ -81,6 +81,8 @@ New from the stick: more kinds of news (petted, fed, played, shaken, refused, st
 
 New to the stick: `do`, one step from the director, and `thing`, something made. Both are optional. An old stick ignores them.
 
+`tune` carries ringtone text for his guitar, empty to forget it. The Hub sends it until the stick answers `tuned`. An old stick never answers, so it keeps waiting.
+
 ## Blog
 What you see when you open the address. No menu bar full of things: his picture on top, one line of what he is doing now, then the feed.
 
@@ -105,7 +107,7 @@ One small cog. It asks for a password: the blogs are for anyone at home, this is
 |---|---|
 | Pets | every pet that lived here: egg, dates, stages, family, trips, counts. Export one as a file |
 | History | all his news, by day, with search. Kept for good: about 5 MB a year without pictures **(A)** |
-| Settings | what the stick's own setup page has, but the Wi-Fi; trips alone yes or no; Claude's messages yes or no |
+| Settings | what the stick's own setup page has, but the Wi-Fi; trips alone yes or no; Claude's messages yes or no; a tune for his guitar |
 | Stick | battery, version, last seen, pair a new one in its place |
 | Backup | his save, taken each night, 30 kept. His tree as it was that night is kept for good, about 100 KB a year, so the slider reaches back to the egg. Put a save back on his stick: asks twice, and saves what is there first |
 | AI | on or off for each piece, model, his limit, spent today and this month, last calls |

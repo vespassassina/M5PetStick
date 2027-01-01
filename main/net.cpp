@@ -633,7 +633,14 @@ static void hear(const char *p, size_t len) {
       sending = false;
       look_at = 0;
     }
-  } else xQueueSend(heard, &m, pdMS_TO_TICKS(1000));
+  } else {
+    if (m.kind == HubMsg::Tune) {  // so his own page shows it too, and does not post the old one back
+      Hold h;
+      strlcpy(tune, reinterpret_cast<const char *>(m.data), sizeof tune);
+      tune_new = false;
+    }
+    xQueueSend(heard, &m, pdMS_TO_TICKS(1000));
+  }
 }
 static void keep_line() {  // until it is cut or something else is to be done
   Settings s;

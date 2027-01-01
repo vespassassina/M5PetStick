@@ -14,6 +14,7 @@ mod link;
 mod pages;
 mod store;
 mod system;
+pub mod tune;
 pub mod tree;
 
 pub use app::{App, HomeRow};
