@@ -129,7 +129,7 @@ He takes his own too. There is room for 48. When it is full his oldest goes firs
 2. Paste a ringtone text (RTTTL) under Guitar tune. Save.
 3. When he is old enough, pick the guitar in the menu. He plays yours.
 
-With a Hub: on his page open **Settings**. Pick a tune, press **Test** to hear it in the browser, then **Teach him**. For one that is not in the list, pick **Your own…** and paste its text or choose a `.rtttl` file. The pack is in [tunes/](tunes/); its files also paste into the setup page.
+With a Hub: on his page open **Settings**. Paste the text or choose a `.rtttl` file, press the play button to hear it in the browser, then **Teach him**.
 
 ### Keep Claude company
 

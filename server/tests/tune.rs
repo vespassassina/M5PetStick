@@ -30,18 +30,13 @@ async fn a_tune_sent_from_the_page_reaches_the_stick_until_he_has_it() {
     let page = c.get(s.url("/h/pip?tab=settings")).header("cookie", &cookie).send().await.unwrap().text().await.unwrap();
     assert!(!page.contains("Waiting for him"));
 
-    // One from the pack.
-    assert_eq!(post(&[("pick", "Neon Pip")]).await.unwrap().status(), 303);
-    assert!(next(&mut ws).await["tune"].as_str().unwrap().starts_with("Neon Pip:"));
-    say(&mut ws, json!({ "type": "tuned" })).await;
-
     // Forget it.
     assert_eq!(post(&[("forget", "1")]).await.unwrap().status(), 303);
     assert_eq!(next(&mut ws).await["tune"].as_str(), Some(""));
     say(&mut ws, json!({ "type": "tuned" })).await;
 
     // Not a ringtone: said so, nothing sent.
-    for bad in [&[("tune", "hello")][..], &[("tune", "")], &[("pick", "nothing")]] {
+    for bad in [&[("tune", "hello")][..], &[("tune", "")]] {
         let r = post(bad).await.unwrap();
         assert_eq!(r.status(), 200);
         assert!(r.text().await.unwrap().contains("alert-danger"));

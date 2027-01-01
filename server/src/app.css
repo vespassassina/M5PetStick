@@ -314,8 +314,6 @@ div.card.nothing { min-height: 12rem; }
 .sys-row { justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
 .sys-row:first-of-type { border-top: 0; padding-top: 0; }
 details > .form { margin-top: var(--space-3); }
-.pick { flex-wrap: nowrap; }
-.pick .input { flex: 1; min-width: 0; }
 .playing { border-color: var(--accent); color: var(--accent-text); }
 .hint { display: block; color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.45; }
 .hint a { color: var(--accent-text); text-decoration: underline; }

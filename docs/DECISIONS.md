@@ -1,5 +1,9 @@
 # Decisions
 
+- 2027-01-01: No tune pack: the owner did not like any of them on a guitar.
+  The Hub sends only what is pasted or loaded, and `tunes/` is gone. This
+  supersedes both tune entries below; **Test** stays.
+
 - 2027-01-01: Silencing is per pet (Telling you tab). The Hub-wide Quiet switch
   is gone: it sat on a page about Mail and ntfy, and its job was a pet's. A
   silence set there before the update ends. The Channels page keeps only the two

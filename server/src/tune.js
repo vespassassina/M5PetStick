@@ -1,13 +1,12 @@
 // Plays ringtone text in the browser, read as core/song.cpp reads it.
 document.querySelectorAll('[data-tune-form]').forEach(form => {
-  const pick = form.pick, own = form.querySelector('[data-own]'), test = form.querySelector('[data-test]'), file = own.querySelector('[type=file]');
+  const test = form.querySelector('[data-test]'), file = form.querySelector('[type=file]');
   let audio;
   const stop = () => { audio?.close(); audio = null; test.classList.remove('playing'); test.title = 'Hear it'; };
-  pick.addEventListener('change', () => { stop(); own.hidden = pick.value !== ''; });
   file.addEventListener('change', () => file.files[0]?.text().then(t => form.tune.value = t));
   test.addEventListener('click', () => {
     if (audio) return stop();
-    const text = (pick.value ? pick.selectedOptions[0].dataset.tune : form.tune.value).toLowerCase().split(':');
+    const text = form.tune.value.toLowerCase().split(':');
     if (text.length < 3) return form.tune.reportValidity();
     const head = Object.fromEntries(text[1].replace(/\s/g, '').split(',').map(p => p.split('=')));
     audio = new AudioContext();

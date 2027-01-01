@@ -21,7 +21,6 @@
 #include "../core/web.h"
 #include "../core/outside.h"
 #include <cmath>
-#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <cstdio>
@@ -2462,16 +2461,6 @@ static void sprint35_voice_stream() {
   CHECK(voice_frame_json(packed, nbytes, 8000, js, 20) == 0);  // buffer too small -> safely rejected
 }
 static void sprint36_hub_tunes() {
-  Song s;
-  int found = 0;
-  for (const auto &f : std::filesystem::directory_iterator("tunes")) {  // the pack the Hub offers
-    std::ifstream in(f.path());
-    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    CHECK(read_song(text.c_str(), s));
-    found++;
-  }
-  CHECK(found >= 7);
-
   static HubMsg m;
   auto hear = [&](const std::string &j) { return read_hub(j.data(), j.size(), m); };
   const std::string one = "mine:d=4,b=60:c,d,e";
