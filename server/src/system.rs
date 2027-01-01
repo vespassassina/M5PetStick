@@ -398,11 +398,14 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
             let waiting = if home.get("set")?.is_some() || home.get("tune")?.is_some() { alert("warning", "Waiting for him.") } else { String::new() };
             let cur_name = home.pet()?.map(|p| p.name).unwrap_or_else(|| h.slug.clone());
             format!(
-                r#"{waiting}<form method="post" action="{base}/rename" class="form card">{}{}</form>
-<form method="post" action="{base}/settings" class="form">{}{}{}{}{}{}{}</form>
-<form method="post" action="{base}/flags" class="form card">{}{}{}</form>{}"#,
+                r#"{waiting}<div class="sys-grid"><div class="form"><form method="post" action="{base}/rename" class="form card">{}{}</form>
+<form method="post" action="{base}/flags" class="form card">{}{}{}</form>{}</div><form method="post" action="{base}/settings" class="form card">{}{}{}{}{}{}{}</form></div>"#,
                 field("Pet name", "name", "text", &format!(r#"required maxlength="24" value="{}""#, esc(&cur_name))),
                 button("Rename", "primary"),
+                choice("On the Hub", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
+                choice("Gets the agent's messages", "claude", h.claude as i64, &[(1, "Yes"), (0, "No")]),
+                button("Keep", "secondary"),
+                tune_cards(&base),
                 choice("Brightness", "bright", number("bright", 2), &[(1, "Low"), (2, "Middle"), (3, "High")]),
                 choice("Sound", "sound", number("sound", 1), &[(1, "On"), (0, "Off")]),
                 choice("Sleeps after", "sleep", number("sleep", 60), &[(30, "30 s"), (60, "1 min"), (120, "2 min")]),
@@ -410,10 +413,6 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
                 choice("Weather outside", "weather", number("weather", 1), &[(1, "Show"), (0, "Hide")]),
                 choice("Time outside", "clock", number("clock", 1), &[(1, "Show"), (0, "Hide")]),
                 button("Send to him", "primary"),
-                choice("On the Hub", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
-                choice("Gets the agent's messages", "claude", h.claude as i64, &[(1, "Yes"), (0, "No")]),
-                button("Keep", "secondary"),
-                tune_cards(&base),
             )
         }
         "stick" => {
@@ -505,13 +504,21 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
 
 /// His guitar: one from the pack, or your own as ringtone text, typed or from a file.
 fn tune_cards(base: &str) -> String {
-    let picks: String = crate::tune::PACK.iter().map(|(name, _)| format!("<option>{name}</option>")).collect();
+    let picks: String = crate::tune::PACK
+        .iter()
+        .map(|(name, text)| format!(r#"<option value="{name}" data-tune="{}">{name}</option>"#, esc(text.trim())))
+        .collect();
+    let teach = button("Teach him", "primary");
+    let forget = button("Forget yours", "ghost");
     format!(
-        r#"<form method="post" action="{base}/tune" class="form card"><label class="field"><span class="label">Tune for his guitar</span><select class="input" name="pick">{picks}</select></label>{}</form>
-<form method="post" action="{base}/tune" class="form card"><label class="field" title="Ringtone text (RTTTL), 1 to 90 s, at most 511 characters"><span class="label">Your own</span><textarea class="input" name="tune" rows="4" spellcheck="false" required placeholder="name:d=4,o=5,b=120:c,e,g"></textarea></label><input class="input" type="file" accept=".rtttl,.txt" aria-label="Ringtone file" onchange="this.files[0]?.text().then(t=>this.form.tune.value=t)">{}</form>{}"#,
-        button("Teach him", "primary"),
-        button("Teach him", "primary"),
-        form(&format!("{base}/tune"), &(hidden("forget", "1") + &button("Forget yours", "secondary"))),
+        r#"<div class="card form"><h3>Guitar</h3>
+<form method="post" action="{base}/tune" class="form" data-tune-form>
+<div class="row pick"><select class="input" name="pick" aria-label="Tune">{picks}<option value="">Your own…</option></select><button class="btn btn-secondary icon-btn" type="button" data-test title="Hear it" aria-label="Hear it">{}</button></div>
+<div class="form" data-own hidden><textarea class="input" name="tune" rows="4" spellcheck="false" aria-label="Ringtone text" title="A ringtone in RTTTL text: 1 to 90 s, at most 511 characters. Any song you find in this format works." placeholder="name:d=4,o=5,b=120:c,e,g"></textarea><input class="input" type="file" accept=".rtttl,.txt" aria-label="Ringtone file"></div>
+<div class="row">{teach}</div></form>{}</div><script>{}</script>"#,
+        icon("play"),
+        form(&format!("{base}/tune"), &(hidden("forget", "1") + &forget)),
+        include_str!("tune.js"),
     )
 }
 

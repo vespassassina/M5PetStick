@@ -1,13 +1,21 @@
 //! Ringtones for his guitar: the ones that come with the Hub, and what the stick will take.
 
 /// (name, text). All older than copyright, but the last, which is ours.
-pub const PACK: [(&str, &str); 7] = [
+pub const PACK: [(&str, &str); 15] = [
     ("Korobeiniki", include_str!("../../tunes/korobeiniki.rtttl")),
     ("Mountain King", include_str!("../../tunes/mountain-king.rtttl")),
     ("Scarborough Fair", include_str!("../../tunes/scarborough-fair.rtttl")),
     ("Turkish March", include_str!("../../tunes/turkish-march.rtttl")),
     ("Canon", include_str!("../../tunes/canon.rtttl")),
     ("Twinkle", include_str!("../../tunes/twinkle.rtttl")),
+    ("Fur Elise", include_str!("../../tunes/fur-elise.rtttl")),
+    ("Fifth", include_str!("../../tunes/fifth.rtttl")),
+    ("Night Music", include_str!("../../tunes/night-music.rtttl")),
+    ("William Tell", include_str!("../../tunes/william-tell.rtttl")),
+    ("Can-can", include_str!("../../tunes/can-can.rtttl")),
+    ("Toccata", include_str!("../../tunes/toccata.rtttl")),
+    ("Entertainer", include_str!("../../tunes/entertainer.rtttl")),
+    ("Jingle Bells", include_str!("../../tunes/jingle-bells.rtttl")),
     ("Neon Pip", include_str!("../../tunes/neon-pip.rtttl")),
 ];
 

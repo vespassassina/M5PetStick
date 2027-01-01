@@ -51,6 +51,7 @@ pub fn icon(name: &str) -> String {
         "down" => r#"<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>"#,
         "back" => r#"<path d="M15 5l-7 7 7 7"/>"#,
         "next" => r#"<path d="M9 5l7 7-7 7"/>"#,
+        "info" => r#"<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>"#,
         "out" => r#"<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>"#,
         "sun" => r#"<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>"#,
         "moon" => r#"<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>"#,

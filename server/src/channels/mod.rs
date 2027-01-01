@@ -47,8 +47,6 @@ pub struct State {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// Silence for everyone until then.
-    pub quiet_until: i64,
     pub mail: Mail,
     pub ntfy: Ntfy,
     pub channels: Vec<Channel>,
@@ -394,9 +392,6 @@ pub async fn run_once(app: &App, at: i64) {
 async fn round(app: &App, at: i64) -> Res<()> {
     let cfg = load(app)?;
     unheard(app, &cfg, at)?;
-    if at < cfg.quiet_until {
-        return Ok(());
-    }
     let local = app.local(at);
     let day = local.format("%Y-%m-%d").to_string();
     let mut going = Vec::new();

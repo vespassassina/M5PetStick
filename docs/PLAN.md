@@ -124,6 +124,7 @@ Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](s
 - [x] **Sprint 36: tunes from the Hub.**
   - [x] Seven RTTTL tunes in `tunes/`
   - [x] Send, upload or forget a tune on a pet's Settings tab
+  - [x] 15 tunes, Test in the browser; silence per pet; a plainer Channels page
   - [ ] Hand check: send one, hear him play it
   - [x] Fix: his save fits the link and the Hub again (backups and messages from the Hub)
   - [x] Deploy that fix to the Hub, then see a new backup there
