@@ -154,8 +154,8 @@ Suggested order: 28, 29, 30, 31, 32, 33.
   - [x] "play guitar" plays a tune
   - [x] Harder to make cross
   - [x] What was said, on the AI page
-  - [ ] Flash the stick
-  - [ ] Deploy to the Hub
+  - [x] Flash the stick
+  - [x] Deploy to the Hub
 
 ## Later
 
