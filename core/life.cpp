@@ -38,6 +38,7 @@ static bool knows(const Game &g, Go what) {  // grown into it, whatever the day
 }
 bool can(const Game &g, const Input &in, Go what) {
   if (what == Go::Album) return in.photos > 0;
+  if (what == Go::Buddy) return in.claude != Claude::Off;
   if (!knows(g, what)) return false;
   switch (what) {
     case Go::School: return g.l.lesson != today(g, in);

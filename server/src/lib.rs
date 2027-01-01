@@ -6,6 +6,7 @@ pub mod director;
 pub mod discover;
 pub mod guide;
 pub mod life;
+mod manual;
 pub mod maker;
 pub mod social;
 mod diary;
@@ -33,6 +34,8 @@ pub fn router(app: App) -> Router {
         .route("/favicon.svg", get(html::favicon))
         .route("/manifest.json", get(html::manifest))
         .route("/guide.png", get(guide::sheet))
+        .route("/growth.png", get(guide::growth_sheet))
+        .route("/manual", get(manual::manual))
         .route("/p/{slug}", get(pages::blog))
         .route("/p/{slug}/pics", get(pages::pictures))
         .route("/p/{slug}/tree", get(tree::page))

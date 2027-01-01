@@ -102,7 +102,7 @@ int song_hz(const Song &s, float t) {
   return 0;
 }
 const Song &free_tune(int i) {
-  static Song all[FREE_TUNES];
+  static Song *const all = new Song[FREE_TUNES]();  // on the heap: fixed memory is full
   Song &s = all[i < 0 || i >= FREE_TUNES ? 0 : i];
   if (!s.count) read_song(FREE[&s - all], s);
   return s;

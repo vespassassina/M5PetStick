@@ -399,7 +399,7 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
             let cur_name = home.pet()?.map(|p| p.name).unwrap_or_else(|| h.slug.clone());
             format!(
                 r#"{waiting}<div class="sys-grid"><div class="form"><form method="post" action="{base}/rename" class="form card">{}{}</form>
-<form method="post" action="{base}/flags" class="form card">{}{}{}</form>{}</div><form method="post" action="{base}/settings" class="form card">{}{}{}{}{}{}{}</form></div>"#,
+<form method="post" action="{base}/flags" class="form card">{}{}{}</form>{}</div><form method="post" action="{base}/settings" class="form card">{}{}{}{}{}{}{}{}</form></div>"#,
                 field("Pet name", "name", "text", &format!(r#"required maxlength="24" value="{}""#, esc(&cur_name))),
                 button("Rename", "primary"),
                 choice("On the Hub", "hidden", h.hidden as i64, &[(0, "Shown"), (1, "Hidden")]),
@@ -412,6 +412,7 @@ fn home_tab(app: &App, h: &HomeRow, home: &Home, tab: &str, find: &str) -> Res<S
                 choice("Listens for Claude", "claude", number("claude", 0), &[(1, "Yes"), (0, "No")]),
                 choice("Weather outside", "weather", number("weather", 1), &[(1, "Show"), (0, "Hide")]),
                 choice("Time outside", "clock", number("clock", 1), &[(1, "Show"), (0, "Hide")]),
+                town_field(&state),
                 button("Send to him", "primary"),
             )
         }
@@ -592,6 +593,13 @@ pub async fn home(_: Admin, State(app): State<App>, Path(slug): Path<String>, Qu
     home_page(&app, &h, tab, get("find"), "")
 }
 
+/// His town, for the sky and the weather. A stick that does not tell it gets no field: sent empty it would be lost.
+fn town_field(state: &serde_json::Value) -> String {
+    let Some(town) = state["town"].as_str() else { return String::new() };
+    let lost = if !town.is_empty() && state["located"].as_i64() == Some(0) { alert("warning", "Not found yet. Check the spelling.") } else { String::new() };
+    format!("{}{lost}", field("Town", "town", "text", &format!(r#"maxlength="63" autocomplete="off" value="{}""#, esc(town))))
+}
+
 pub async fn export(_: Admin, State(app): State<App>, Path((slug, gen)): Path<(String, i64)>) -> Response {
     let Some(h) = app.by_slug(&slug) else { return missing() };
     let out = (|| -> Res<Option<serde_json::Value>> {
@@ -649,6 +657,17 @@ pub async fn act(_: Admin, State(app): State<App>, Path((slug, action)): Path<(S
                 for (k, ok) in [("bright", &[1, 2, 3][..]), ("sound", &[0, 1]), ("sleep", &[30, 60, 120]), ("claude", &[0, 1]), ("weather", &[0, 1]), ("clock", &[0, 1])] {
                     if let Some(v) = num(k).filter(|v| ok.contains(v)) {
                         change.insert(k.into(), v.into());
+                    }
+                }
+                if let Some(t) = f.get("town") {
+                    let town: String = t.trim().chars().filter(|c| !c.is_control()).collect();
+                    if town.len() > 63 {
+                        return Err("That town name is too long. Use 63 letters or fewer.".into());
+                    }
+                    // Sent only when it differs from what he says, so a page left open undoes nothing
+                    let told = app.home(h.id)?.pet()?.and_then(|p| p.state["town"].as_str().map(str::to_string));
+                    if told.is_some_and(|was| was != town) {
+                        change.insert("town".into(), town.into());
                     }
                 }
                 app.change_setting(h.id, change.into())?;

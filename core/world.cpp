@@ -224,7 +224,7 @@ void town(Canvas &c, const Game &g, const Input &in, Light o) {
   c.y1 = 74; sky(c, g, there, 0, o.n, o.dusk); c.y1 = H;
   landmark(c, city, 158, 98, 88, o.n, g.t);
   portrait(c, g, px, py);
-  creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, g.snap > 0 ? 0 : 1, g.smile > 0 || g.snap > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal, stage(g));
+  creature(c, kin(g), px, py, g.asleep, false, g.talk > 0, g.t, g.snap > 0 ? 0 : 1, g.smile > 0 || g.snap > 0 || (g.heart > 0 && !g.asleep) ? Face::Smile : Face::Normal, me(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
   beside_him(c, g, in, px + (mated(g) ? 34 : -32), 118);
   if (g.asleep) for (int i = 0; i < 2; i++) zed(c, px + 14 + i * 8, py - 18 - i * 8 - int(g.t * 2) % 4);
@@ -393,7 +393,7 @@ static void transit_view(Canvas &c, const Game &g, bool n, int place) {
   c.rect(20, 12, 5, 82, C(0x303857)); c.rect(215, 12, 5, 82, C(0x303857));
   // Seat & pet looking out
   c.rect(68, 94, 104, 41, n ? C(0x472838) : C(0x9e3b4f));
-  creature(c, kin(g), 120, 96, false, false, false, g.t, 1, Face::Smile, stage(g));
+  creature(c, kin(g), 120, 96, false, false, false, g.t, 1, Face::Smile, me(g));
   dress(c, kin(g), 120, 96, stage(g), false, g.form);
 }
 
@@ -408,7 +408,7 @@ static void hotel_sleep(Canvas &c, const Game &g, int place) {
   c.rect(46, 94, 118, 26, WOOD);
   c.rect(50, 86, 110, 14, place == 0 ? RED : place == 1 ? C(0x2e8bc0) : C(0xc96c3b));
   c.oval(68, 86, 14, 6, WHITE);  // pillow
-  creature(c, kin(g), 94, 84, true, false, false, g.t, 1, Face::Normal, stage(g));
+  creature(c, kin(g), 94, 84, true, false, false, g.t, 1, Face::Normal, me(g));
   for (int i = 0; i < 2; i++) zed(c, 114 + i * 9, 64 - i * 8 - int(g.t * 2) % 4);
 }
 
@@ -444,7 +444,7 @@ void holiday(Canvas &c, const Game &g, const Input &in) {
     const Face face = g.heart > 0 || g.smile > 0 || m.kind == journey::Activity ? Face::Smile : Face::Normal;
     if (g.journey.with_family && g.l.sweet != NOBODY)
       mate(c, g, px - 34, py, asleep, false, 1, face);
-    creature(c, kin(g), px, py, asleep, m.kind == journey::Activity && !asleep, g.talk > 0, g.t, 0, face, stage(g));
+    creature(c, kin(g), px, py, asleep, m.kind == journey::Activity && !asleep, g.talk > 0, g.t, 0, face, me(g));
     dress(c, kin(g), px, py, stage(g), false, g.form);
     wear_all(c, g, px, py, false);
 

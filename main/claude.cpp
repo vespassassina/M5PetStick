@@ -6,10 +6,12 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_partition.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "nvs.h"
 #include "host/ble_hs.h"
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
@@ -25,9 +27,9 @@ static const ble_uuid128_t WRITE = BLE_UUID128_INIT(0x9e, 0xca, 0xdc, 0x24, 0x0e
 static const ble_uuid128_t NOTIFY = BLE_UUID128_INIT(0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0, 0x93, 0xf3, 0xa3, 0xb5, 0x03, 0x00, 0x40, 0x6e);
 
 static SemaphoreHandle_t lock;  // for what follows: the host task writes, the main loop reads
-static Heard heard;
+static Heard &heard = *new Heard();  // on the heap: fixed memory is full
 static int64_t beat_at;         // 0: none since it connected
-static int bat;
+static int bat, volts, level = 1;
 static bool plug;
 static uint16_t conn = BLE_HS_CONN_HANDLE_NONE;
 static bool safe;               // encrypted, by a paired computer
@@ -42,23 +44,82 @@ static Reader reader;           // host task only
 
 static void advertise();
 
-static void answer(uint16_t c, const Said &s) {
-  char out[256];
-  Self me{name, 0, false, unsigned(esp_timer_get_time() / 1000000), unsigned(esp_get_free_heap_size())};
-  { Hold h; me.battery = bat; me.usb = plug; }
-  const int n = claude_answer(s, me, out, sizeof out), most = std::max(20, ble_att_mtu(c) - 3);
+// The character's own room in flash.
+struct Room : Flash {
+  const esp_partition_t *part;
+  explicit Room(const esp_partition_t *p) : part(p) {}
+  uint32_t size() const override { return part->size; }
+  bool erase(uint32_t at) override { return esp_partition_erase_range(part, at, SECTOR) == ESP_OK; }
+  bool write(uint32_t at, const void *p, uint32_t n) override { return esp_partition_write(part, at, p, n) == ESP_OK; }
+  bool read(uint32_t at, void *p, uint32_t n) override { return esp_partition_read(part, at, p, n) == ESP_OK; }
+};
+static Pack *pack;
+static Player *player;
+static bool packs() {  // first on the main task, before Bluetooth starts
+  if (pack) return true;
+  const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "chars");
+  if (!p) return false;  // an old partition table
+  Room *room = new Room(p);
+  pack = new Pack(*room);
+  player = new Player(*room, *pack);
+  return true;
+}
+const PackFace *claude_face(Mood m, float dt) { return packs() ? &player->tick(m, dt) : nullptr; }
+
+// Kept apart from the pet, in its own NVS space: what the computer calls us, and how you answered it.
+static struct { char name[24], owner[24]; int32_t appr, deny; } kept;
+static void keep_kept() {
+  nvs_handle_t h;
+  if (nvs_open("claude", NVS_READWRITE, &h)) return;
+  if (!nvs_set_blob(h, "me", &kept, sizeof kept)) nvs_commit(h);
+  nvs_close(h);
+}
+static void load_kept() {
+  nvs_handle_t h;
+  size_t n = sizeof kept;
+  if (nvs_open("claude", NVS_READONLY, &h)) return;
+  if (nvs_get_blob(h, "me", &kept, &n) || n != sizeof kept) kept = {};
+  kept.name[sizeof kept.name - 1] = kept.owner[sizeof kept.owner - 1] = 0;
+  nvs_close(h);
+}
+static bool say(uint16_t c, const char *out, int n) {
+  const int most = std::max(20, ble_att_mtu(c) - 3);
   for (int i = 0; i < n; i += most) {
     os_mbuf *m = ble_hs_mbuf_from_flat(out + i, uint16_t(std::min(most, n - i)));
-    if (!m || ble_gatts_notify_custom(c, tx, m)) return;  // it asks again
+    if (!m || ble_gatts_notify_custom(c, tx, m)) return false;
   }
+  return n > 0;
+}
+static void answer(uint16_t c, const Said &s) {
+  char out[384];
+  Self me{*kept.name ? kept.name : name, 0, false, unsigned(esp_timer_get_time() / 1000000), unsigned(esp_get_free_heap_size())};
+  me.owner = kept.owner;
+  me.appr = kept.appr;
+  me.deny = kept.deny;
+  { Hold h; me.battery = bat; me.usb = plug; me.mv = volts; me.lvl = level; }
+  say(c, out, claude_answer(s, me, out, sizeof out));  // lost: it asks again
 }
 static void line(uint16_t c, const char *p, size_t n) {
+  char ack[128];
+  if (const int r = pack ? pack->line(p, n, ack, sizeof ack) : 0) { say(c, ack, r); return; }  // a piece of the folder
   Said s;
   if (!claude_line(p, n, s)) return;
   if (s.beat) {
     Hold h;
     heard.last = s;
     beat_at = esp_timer_get_time();
+  }
+  if (s.time) {
+    Hold h;
+    heard.time = s.time;
+    heard.tz = s.tz;
+  }
+  if (*s.name && (!strcmp(s.cmd, "name") || !strcmp(s.cmd, "owner"))) {
+    char *to = !strcmp(s.cmd, "name") ? kept.name : kept.owner;
+    if (strcmp(to, s.name)) {  // only a change is written
+      snprintf(to, sizeof kept.name, "%s", s.name);
+      keep_kept();
+    }
   }
   if (*s.cmd) answer(c, s);
   if (!strcmp(s.cmd, "unpair")) claude_forget();
@@ -110,6 +171,7 @@ static int event(ble_gap_event *e, void *) {
         beat_at = 0;
         safe = false;
       }
+      if (pack) pack->stop();
       ESP_LOGI(TAG, "it left: %d", e->disconnect.reason);
       advertise();
       break;
@@ -189,6 +251,17 @@ static void host(void *) {
   nimble_port_freertos_deinit();
 }
 
+bool claude_decide_send(const char *id, bool allow) {
+  if (!on) return false;
+  uint16_t c;
+  { Hold h; c = safe ? conn : BLE_HS_CONN_HANDLE_NONE; }
+  char out[160];
+  if (c == BLE_HS_CONN_HANDLE_NONE || !say(c, out, claude_decide(id, allow, out, sizeof out))) return false;
+  (allow ? kept.appr : kept.deny)++;
+  keep_kept();
+  return true;
+}
+
 bool claude_start(int battery, bool usb) {
   if (on) return true;
   if (!lock) lock = xSemaphoreCreateMutex();
@@ -199,6 +272,8 @@ bool claude_start(int battery, bool usb) {
   bat = battery;
   plug = usb;
   heard = Heard();
+  load_kept();
+  packs();
   reader = Reader{(char *)malloc(CLAUDE_LINE)};
   if (!reader.buf) return false;
   if (const esp_err_t e = nimble_port_init(); e != ESP_OK) {
@@ -230,6 +305,7 @@ void claude_stop() {
   if (nimble_port_stop()) { ESP_LOGE(TAG, "does not stop"); return; }
   nimble_port_deinit();
   free(reader.buf);
+  if (pack) pack->stop();
   on = false;
   conn = BLE_HS_CONN_HANDLE_NONE;
   beat_at = 0;
@@ -244,13 +320,15 @@ Heard claude_heard() {
   r.age = beat_at ? (esp_timer_get_time() - beat_at) / 1e6 : -1;
   return r;
 }
-void claude_tick(int battery, bool usb) {
+void claude_tick(int battery, bool usb, int mv, int lvl) {
   if (!on) return;
   uint16_t c;
   {
     Hold h;
     bat = battery;
     plug = usb;
+    volts = mv;
+    level = lvl;
     c = conn != BLE_HS_CONN_HANDLE_NONE && !safe && esp_timer_get_time() - since > 60000000 ? conn : BLE_HS_CONN_HANDLE_NONE;
   }
   if (c != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(c, BLE_ERR_REM_USER_CONN_TERM);  // one that never pairs keeps others out

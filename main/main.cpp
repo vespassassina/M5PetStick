@@ -328,7 +328,7 @@ static void hub_tick() {
   at = now;
   const uint32_t t = uint32_t(rtc_read());
   if (diary_watch(diary, tells, g, t)) set_blob("diary", &diary, sizeof diary);
-  static char out[360];
+  static char out[560];
   if (pet_json(g, {in.battery, esp_app_get_description()->version, &S, -1}, out, sizeof out)) net_hub_pet(out, cfg_at);
   static char tree[600];
   if (tree_json(g, tree, sizeof tree)) net_hub_tree(tree);
@@ -414,22 +414,30 @@ static void keep_line(int64_t woke, bool dark) {
   const bool there = g.screen == Screen::Island || g.screen == Screen::Mail;
   net_stay(B.token[0] && S.ssid[0] && there && (on_usb || (!dark && now - woke < 20 * SEC)));
 }
-static void keep_claude(bool dark) {  // Bluetooth only on USB
+static void keep_claude(bool dark, float dt) {  // Bluetooth only on USB
   static Watch watch;
   static int64_t retry = 0, tick = 0;
-  const bool there = g.screen == Screen::Island || g.screen == Screen::Mail, wanted = S.claude && on_usb && there && !setup_up();
+  const bool there = g.screen == Screen::Island || g.screen == Screen::Mail || g.screen == Screen::Ask || g.screen == Screen::Buddy, wanted = S.claude && on_usb && there && !setup_up();
   if (claude_on() && !wanted) claude_stop();
   if (!claude_on() && wanted && now >= retry && !claude_start(in.battery, on_usb)) {
     retry = now + 60 * SEC;
     ESP_LOGE(TAG, "no Bluetooth, again in a minute");
   }
-  Heard h;
+  static Heard &h = *new Heard();  // in.ask points into it; on the heap: fixed memory is full
   if (claude_on()) {
-    if (now - tick > SEC) { tick = now; claude_tick(in.battery, on_usb); }
+    if (now - tick > SEC) { tick = now; claude_tick(in.battery, on_usb, battery_mv(), stage(g) + 1); }
     h = claude_heard();
+  } else
+    h = Heard();
+  in.ask = h.age >= 0 && h.age < 30 && *h.last.ask.id ? &h.last.ask : nullptr;
+  if (!in.dated && h.time) {  // no clock yet: take the computer's
+    rtc_set(from_local(from_seconds(h.time + h.tz - S.shift)));
+    read_clock();
   }
   in.claude = follow(watch, h.last, h.age, now / 1e6);
   in.pair = h.code;
+  in.said = &h.last;
+  if (g.screen == Screen::Buddy) in.face = claude_face(buddy_mood(g, in), dt);
   if (dark && in.claude != Claude::Waiting) g.claude = in.claude;  // over before he could tell you
   if (in.claude != Claude::Waiting) shown = false;
   else if (!dark) shown = true;
@@ -520,7 +528,7 @@ extern "C" void app_main() {
       feel_usb();
       read_mail();
       keep_line(woke, true);
-      keep_claude(true);
+      keep_claude(true, 0);
       if (now - looked > SEC) {
         looked = now;
         read_clock();
@@ -654,7 +662,7 @@ extern "C" void app_main() {
     feel_usb();
     read_mail();
     keep_line(woke, false);
-    keep_claude(false);
+    keep_claude(false, dt);
     if (in.pair >= 0) active = now;  // time to read the code
     if (g.scene != Scene::None) active = now;    // a flight, a lesson: they all end
     news = false;
@@ -681,10 +689,14 @@ extern "C" void app_main() {
     roll_step();
     in.photos = roll_count();
     update(g, in, dt);
+    if (g.decision) {
+      if (!claude_decide_send(g.answered, g.decision > 0)) g.answered[0] = 0;  // not sent: it may be asked again
+      g.decision = 0;
+    }
     tell();
     hub_tick();
     if (before == Screen::Setup && in.link == Link::Busy) off = false;  // it is joining your network
-    if (off && (g.screen == Screen::Clock || g.screen == Screen::Setup || g.screen == Screen::Mail || g.screen == Screen::Album)) g.screen = Screen::Island;
+    if (off && (g.screen == Screen::Clock || g.screen == Screen::Setup || g.screen == Screen::Mail || g.screen == Screen::Album || g.screen == Screen::Ask || g.screen == Screen::Buddy)) g.screen = Screen::Island;
     if (g.screen == Screen::Setup && before != Screen::Setup) {
       in.code = 10000000 + esp_random() % 90000000;
       in.qr = nullptr;

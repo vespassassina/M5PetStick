@@ -50,8 +50,12 @@ Numbers point to `SPEC.md`. Each rule in `core/` gets a failing test first. Each
 
 - [ ] **Sprint 6: Claude**
   - [x] Probe: memory left with Wi-Fi and Bluetooth on
-  - [ ] Paired with the real Claude app
+  - [x] Paired with the real Claude app
+  - [x] Approve and deny from the stick (S6.10, S6.11)
+  - [x] A listens, B opens the tool row (S6.12)
+  - [x] Character packs and preview (S6.13, S6.14; not yet tried on the stick)
   - [x] Four states, on the island, at home and at sea (S6.2 to S6.9)
+  - [x] Body shape: chubby, slim, athletic (S6.16; not yet tried on the stick)
 
 Sprints 5 and 6 do not need 3 or 4. They can move up.
 
@@ -93,6 +97,7 @@ The server, spec in [specs/server.md](specs/server.md), and the village, the wor
 - [x] **Sprint 25: his own way.** Food, petting and toy menus, tastes, quirks, he learns from praise. No more shaking for food. Spec in [specs/habits.md](specs/habits.md).
 - [x] **Sprint 26: menus you can read.** Sliding menus with an arrow back, bubbles below them, and a guide to his menus on the Hub. Not tried on a stick yet.
 - [x] **Sprint 27: no two alike.** More tunes, and each pet has his own voice, tree, island and manners. Not tried on a stick yet.
+- [x] **Sprint 28: Claude and growing.** Claude buddy (requests, voice key, packs), body shape, manual and growth pictures on the Hub, town from the Hub. Voice is not turned into text. Not tried on a stick yet.
 
 Hardware, Pokémon & Tamagotchi expansion, spec in [specs/hardware_pokemon.md](specs/hardware_pokemon.md) and [specs/cardputer_adv.md](specs/cardputer_adv.md):
 

@@ -18,6 +18,10 @@ void go_icon(Canvas &c, Go what, int x, int y) {
       c.rect(x - 5, y + 2, 2, 4, RED); c.rect(x + 4, y + 2, 2, 4, RED);
       c.rect(x - 1, y - 3, 3, 3, C(0x55c4e8)); c.rect(x - 1, y + 6, 3, 2, C(0xff9a35));
       break;
+    case Go::Buddy:  // Claude's spark
+      c.rect(x - 1, y - 7, 3, 15, C(0xd97757)); c.rect(x - 7, y - 1, 15, 3, C(0xd97757));
+      for (int i = -5; i <= 4; i++) { c.rect(x + i, y + i, 2, 2, C(0xd97757)); c.rect(x + i, y - i - 1, 2, 2, C(0xd97757)); }
+      break;
     case Go::Album:  // two polaroids
       c.rect(x - 8, y - 7, 13, 14, C(0xc9c2b4)); c.rect(x - 4, y - 5, 13, 14, WHITE);
       c.rect(x - 2, y - 3, 9, 8, C(0x8bd3f7)); c.rect(x - 2, y + 2, 9, 3, C(0x68b946)); c.rect(x + 3, y - 2, 3, 3, YELLOW);
@@ -149,7 +153,7 @@ static void school(Canvas &c, const Game &g) {
   const int hop = g.told > 0 && g.good ? std::abs(int(7 * std::sin(g.t * 9))) : 0;
   c.oval(60, 125, 13, 2, C(0x8a5629));
   const Face f = g.told > 0 ? (g.good ? Face::Smile : Face::No) : Face::Normal;
-  creature(c, kin(g), 60, 113 - hop, false, false, g.told > 0 && !g.good, g.t, g.told > 0 ? 0 : 1, f, stage(g));
+  creature(c, kin(g), 60, 113 - hop, false, false, g.told > 0 && !g.good, g.t, g.told > 0 ? 0 : 1, f, me(g));
   dress(c, kin(g), 60, 113 - hop, stage(g), false, g.form);
   // Classmates at desks beside him (GA1)
   for (int i = 0; i < 2; i++) {
@@ -214,7 +218,7 @@ static void shop_draw(Canvas &c, const Game &g, const Input &in) {
   const bool afford = id >= 0 && open && g.shop.shells >= shop::item(id).price;
   // Pet tries it on live!
   const int px = 110, py = 84;
-  creature(c, kin(g), px, py, false, false, false, g.t, 0, g.refuse > 0 ? Face::No : Face::Smile, stage(g));
+  creature(c, kin(g), px, py, false, false, false, g.t, 0, g.refuse > 0 ? Face::No : Face::Smile, me(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
   wear_all(c, g, px, py, false);
   if (id >= 0 && open) wear_item(c, id, px, py, stage(g));
@@ -236,7 +240,7 @@ static void wardrobe_draw(Canvas &c, const Game &g) {
   const int id = n > 0 ? owned[g.shop_idx % n] : -1;
   const bool worn = id >= 0 && g.shop.worn[shop::item(id).slot] == uint8_t(id);
   const int px = 120, py = 82;
-  creature(c, kin(g), px, py, false, false, false, g.t, 0, Face::Smile, stage(g));
+  creature(c, kin(g), px, py, false, false, false, g.t, 0, Face::Smile, me(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
   wear_all(c, g, px, py, false);
   if (id >= 0) {
@@ -300,7 +304,7 @@ static void village_draw(Canvas &c, const Game &g, const Input &in) {
   shell_icon(c, dx, 38);
   // Our pet walking the street!
   const int px = sx(g.village_x), py = 106;
-  creature(c, kin(g), px, py, false, g.moving, g.talk > 0, g.t, g.dir, g.heart > 0 ? Face::Smile : Face::Normal, stage(g));
+  creature(c, kin(g), px, py, false, g.moving, g.talk > 0, g.t, g.dir, g.heart > 0 ? Face::Smile : Face::Normal, me(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
   wear_all(c, g, px, py, false);
   if (g.heart > 0) heart(c, px, py - 28);
@@ -328,7 +332,7 @@ static void arcade_draw(Canvas &c, const Game &g, const Input &in) {
       if (ob.kind == 0) apple(c, int(ob.x), int(ob.y));
       else { c.oval(int(ob.x), int(ob.y), 5, 5, ob.kind == 1 ? YELLOW : C(0xff8020)); c.rect(int(ob.x), int(ob.y) - 7, 2, 3, C(0x3f8f34)); }
     }
-    creature(c, kin(g), int(s.px), int(s.py), false, true, false, g.t, g.dir, Face::Smile, stage(g));
+    creature(c, kin(g), int(s.px), int(s.py), false, true, false, g.t, g.dir, Face::Smile, me(g));
     c.rect(int(s.px) - 10, int(s.py) - 2, 21, 7, WOOD);  // basket
     c.rect(int(s.px) - 9, int(s.py) - 1, 19, 2, C(0xd99b66));
   } else if (s.kind == arcade::Hop) {
@@ -336,7 +340,7 @@ static void arcade_draw(Canvas &c, const Game &g, const Input &in) {
       c.oval(int(ob.x), int(ob.y), 20, 6, WHITE);
       c.oval(int(ob.x) + 6, int(ob.y) - 4, 10, 5, WHITE);
     }
-    creature(c, kin(g), int(s.px), int(s.py), false, true, false, g.t, g.dir, Face::Smile, stage(g));
+    creature(c, kin(g), int(s.px), int(s.py), false, true, false, g.t, g.dir, Face::Smile, me(g));
   } else {  // Runner on skateboard
     c.rect(0, 108, W, H - 108, o.n ? C(0x3a374a) : C(0xc2b29b));
     for (const auto &ob : s.obj) if (ob.on) {
@@ -346,7 +350,7 @@ static void arcade_draw(Canvas &c, const Game &g, const Input &in) {
     const int px = int(s.px), py = int(s.py);
     c.rect(px - 14, py + 9, 29, 3, C(0xe06a3b));
     c.oval(px - 8, py + 13, 2, 2, WHITE); c.oval(px + 8, py + 13, 2, 2, WHITE);
-    creature(c, kin(g), px, py, false, true, false, g.t, 1, s.stumble > 0 ? Face::No : Face::Smile, stage(g));
+    creature(c, kin(g), px, py, false, true, false, g.t, 1, s.stumble > 0 ? Face::No : Face::Smile, me(g));
     helmet(c, px, py);
   }
   c.rect(182, 6, 52, 18, NAVY);
@@ -396,7 +400,7 @@ static void ride_draw(Canvas &c, const Game &g, const Input &in) {
     c.rect(px + 8, py - 9, 8, 2, YELLOW);
     c.oval(px - 11, py + 13, 3, 3, INK); c.oval(px + 11, py + 13, 3, 3, INK);
   }
-  creature(c, kin(g), px, py - (r.trick > 0 ? 4 : 0), false, true, false, g.t, 1, Face::Smile, stage(g));
+  creature(c, kin(g), px, py - (r.trick > 0 ? 4 : 0), false, true, false, g.t, 1, Face::Smile, me(g));
   helmet(c, px, py - (r.trick > 0 ? 4 : 0));  // helmet on, always!
   if (r.bell > 0) note(c, px + 18, py - 16, YELLOW);
 }
@@ -409,7 +413,7 @@ static void friend_house_draw(Canvas &c, const Game &g) {
   c.rect(90, 20, 60, 2, WOOD); c.rect(90, 58, 60, 2, WOOD);
   c.rect(100, 88, 40, 12, WOOD);        // tea table
   c.rect(112, 82, 6, 6, WHITE); c.rect(122, 82, 6, 6, WHITE);  // two teacups
-  creature(c, kin(g), 74, 102, false, false, false, g.t, 1, Face::Smile, stage(g));
+  creature(c, kin(g), 74, 102, false, false, false, g.t, 1, Face::Smile, me(g));
   dress(c, kin(g), 74, 102, stage(g), false, g.form);
   wear_all(c, g, 74, 102, false);
   creature(c, m.kin, 166, 102, false, false, true, g.t + 1, -1, Face::Smile, stage(g));
@@ -438,7 +442,7 @@ static void place_draw(Canvas &c, const Game &g, const Input &in) {  // Sprint 1
       }
     }
     const int px = int(w.x) - cam, py = 104;
-    creature(c, kin(g), px, py, false, g.moving, false, g.t, g.dir, g.cheer > 0 ? Face::Smile : Face::Normal, stage(g));
+    creature(c, kin(g), px, py, false, g.moving, false, g.t, g.dir, g.cheer > 0 ? Face::Smile : Face::Normal, me(g));
     dress(c, kin(g), px, py, stage(g), false, g.form);
     wear_all(c, g, px, py, false);
   } else if (w.id == place::Paris) {
@@ -447,7 +451,7 @@ static void place_draw(Canvas &c, const Game &g, const Input &in) {  // Sprint 1
     const int px = 120 + int(std::clamp(in.tilt, -1.f, 1.f) * 30.f);
     const int py = 106 - int(w.climb_y * 0.7f);
     c.oval(int(w.bird_x), 66, 6, 3, WHITE);  // passing bird
-    creature(c, kin(g), px, py, false, true, false, g.t, 1, Face::Smile, stage(g));
+    creature(c, kin(g), px, py, false, true, false, g.t, 1, Face::Smile, me(g));
     wear_all(c, g, px, py, false);
   } else if (w.id == place::Rome) {
     // Colosseum 3 arches mini-game
@@ -458,7 +462,7 @@ static void place_draw(Canvas &c, const Game &g, const Input &in) {  // Sprint 1
       if (i == w.arch_pick) c.rect(ax - 15, 106, 30, 4, RED);
     }
     const int px = 48 + int(w.arch_pick) * 72;
-    creature(c, kin(g), px, 104, false, false, false, g.t, 0, Face::Smile, stage(g));
+    creature(c, kin(g), px, 104, false, false, false, g.t, 0, Face::Smile, me(g));
     wear_all(c, g, px, 104, false);
   } else {
     // Pisa balance mini-game: leaning tower tilts with w.tower_angle
@@ -467,7 +471,7 @@ static void place_draw(Canvas &c, const Game &g, const Input &in) {  // Sprint 1
       const int tx = 120 - 16 + (shift * tier) / 5;
       c.rect(tx, 94 - tier * 12, 32, 11, tier % 2 ? WHITE : C(0xd6ccb8));
     }
-    creature(c, kin(g), 120 + shift / 2, 104, false, false, false, g.t, 0, Face::Smile, stage(g));
+    creature(c, kin(g), 120 + shift / 2, 104, false, false, false, g.t, 0, Face::Smile, me(g));
     wear_all(c, g, 120 + shift / 2, 104, false);
   }
 
@@ -695,7 +699,7 @@ static void activity_draw(Canvas &c, const Game &g, const Input &in) {  // 24 mu
       break;
   }
 
-  creature(c, kin(g), px, py, false, act, act, g.t, 1, Face::Smile, stage(g));
+  creature(c, kin(g), px, py, false, act, act, g.t, 1, Face::Smile, me(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
   wear_all(c, g, px, py, false);
   c.rect(0, 0, W, 13, NAVY);

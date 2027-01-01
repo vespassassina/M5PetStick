@@ -1,5 +1,33 @@
 # Decisions
 
+- 2027-01-01: Of the stick's settings only the town was missing from the Hub.
+  Wi-Fi and the Hub's address and code stay on the stick: a mistake sent from
+  the Hub would cut him off. A finished network visit now hands back only what
+  it learnt, so it cannot undo a setting that arrived meanwhile.
+
+- 2027-01-01: The manual is one file, `docs/MANUAL.md`, built into the Hub
+  with a small renderer of our own: no new crate. Growth pictures are a sheet
+  drawn by the stick's own code (`sim/run.sh` writes `server/src/growth.png`).
+
+- 2027-01-01: His body follows how he is kept (weight and fitness). Both are
+  saved in two spare bytes of the old save, so it stays the same size (version
+  14). Both drift back with time, so nothing is lost for good.
+
+- 2027-01-01: Claude's character packs get a `chars` partition of their own
+  (2 MB at the end of the flash), written raw: no file system. One pack at a
+  time. It shows on a Claude screen, not in place of the pet.
+
+- 2027-01-01: The stick answers Claude. A open a waiting request first, A
+  allows once, B denies, C leaves it for the computer. Nothing is pressed for
+  the first half second, and a request is answered once. This supersedes "It
+  shows, it never approves" (2026-12-30).
+
+- 2027-01-01: A short A listens (press again to send, 5 s at most); B opens
+  the tool row. Voice still stops at the Hub: no speech to text yet.
+
+- 2027-01-01: Fixed memory is full (about 2 KB left), so the Claude state and
+  the tune buffers live on the heap. New buffers go there too.
+
 - 2027-01-01: Local `rtttl/` folder library & live `rtttl.com` search in Hub:
   gitignored `rtttl/` so copyrighted pop melodies stay local, added `tune::folder()`,
   `tune::library()`, `tune::save_to_folder()`, and `tune::search_online()` in

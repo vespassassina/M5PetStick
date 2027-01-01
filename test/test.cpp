@@ -1,4 +1,7 @@
+#include <map>
+#include <memory>
 #include <set>
+#include "../core/pack.h"
 #include "../core/photo.h"
 #include "../core/brain.h"
 #include "../core/claude.h"
@@ -129,7 +132,7 @@ static void petting() {  // S2.5
 }
 static void tools() {  // S2.6
   Game g = island(); CHECK(g.tools == 0);
-  press(g, true); CHECK(g.tools > 0 && apple_count(g) == 0 && g.tool == Tool::Apple);  // first press only shows
+  press(g, false); CHECK(g.tools > 0 && apple_count(g) == 0 && g.tool == Tool::Apple);  // B: first press only shows
   press(g, false); CHECK(g.tool == Tool::Hand); press(g, false); CHECK(g.tool == Tool::Ball);
   press(g, false); CHECK(g.tool == Tool::Apple && !g.sub); auto open = pic(g); run(g, {}, 3.2f); CHECK(g.tools == 0);
   press(g, false); CHECK(g.tools > 0 && g.tool == Tool::Apple);
@@ -166,8 +169,8 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 14; CHECK(!unpack(buf, SAVE_SIZE, z, when));
-  CHECK(z.screen == Screen::Eggs); buf[0] = 13;
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 15; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  CHECK(z.screen == Screen::Eggs); buf[0] = 14;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
   // every action asks for a save
@@ -557,7 +560,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 13 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 14 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -749,7 +752,242 @@ static void claude() {  // S6.1, S6.2
   CHECK(see(1, 0, 60) == Claude::Working && see(1, 0, 61, 31) == Claude::Off);  // gone quiet
   CHECK(see(0, 0, 62) == Claude::Idle);  // what it missed is not news
 }
+static void asked() {  // S6.11: Claude's question first, and a short A listens
+  Ask ask = {}; strcpy(ask.id, "req_1"); strcpy(ask.tool, "Bash"); strcpy(ask.hint, "rm -rf build");
+  Input in; in.ask = &ask;
+  Game g = island(); press(g, true, in); CHECK(g.screen == Screen::Ask && !g.decision && !g.talking);
+  auto one = pic(g, in); CHECK(one != pic(island(), {}));
+  press(g, true, in); CHECK(!g.decision);  // too soon: a press was not meant for it
+  run(g, in, .6f); press(g, true, in); CHECK(g.decision == 1 && !strcmp(g.answered, "req_1") && pic(g, in) != one);
+  run(g, in, 2); CHECK(g.screen == Screen::Island); press(g, true, in); CHECK(g.screen == Screen::Island);  // not asked twice
+  strcpy(ask.id, "req_2"); g = island(); press(g, true, in); run(g, in, .6f); press(g, false, in); CHECK(g.decision == -1);
+  g = island(); press(g, true, in); run(g, in, .6f); strcpy(ask.id, "req_3"); update(g, in, .05f); press(g, true, in); CHECK(!g.decision && !strcmp(g.asking, "req_3"));  // another one came
+  run(g, in, .6f); Input later = in; later.c = true; update(g, later, .05f); update(g, in, .05f); CHECK(g.screen == Screen::Island && !g.decision);
+  press(g, true, in); CHECK(g.screen == Screen::Ask); run(g, {}, .1f); CHECK(g.screen == Screen::Island);  // answered on the computer
+  ask.cut = true; g = island(); press(g, true, in); auto cut = pic(g, in); ask.cut = false; CHECK(pic(g, in) != cut);
+  // voice
+  g = island(); press(g, true); CHECK(g.talking && g.talk_dirty && g.tools == 0);
+  press(g, true); CHECK(!g.talking);  // again: done
+  press(g, true); run(g, {}, 4); CHECK(g.talking); run(g, {}, 2); CHECK(!g.talking);
+  g = island(); press(g, false); CHECK(g.tools > 0 && !g.talking); press(g, true); CHECK(!g.talking);  // in the row A picks
+  g = island(); Input a; a.a = true; run(g, a, 1); run(g, {}, .1f); CHECK(!g.talking);  // held: not a tap
+}
+static void buddy() {  // S6.10: the whole protocol
+  Said s;
+  CHECK(hear(R"({"total":2,"running":1,"waiting":1,"msg":"approve: Bash","entries":["10:42 git push","10:41 ran tests"],"tokens":184502,"tokens_today":31200,"prompt":{"id":"req_abc","tool":"Bash","hint":"rm -rf /tmp/x"}})", s) && s.beat);
+  CHECK(!strcmp(s.ask.id, "req_abc") && !strcmp(s.ask.tool, "Bash") && !strcmp(s.ask.hint, "rm -rf /tmp/x") && !s.ask.cut);
+  CHECK(!strcmp(s.msg, "approve: Bash") && s.lines == 2 && !strcmp(s.entries[0], "10:42 git push") && !strcmp(s.entries[1], "10:41 ran tests") && s.tokens == 184502 && s.today == 31200);
+  CHECK(hear(R"({"total":1,"running":1,"waiting":0,"entries":[]})", s) && !*s.ask.id && !s.lines && !s.tokens);
+  CHECK(hear(std::string(R"({"total":1,"running":0,"waiting":1,"prompt":{"id":"a","tool":"Bash","hint":")") + std::string(400, 'x') + R"("}})", s) && s.ask.cut && strlen(s.ask.hint) == sizeof s.ask.hint - 1);
+  CHECK(hear(std::string(R"({"total":1,"running":0,"waiting":1,"prompt":{"id":")") + std::string(100, 'i') + R"(","tool":"Bash"}})", s) && !*s.ask.id);  // an id cut short answers nobody
+  CHECK(hear(R"({"total":1,"running":0,"waiting":1,"prompt":{"id":"a\"b","tool":"Bash"}})", s) && !*s.ask.id);
+  CHECK(hear(R"({"time":[1775731234,-25200]})", s) && !s.beat && s.time == 1775731234 && s.tz == -25200);
+  CHECK(hear(R"({"cmd":"owner","name":"Ada \"the\" first"})", s) && !strcmp(s.name, "Ada the first"));
+  char out[384];
+  Self me{"Claude-1A2B", 87, true, 12, 50000};
+  me.mv = 4012; me.appr = 3; me.deny = 1; me.lvl = 2; me.owner = "Ada";
+  CHECK(hear(R"({"cmd":"status"})", s) && claude_answer(s, me, out, sizeof out) > 0);
+  for (const char *k : {R"("owner":"Ada")", R"("bat":{"pct":87,"mV":4012,"mA":0,"usb":true})", R"("sys":{"up":12,"heap":50000})", R"("stats":{"appr":3,"deny":1,"vel":0,"nap":0,"lvl":2})"}) CHECK(strstr(out, k));
+  CHECK(claude_decide("req_abc", true, out, sizeof out) > 0 && std::string(out) == "{\"cmd\":\"permission\",\"id\":\"req_abc\",\"decision\":\"once\"}\n");
+  CHECK(claude_decide("req_abc", false, out, sizeof out) > 0 && strstr(out, R"("decision":"deny")"));
+  CHECK(!claude_decide("", true, out, sizeof out) && !claude_decide("a", true, out, 10));
+}
+
+// S6.13: the character the Claude app sends, and the screen that shows it
+struct RamFlash : Flash {  // like the real one: a write only clears bits
+  std::vector<uint8_t> m = std::vector<uint8_t>(0x80000, 0);
+  uint32_t size() const override { return uint32_t(m.size()); }
+  bool erase(uint32_t at) override { if (at % SECTOR || at + SECTOR > m.size()) return false; memset(&m[at], 0xff, SECTOR); return true; }
+  bool write(uint32_t at, const void *p, uint32_t n) override { if (at + n > m.size()) return false; for (uint32_t i = 0; i < n; i++) m[at + i] &= ((const uint8_t *)p)[i]; return true; }
+  bool read(uint32_t at, void *p, uint32_t n) override { if (at + n > m.size()) return false; memcpy(p, &m[at], n); return true; }
+};
+struct TestGif {  // a writer for the reader to be tried on
+  std::vector<uint8_t> b;
+  int w, h;
+  void word(int v) { b.push_back(uint8_t(v)); b.push_back(uint8_t(v >> 8)); }
+  TestGif(int w, int h) : w(w), h(h) {
+    for (char c : std::string("GIF89a")) b.push_back(uint8_t(c));
+    word(w); word(h);
+    b.push_back(0xF7); b.push_back(0); b.push_back(0);
+    for (int i = 0; i < 256; i++) { b.push_back(uint8_t(i)); b.push_back(uint8_t(i)); b.push_back(uint8_t(i)); }
+  }
+  void frame(const std::vector<uint8_t> &px, int x, int y, int fw, int fh, int cs, int clear = -1, int dispose = 1) {
+    b.insert(b.end(), {0x21, 0xF9, 4, uint8_t(dispose << 2 | (clear >= 0))}); word(cs); b.push_back(uint8_t(clear < 0 ? 0 : clear)); b.push_back(0);
+    b.push_back(0x2C); word(x); word(y); word(fw); word(fh); b.push_back(0); b.push_back(8);
+    std::vector<uint8_t> out;
+    uint32_t hold = 0; int held = 0, width = 9, next = 258;
+    auto emit = [&](int code) { hold |= uint32_t(code) << held; held += width; while (held >= 8) out.push_back(uint8_t(hold)), hold >>= 8, held -= 8; };
+    std::map<int, int> dict;
+    emit(256);
+    int prefix = px[0];
+    for (size_t i = 1; i < px.size(); i++) {
+      auto it = dict.find(prefix << 8 | px[i]);
+      if (it != dict.end()) { prefix = it->second; continue; }
+      emit(prefix);
+      dict[prefix << 8 | px[i]] = next;
+      if (next == 1 << width && width < 12) width++;
+      if (++next == 4096) { emit(256); dict.clear(); width = 9; next = 258; }
+      prefix = px[i];
+    }
+    emit(prefix);
+    if (next == 1 << width && width < 12) width++;
+    emit(257);
+    if (held) out.push_back(uint8_t(hold));
+    for (size_t i = 0; i < out.size(); i += 255) {
+      const size_t n = std::min<size_t>(255, out.size() - i);
+      b.push_back(uint8_t(n)); b.insert(b.end(), out.begin() + i, out.begin() + i + n);
+    }
+    b.push_back(0);
+  }
+  std::string done() { b.push_back(0x3B); return std::string(b.begin(), b.end()); }
+};
+static uint16_t grey(int v) { return draw::C(uint32_t(v) << 16 | v << 8 | v); }
+static std::string solid(int v, int cs = 10) { TestGif g(4, 4); g.frame(std::vector<uint8_t>(16, uint8_t(v)), 0, 0, 4, 4, cs); return g.done(); }
+static std::string base64(const std::string &s) {
+  static const char *const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string o; uint32_t v = 0; int bits = 0;
+  for (unsigned char c : s) { v = v << 8 | c; bits += 8; while (bits >= 6) bits -= 6, o += A[v >> bits & 63]; }
+  if (bits) o += A[v << (6 - bits) & 63];
+  while (o.size() % 4) o += '=';
+  return o;
+}
+static std::string say_line(Pack &p, const std::string &l) { char out[128]; const int n = p.line(l.data(), l.size(), out, sizeof out); return std::string(out, n); }
+static bool ok(const std::string &r) { return r.find("\"ok\":true") != std::string::npos; }
+static bool send_file(Pack &p, const std::string &name, const std::string &body) {
+  if (!ok(say_line(p, "{\"cmd\":\"file\",\"path\":\"" + name + "\",\"size\":" + std::to_string(body.size()) + "}"))) return false;
+  for (size_t i = 0; i < body.size(); i += 300) {
+    const std::string r = say_line(p, "{\"cmd\":\"chunk\",\"d\":\"" + base64(body.substr(i, 300)) + "\"}");
+    if (r != "{\"ack\":\"chunk\",\"ok\":true,\"n\":" + std::to_string(std::min(body.size(), i + 300)) + "}\n") return false;
+  }
+  return say_line(p, "{\"cmd\":\"file_end\"}") == "{\"ack\":\"file_end\",\"ok\":true,\"n\":" + std::to_string(body.size()) + "}\n";
+}
+static bool send_pack(Pack &p, const std::string &manifest, const std::vector<std::pair<std::string, std::string>> &files) {
+  if (say_line(p, "{\"cmd\":\"char_begin\",\"name\":\"bufo\",\"total\":5000}") != "{\"ack\":\"char_begin\",\"ok\":true,\"n\":0}\n") return false;
+  if (!send_file(p, "manifest.json", manifest)) return false;
+  for (auto &f : files) if (!send_file(p, f.first, f.second)) return false;
+  return ok(say_line(p, "{\"cmd\":\"char_end\"}"));
+}
+static const char *const MANIFEST = "{\"name\":\"Bufo\",\"colors\":{\"body\":\"#6B8E23\",\"bg\":\"#000000\",\"text\":\"#FFFFFF\",\"textDim\":\"#808080\",\"ink\":\"#000000\"},"
+    "\"states\":{\"idle\":[\"a.gif\",\"gone.gif\",\"b.gif\"],\"busy\":\"b.gif\"}}";
+
+static void gifs() {
+  std::vector<uint8_t> noise(160 * 120);  // enough to fill the table more than once
+  uint32_t r = 7;
+  for (auto &v : noise) r = r * 1103515245 + 12345, v = uint8_t(r >> 16 & ((r & 1) ? 255 : 3));
+  TestGif w(160, 120);
+  w.frame(noise, 0, 0, 160, 120, 5);
+  w.frame({200, 9, 9, 200}, 1, 1, 2, 2, 20, 9, 2);  // see-through in the middle, cleared after
+  w.frame({50}, 0, 0, 1, 1, 0);
+  const std::string s = w.done();
+  std::unique_ptr<Gif> g(new Gif);
+  CHECK(g->open((const uint8_t *)s.data(), s.size(), 0x1234) && g->w == 160 && g->h == 120);
+  std::vector<uint16_t> c(160 * 120, 0x1234);
+  int ms = 0;
+  CHECK(g->frame(c.data(), ms) && ms == 50);
+  bool same = true;
+  for (size_t i = 0; i < noise.size(); i++) same &= c[i] == grey(noise[i]);
+  CHECK(same);
+  CHECK(g->frame(c.data(), ms) && ms == 200 && c[161] == grey(200) && c[162] == grey(noise[162]) && c[2 * 160 + 2] == grey(200));
+  CHECK(g->frame(c.data(), ms) && ms == 100 && c[161] == 0x1234 && c[0] == grey(50));
+  CHECK(!g->frame(c.data(), ms));
+  g->rewind();
+  CHECK(g->frame(c.data(), ms) && ms == 50);
+  // cut short or scrambled: it may fail, it may not crash
+  for (size_t n = 0; n < s.size(); n += n < 900 ? 1 : 97) {
+    std::string cut = s.substr(0, n);
+    if (g->open((const uint8_t *)cut.data(), cut.size(), 0)) { std::vector<uint16_t> k(size_t(g->w) * g->h); for (int i = 0; i < 4 && g->frame(k.data(), ms); i++) {} }
+  }
+  for (int t = 0; t < 400; t++) {
+    std::string bad = s.substr(0, 2000);
+    for (int i = 0; i < 6; i++) r = r * 1103515245 + 12345, bad[6 + r % (i < 3 ? 40 : bad.size() - 6)] = char(r >> 20);
+    if (g->open((const uint8_t *)bad.data(), bad.size(), 0)) { std::vector<uint16_t> k(size_t(g->w) * g->h); for (int i = 0; i < 4 && g->frame(k.data(), ms); i++) {} }
+  }
+  CHECK(!g->open((const uint8_t *)"GIF89a\xff\xff\xff\xff\0\0\0", 13, 0));
+}
+
+static void folder() {
+  std::unique_ptr<RamFlash> f(new RamFlash);
+  std::unique_ptr<Pack> p(new Pack(*f));
+  std::unique_ptr<PackDir> d(new PackDir);
+  CHECK(say_line(*p, "{\"total\":2,\"running\":1,\"msg\":\"x\"}") == "" && say_line(*p, "{\"cmd\":\"status\"}") == "" && say_line(*p, "nonsense") == "");
+  CHECK(!p->load(*d));
+  CHECK(!ok(say_line(*p, "{\"cmd\":\"chunk\",\"d\":\"aGk=\"}")));
+  CHECK(!ok(say_line(*p, "{\"cmd\":\"char_begin\",\"name\":\"x\",\"total\":9000000}")));
+  const uint32_t before = p->turn;
+  CHECK(send_pack(*p, MANIFEST, {{"a.gif", solid(10)}, {"b.gif", solid(20)}}));
+  CHECK(p->turn != before && p->coming < 0 && p->load(*d) && d->count == 3 && !strcmp(d->name, "bufo"));
+  std::string back(d->file[2].size, 0);
+  f->read(d->file[2].at, &back[0], uint32_t(back.size()));
+  CHECK(back == solid(20));
+  // a new one wipes the old, and half of one is none
+  CHECK(ok(say_line(*p, "{\"cmd\":\"char_begin\",\"name\":\"y\",\"total\":100}")) && p->coming == 0 && !p->load(*d));
+  for (const char *bad : {"../x", "a/b", ".hidden", "a\\\\b", "", "a_name_far_too_long_to_be_one_of_them.gif"})
+    CHECK(!ok(say_line(*p, std::string("{\"cmd\":\"file\",\"path\":\"") + bad + "\",\"size\":4}")));
+  CHECK(ok(say_line(*p, "{\"cmd\":\"file\",\"path\":\"z\",\"size\":2}")));
+  CHECK(!ok(say_line(*p, "{\"cmd\":\"chunk\",\"d\":\"" + base64("abc") + "\"}")));
+  CHECK(!ok(say_line(*p, "{\"cmd\":\"chunk\",\"d\":\"!!!!\"}")) && !ok(say_line(*p, "{\"cmd\":\"file_end\"}")) && !ok(say_line(*p, "{\"cmd\":\"char_end\"}")) && !p->load(*d));
+  p->stop();
+  CHECK(p->coming < 0 && !ok(say_line(*p, "{\"cmd\":\"file_end\"}")));
+
+  std::unique_ptr<Character> c(new Character);
+  CHECK(send_pack(*p, MANIFEST, {{"a.gif", solid(10)}, {"b.gif", solid(20)}}) && p->load(*d));
+  CHECK(character_read(MANIFEST, strlen(MANIFEST), *d, *c) && !c->text && !strcmp(c->name, "Bufo") && c->body == draw::C(0x6B8E23) && c->bg == 0);
+  CHECK(c->n[int(Mood::Idle)] == 2 && c->n[int(Mood::Busy)] == 1 && c->n[int(Mood::Sleep)] == 0);
+  const std::string words = "{\"mode\":\"text\",\"states\":{\"idle\":{\"frames\":[\"(o_o)\",\"(-_-)\"],\"delay\":100}}}";
+  CHECK(character_read(words.data(), words.size(), *d, *c) && c->text && c->delay == 100 && c->n[int(Mood::Idle)] == 2);
+  CHECK(!character_read("{}", 2, *d, *c) && !character_read("{\"states\":", 10, *d, *c));
+
+  std::unique_ptr<Player> play(new Player(*f, *p));
+  const PackFace *face = &play->tick(Mood::Idle, .05f);
+  CHECK(face->px && face->w == 4 && face->px[0] == grey(10) && face->coming < 0);
+  for (int i = 0; i < 103; i++) face = &play->tick(Mood::Idle, .05f);  // 5 s: the next of them
+  CHECK(face->px && face->px[0] == grey(20));
+  CHECK(play->tick(Mood::Busy, .05f).px[0] == grey(20));
+  CHECK(!play->tick(Mood::Sleep, .05f).px);
+  say_line(*p, "{\"cmd\":\"char_begin\",\"name\":\"w\",\"total\":100}");
+  CHECK(!play->tick(Mood::Idle, .05f).px && play->tick(Mood::Idle, .05f).coming == 0);
+  CHECK(send_pack(*p, words, {}));
+  CHECK(!strcmp(play->tick(Mood::Idle, .01f).words, "(o_o)"));
+  CHECK(!strcmp(play->tick(Mood::Idle, .1f).words, "(-_-)"));
+}
+
+static void claude_screen() {
+  Said said; said.beat = true; said.tokens = 49000; strcpy(said.msg, "writing tests");
+  Input on = at(12); on.claude = Claude::Idle; on.said = &said;
+  Game g = island();
+  Go row_of[int(Go::Count)];
+  auto has = [&](const Input &in) { const int n = row(g, in, row_of); return std::find(row_of, row_of + n, Go::Buddy) != row_of + n; };
+  CHECK(has(on) && !has(at(12)));
+  auto open = [&] { g.pick = Go::Buddy; g.going = true; g.tools = 3; press(g, true, on); };
+  open();
+  CHECK(g.screen == Screen::Buddy && buddy_mood(g, on) == Mood::Idle);
+  press(g, false, on);
+  CHECK(g.screen == Screen::Island);
+  open();
+  on.shake = true; run(g, on, .1f); on.shake = false;
+  CHECK(buddy_mood(g, on) == Mood::Dizzy);
+  run(g, on, 3);
+  said.tokens = 51000; run(g, on, .1f);
+  CHECK(buddy_mood(g, on) == Mood::Celebrate);
+  run(g, on, 4);
+  said.running = 1;
+  CHECK(buddy_mood(g, on) == Mood::Busy);
+  said.running = 0;
+  Ask ask = {}; strcpy(ask.id, "req_9"); strcpy(ask.tool, "Bash");
+  on.ask = &ask;
+  CHECK(buddy_mood(g, on) == Mood::Attention);
+  press(g, true, on);  // A: his question first
+  CHECK(g.screen == Screen::Ask);
+  run(g, on, .6f); press(g, true, on);
+  CHECK(g.decision == 1);
+  run(g, on, 1.5f);
+  CHECK(g.screen == Screen::Buddy);
+  on.ask = nullptr;
+  CHECK(buddy_mood(g, on) == Mood::Heart);
+  CHECK(buddy_mood(g, at(12)) == Mood::Sleep);
+}
 static void colleague() {  // S6.4 to S6.8
+  auto under = [](std::vector<uint16_t> v) { for (int y = 0; y < 16; y++) for (int x = W - 35; x < W; x++) v[y * W + x] = 0; return v; };  // all but the corner mark
   auto with = [](Claude k, int hour = 12) { Input i = at(hour); i.claude = k; return i; };
   auto count = [](Game &g, Input i, float s, Sound want) { int n = 0; for (float t = 0; t < s; t += .05f) { g.sound = Sound::None; update(g, i, .05f); n += g.sound == want; } return n; };
   // Content, he works along. A want, an errand or his bed come first
@@ -767,8 +1005,8 @@ static void colleague() {  // S6.4 to S6.8
   // Asleep: a sign, not a sound, nor later
   g = island(); run(g, at(23), 60); CHECK(g.asleep);
   CHECK(count(g, with(Claude::Waiting, 23), 5, Sound::Ask) == 0 && count(g, with(Claude::Done, 23), 5, Sound::Happy) == 0 && g.asleep && g.cheer == 0);
-  CHECK(pic(g, with(Claude::Done, 23)) == pic(g, at(23)));  // asleep only the one that waits for you shows
-  CHECK(pic(g, with(Claude::Waiting, 23)) != pic(g, at(23)) && pic(g, with(Claude::Working, 23)) == pic(g, at(23)));
+  CHECK(under(pic(g, with(Claude::Done, 23))) == under(pic(g, at(23))));  // asleep only the one that waits for you shows
+  CHECK(under(pic(g, with(Claude::Waiting, 23))) != under(pic(g, at(23))) && under(pic(g, with(Claude::Working, 23))) == under(pic(g, at(23))));
   Input post = at(23); post.mail = "x"; post.unread = 1; Input both = post; both.claude = Claude::Waiting; CHECK(pic(g, both) == pic(g, with(Claude::Waiting, 23)));
   // Done: a hop, and gone
   g = island(); run(g, {}, 5); run(g, with(Claude::Working), 3); g.chat = 1000; g.talk = 0;
@@ -776,7 +1014,7 @@ static void colleague() {  // S6.4 to S6.8
   // Each looks different, at home, outside and at sea
   for (int where = 0; where < 3; where++) {
     g = island(); g.x = where == 1 ? SOFA : 380; g.inside = where == 1; if (where == 2) { g.trip = 300; g.span = 600; g.place = 1; }
-    std::vector<std::vector<uint16_t>> all; for (int k = 0; k < 5; k++) { g.work = Claude(k) == Claude::Working && where < 2; all.push_back(pic(g, with(Claude(k)))); }
+    std::vector<std::vector<uint16_t>> all; for (int k = 0; k < 5; k++) { g.work = Claude(k) == Claude::Working && where < 2; all.push_back(under(pic(g, with(Claude(k))))); }
     for (int i = 0; i < 5; i++) for (int j = 0; j < i; j++) CHECK(all[i] != all[j] || (where == 2 && i == 2 && j == 1));
   }
   g = island(); g.trip = 300; g.span = 600; g.place = 1; g.chat = 1000; CHECK(count(g, with(Claude::Waiting), 5, Sound::Ask) == 1 && !g.work);
@@ -1129,7 +1367,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(80), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 13 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 14 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 250 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1258,6 +1496,19 @@ static void outdoors_hud() {  // S4.20: weather and time where he is, and the li
   Game g = island(); g.species = 2; char out[600]; const Stick k{83, "1.1.0", &s, -1};
   CHECK(pet_json(g, k, out, sizeof out) > 0 && strstr(out, "\"weather\":0,\"clock\":0"));
 
+  // S6.18: the town, from the Hub
+  { Settings t; strcpy(t.place, "Berlin"); strcpy(t.found, "Berlin, Germany"); t.located = 1; t.rise = 400; t.set = 1100;
+    HubMsg w; const char *q = "{\"type\":\"set\",\"town\":\"Lyon\"}"; CHECK(read_hub(q, strlen(q), w) && w.kind == HubMsg::Set && w.has_town);
+    CHECK(apply_set(w, t) && !strcmp(t.place, "Lyon") && !t.located && !t.found[0] && !apply_set(w, t));
+    q = "{\"type\":\"set\",\"town\":\"\"}"; CHECK(read_hub(q, strlen(q), w) && apply_set(w, t) && !t.place[0] && t.rise == Settings().rise && t.set == Settings().set);
+    q = "{\"type\":\"set\",\"bright\":3}"; strcpy(t.place, "Oslo"); CHECK(read_hub(q, strlen(q), w) && !w.has_town && apply_set(w, t) && !strcmp(t.place, "Oslo"));
+    q = "{\"type\":\"set\",\"town\":\"a name far too long to be any town that the stick could ever keep in its memory\"}"; CHECK(read_hub(q, strlen(q), w) && !w.has_town);  // too long: left alone
+    strcpy(t.place, "S\xc3\xa3o \"Paulo\""); t.located = 0; const Stick kt{83, "1.1.0", &t, -1};
+    CHECK(pet_json(g, kt, out, sizeof out) > 0 && strstr(out, "\"town\":\"S\xc3\xa3o \\\"Paulo\\\"\",\"located\":0"));
+    // what a fetch learnt must not undo what changed while it was out
+    Settings cur; strcpy(cur.place, "Lyon"); cur.bright = 3; Settings got; strcpy(got.place, "Lyon"); got.bright = 1; got.located = 1; got.lat = 45.7f; got.rise = 480; strcpy(got.found, "Lyon, France");
+    CHECK(fetched(cur, got) && cur.bright == 3 && cur.located == 1 && cur.rise == 480 && !strcmp(cur.found, "Lyon, France"));
+    strcpy(cur.place, "Rome"); cur.located = 0; CHECK(!fetched(cur, got) && !cur.located && !strcmp(cur.place, "Rome")); }
   s = {}; strcpy(s.place, "Berlin"); Input in; in.now = {2026, 12, 30, 14, 5}; in.dated = true;
   const int64_t rtc = seconds({2026, 12, 30, 14, 5});  // the chip: Central European winter time
   Air home{{Sky::Rain, 0, 0, 3600, 7, 90}, rtc - 60}, city{{Sky::Snow, 0, 0, 32400, -4, 81}, rtc - 60};
@@ -1276,9 +1527,14 @@ static void outdoors_hud() {  // S4.20: weather and time where he is, and the li
   g = island(); Input plain; plain.dated = true; const auto bare = pic(g, plain);
   Input link = plain; link.linked = true; const auto a = pic(g, link); CHECK(a != bare);
   for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (a[y * W + x] != bare[y * W + x]) CHECK(x > W - 24 && y < 20);
+  g.shell_pop = 0; const auto b0 = pic(g, plain), a0 = pic(g, link);  // without the coin popup over the corner
+  Input claude = plain; claude.claude = Claude::Idle; const auto cl = pic(g, claude); claude.linked = true; const auto both = pic(g, claude);
+  CHECK(cl[8 * W + W - 10] != b0[8 * W + W - 10]);   // alone, it takes the corner
+  CHECK(both[8 * W + W - 27] != a0[8 * W + W - 27]);    // else it stands beside the server's
+  CHECK(both[11 * W + W - 10] == a0[11 * W + W - 10]);  // which stays
   Input air = plain; air.out.known = air.out.weather = true; air.out.temp = -4; air.out.hum = 81; air.out.minute = 845;
-  const auto b = pic(g, air); CHECK(b != bare);
-  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (b[y * W + x] != bare[y * W + x]) CHECK(x < 130 && y < 44);
+  const auto b = pic(g, air); CHECK(b != b0);
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (b[y * W + x] != b0[y * W + x]) CHECK(x < 130 && y < 44);
   g.inside = true; CHECK(pic(g, plain) == pic(g, air));  // at home there is no sky to speak of
 }
 static uint32_t pet_who(Tool t, int item, int want, Quirk no = Quirk::Foodie) {  // a number with this taste
@@ -1287,17 +1543,17 @@ static uint32_t pet_who(Tool t, int item, int want, Quirk no = Quirk::Foodie) { 
   return g.id;
 }
 static void menus() {  // S7.1, S7.2
-  Game g = island(); press(g, true); CHECK(g.tools > 0 && !g.sub);
+  Game g = island(); press(g, false); CHECK(g.tools > 0 && !g.sub);
   press(g, true); CHECK(g.sub && apple_count(g) == 0);  // opens the row
   auto first = pic(g);
   press(g, false); CHECK(g.item[0] == 1 && g.tool == Tool::Apple && pic(g) != first);
   press(g, true); CHECK(apple_count(g) == 1 && g.apples[0].kind == 1);
-  run(g, {}, 4); CHECK(!g.tools); press(g, true); CHECK(!g.sub); press(g, true); CHECK(g.sub && g.item[0] == 1);  // the thing used last
+  run(g, {}, 4); CHECK(!g.tools); press(g, false); CHECK(!g.sub); press(g, true); CHECK(g.sub && g.item[0] == 1);  // the thing used last
   for (int k = 0; k <= ITEMS[0]; k++) press(g, false);  // once round, past the arrow
   CHECK(g.item[0] == 1);
   // S7.5 a tool's things slide over the row, and the arrow before them slides back
   auto top = [](const std::vector<uint16_t> &p) { return std::vector<uint16_t>(p.begin(), p.begin() + W * 32); };
-  g = island(); press(g, true); run(g, {}, .5f); const auto row_of_tools = top(pic(g));
+  g = island(); press(g, false); run(g, {}, .5f); const auto row_of_tools = top(pic(g));
   press(g, true); CHECK(g.sub && g.sweep > 0); const auto half = top(pic(g));
   run(g, {}, .5f); CHECK(g.sweep == 0); const auto things = top(pic(g));
   CHECK(half != things && half != row_of_tools && things != row_of_tools);
@@ -1378,7 +1634,7 @@ static void quirks() {  // S7.5
 }
 static void saving_habits() {  // S7.7
   Game g = island(); g.id = 9; g.habit[1] = 40; g.fond[2] = 60; g.item[0] = 4; g.item[2] = 3; g.praised_day = true;
-  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 13);
+  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 14);
   Game h; int64_t when = 0; CHECK(unpack(b, sizeof b, h, when));
   CHECK(h.habit[1] == 40 && h.fond[2] == 60 && h.item[0] == 4 && h.item[2] == 3 && h.praised_day && h.id == 9);
   b[0] = 7; h = Game{}; CHECK(unpack(b, 144, h, when) && h.habit[1] == 40 && h.fond[2] == 0 && h.item[0] == 0);
@@ -1562,7 +1818,7 @@ static void old_saves() {  // PE5
   CHECK(!strcmp(tree::why(*tree::find(q, tree::id::fire)), "from before the tree") && tree::find(q, tree::id::fire)->day() == 21);
   const size_t LEN[] = {16, 40, 48, 64, 80, 136, 144, 160, 440, 776};
   for (int v = 1; v <= 10; v++) { pack(g, 3, b); b[0] = v; Game r; CHECK(unpack(b, LEN[v - 1], r, w)); CHECK(r.screen == Screen::Island && tree::find(r, 0)); }
-  Game again; pack(q, 4, b); CHECK(b[0] == 13 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
+  Game again; pack(q, 4, b); CHECK(b[0] == 14 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
 }
 static void long_trip_plan() {  // TR1: 7-day trip, each day different, no activity twice in a row, meals at mealtimes, asleep at night
   Game g = island(); g.id = 42; g.life = 80 * 86400; g.l.stage = Grown; tree::born(g);
@@ -2223,7 +2479,7 @@ static void sprint29_pokewalker_sky() {
   g.walk_bank = 234; g.wishes = 3;
   uint8_t buf[SAVE_SIZE];
   pack(g, 1700000000, buf);
-  CHECK(buf[0] == 13);
+  CHECK(buf[0] == 14);
   Game loaded; int64_t when = 0;
   CHECK(unpack(buf, SAVE_SIZE, loaded, when));
   CHECK(loaded.critters == g.critters && loaded.walk_bank == 234 && loaded.wishes == 3);
@@ -2300,6 +2556,8 @@ static void sprint30_evo_shiny() {
   Settings st; Stick sk{90, "test", &st, 0}; char js[512];
   sh.life = 80 * 86400; sh.l.stage = Grown; sh.cooked = 50;
   CHECK(pet_json(sh, sk, js, sizeof js) > 0 && strstr(js, "\"shiny\":true") != nullptr && strstr(js, "\"evo\":\"Chef\"") != nullptr);
+  sh.weight = 0, sh.fit = 60;
+  CHECK(pet_json(sh, sk, js, sizeof js) > 0 && strstr(js, "\"build\":\"athletic\"") != nullptr);
 }
 static void sprint31_beam_streetpass_radar() {
   // 31.1 ESP-NOW Offline Stick-to-Stick Beam
@@ -2471,8 +2729,30 @@ static void sprint36_hub_tunes() {
   CHECK(!hear("{\"type\":\"tune\",\"tune\":\"" + one + std::string(TUNE_TEXT, ' ') + "\"}"));  // too long
 }
 
+static void body_shape() {  // S6.16: how he is kept shows
+  Game g = island(); CHECK(build(g) == Build::Plain && g.weight == 0 && g.fit == 0);
+  for (int i = 0; i < 6; i++) { g.hunger = 25; g.full = 0; use(g, Tool::Apple); run(g, {}, 8); }
+  CHECK(g.weight >= 30 && build(g) == Build::Chubby);
+  const float heavy = g.weight;
+  Input walk; walk.steps = 1000; for (int i = 0; i < 5; i++) update(g, walk, .05f);
+  CHECK(g.weight < heavy - 30 && g.fit >= 40 && build(g) == Build::Athletic);
+  elapse(g, 4 * 86400, 12); CHECK(g.fit == 0 && build(g) == Build::Slim);  // left alone, muscle goes and he gets thin
+  g = island(); g.hunger = 80; run(g, {}, 600); CHECK(g.weight < 0);  // hungry, he gets thin
+  g.weight = -40; CHECK(build(g) == Build::Slim);
+  g = island(); g.fit = 0; const float was = g.weight; use(g, Tool::Ball); run(g, {}, 20); CHECK(g.fit > 0 && g.weight < was);  // the ball is sport
+  // each one looks different; a baby is a baby
+  std::vector<decltype(pic(g))> seen;
+  g = aged(30);
+  for (auto wf : {std::pair<float, float>{0, 0}, {50, 0}, {-50, 0}, {0, 60}}) { Game o = g; o.weight = wf.first; o.fit = wf.second; auto p = pic(o); for (auto &q : seen) CHECK(q != p); seen.push_back(p); }
+  g = aged(1); Game fat = g; fat.weight = 80; CHECK(pic(g) == pic(fat));
+  // it is saved; older saves start plain
+  g = island(); g.weight = -37; g.fit = 62; uint8_t b[SAVE_SIZE]; pack(g, 1, b); Game r; int64_t w;
+  CHECK(b[0] == 14 && unpack(b, sizeof b, r, w) && r.weight == -37 && r.fit == 62);
+  b[0] = 13; CHECK(unpack(b, sizeof b, r, w) && r.weight == 0 && r.fit == 0);
+}
 int main() {
-  claude(); colleague();
+  claude(); buddy();
+  asked(); colleague(); gifs(); folder(); claude_screen();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
   eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
@@ -2481,6 +2761,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream(); sprint36_hub_tunes();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape();
   puts("all tests passed");
 }

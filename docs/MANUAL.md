@@ -1,0 +1,155 @@
+# Manual
+
+A virtual pet on an M5StickC Plus2. He never dies. This page has the setup, then everything he and the Hub can do.
+
+## Set up the stick
+
+You need an M5StickC Plus2, a USB-C cable that carries data, a computer with macOS or Linux, Git, Python 3 and [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/).
+
+1. Get ESP-IDF, once.
+2. Get the code.
+3. Build and flash. Put your port in place of `PORT`.
+4. Pick an egg with B, hatch it with A.
+
+```
+git clone -b v6.1.1 --recursive https://github.com/espressif/esp-idf.git ~/esp/esp-idf-v6.1.1
+~/esp/esp-idf-v6.1.1/install.sh esp32
+git clone https://github.com/vespassassina/M5PetStick.git
+cd M5PetStick
+. ~/esp/esp-idf-v6.1.1/export.sh
+idf.py set-target esp32
+idf.py build
+idf.py -p PORT -b 460800 flash
+```
+
+The port is `/dev/cu.*serial*` on macOS, `/dev/ttyUSB*` or `/dev/ttyACM*` on Linux. To update: `git pull`, build, flash. The pet stays.
+
+**Never run `erase-flash`.** The pet, the pictures and the Wi-Fi password live in that flash.
+
+## Wi-Fi and your town
+
+He lives without Wi-Fi. The clock and the weather need it.
+
+1. Hold A for 3 s.
+2. Scan the first code with your phone. It joins the stick.
+3. Scan the second. It opens the setup page.
+4. Pick your Wi-Fi (2.4 GHz only), type your town, Save.
+
+No camera? Join the network `M5PetStick` with the password on the screen and open `http://172.29.71.1`.
+
+With the Hub you can change the town from his Settings page too. The Wi-Fi name and password stay on the stick: a wrong one from far away would lose him.
+
+## Set up the Hub
+
+Optional. A page on your network with your pets, their diaries, pictures, settings and backups. It needs Docker on a machine that stays on. It speaks plain HTTP: keep it at home.
+
+1. Build the server and the image. Commands are in the [setup guide](https://github.com/vespassassina/M5PetStick/blob/main/docs/SETUP.md).
+2. In `server/`, make the folders and start it.
+3. Open `http://HOST:8095`. Open System and type a password. **The first one typed is the password.**
+
+```
+mkdir -p data backups && sudo chown 1000:1000 data backups
+docker compose up -d
+```
+
+## Pair the stick with the Hub
+
+On the same network, and with its AgentChan field empty, the stick moves in by itself: when you save its setup page, at start, or within half an hour.
+
+By hand:
+
+1. On the Hub, add a pet.
+2. On the stick, hold A for 3 s.
+3. In the AgentChan field type `HOST:8095`, and the code under Desk code. Save.
+
+## Claude on your computer
+
+He keeps the Claude desktop app company. Bluetooth, with the stick on USB power.
+
+1. Plug the stick into power.
+2. Hold A for 3 s, open the setup page, set **Claude on your computer** to On.
+3. In the Claude app: Help, Troubleshooting, Enable Developer Mode.
+4. Developer, Open Hardware Buddy, Connect.
+5. Type the code the stick shows.
+
+A small spark stands top right while it is connected.
+
+| What it does | How |
+|---|---|
+| Approve | Claude asks to run something. Press A to open it, then A allows once, B denies, C leaves it for the computer |
+| Watch | Working: he sits at a laptop. Waiting for you: a sign with "!". Done: a hop and a tick |
+| Look | The menu has a Claude screen: what it sent to show, and what it is doing |
+| Character | Drop a pack on the Hardware Buddy window: up to 32 GIFs or words, 1.8 MB. It stays after a restart |
+
+It can do nothing else to Claude. An ignored request goes back after 30 s.
+
+## Buttons
+
+A is the big one on the front. B is on the side. C is the bottom one, also the power button.
+
+| Press | What happens |
+|---|---|
+| A | Opens a waiting Claude request. Else he listens: A sends, B cancels |
+| B | Food, hand or toy. B picks, A gives |
+| C | The menu. C moves, A does it. It goes after 3 s |
+| Hold B about 1 s | Takes a picture |
+| Hold B 3 s | Sets the clock |
+| Hold A 3 s | Setup: Wi-Fi, town, sound, brightness |
+| Hold C 1 s | Screen off. Held 6 s it cuts the power |
+| Hold A and B 3 s | Calls the ship |
+| Tilt | He slides |
+
+Voice note: the stick tells the Hub when you start and stop talking. No sound is sent yet, so spoken commands are not understood.
+
+## Growing up
+
+One day of yours is three months of his. He is a baby, then a toddler, pupil, teen, grown and elder. The menu grows with him: a baby has a few things, a grown one many.
+
+What you do together shows. Praise him while he does something you like and he does it more. Cooking, fishing and sailing get better with use. When he is grown he turns out an explorer or a homebody.
+
+His body shows how he is kept.
+
+| Shape | Why |
+|---|---|
+| Chubby | Snacks when he is not hungry |
+| Athletic | Ball and walks |
+| Slim | Left hungry |
+
+It drifts back with time. A baby does not change. His pictures at each age are on the Life tab.
+
+## What he does
+
+- **Wants**: food, a hand, a toy. The tools at the top of the screen answer them.
+- **Out and about**: fishing, school, parties, trips, space, holidays, visits, rides.
+- **Games**: Catch, Hop, Runner.
+- **Home**: a house that grows, a shop, a wardrobe, a garden.
+- **Pictures**: hold B. He takes his own too. There is room for 48.
+- **Tunes**: paste a ringtone (RTTTL) on the setup page, or send one from his Settings on the Hub. He plays it on the guitar.
+- **Your sky**: weather, night and day, seasons and moon of your town.
+
+## The Hub
+
+| Page | What is there |
+|---|---|
+| Front | All your pets |
+| Diary | Every day he writes about it, with his pictures |
+| Pictures | His album, with a slideshow |
+| Life | His moments on a line, and how he has grown |
+| Tree | What he has met and done |
+| Settings (the cog on his page) | Name, brightness, sound, sleep, Claude, weather, clock, town, tunes, messages, history: for that pet |
+| System | Password, backups, channels, for all |
+
+**Messages.** On his Settings pick Telegram, ntfy, email or Discord, press Test, tick what you want to hear. At most three a day, none from 22:00 to 08:00.
+
+**Backups.** One a night in `server/backups`, seven kept. Put it on another disk.
+
+## If it goes wrong
+
+| What you see | Try |
+|---|---|
+| No serial port | Another cable, the CH9102 driver, the `dialout` group on Linux |
+| Flash fails to connect | Add `-b 115200` |
+| The stick will not join Wi-Fi | 2.4 GHz only. Type the password again |
+| The Hub does not find the stick | Same network, UDP 8095 open, empty AgentChan field. Else pair by hand |
+| The container stops at start | `docker logs petstick`. Usually `data` does not belong to user 1000 |
+| Claude does not connect | USB power, Developer Mode on, Forget in the app and pair again |

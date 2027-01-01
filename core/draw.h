@@ -31,6 +31,7 @@ constexpr uint16_t WOOD = C(0x8a5a32), DARK = C(0x5a3a22), PALE = C(0xb98a4a), S
 struct Look { uint16_t body, belly, mark, shell, spot, wool, knit; };
 enum class Face { Normal, Smile, Back, Yawn, No, Wow, Strain, Dizzy };
 Look look(Kin k);
+inline int me(const Game &g) { return stage(g) | int(build(g)) << 4; }  // creature's last: age and build
 void creature(Canvas &c, Kin k, int x, int y, bool asleep, bool moving, bool mouth, float t, int dir,
               Face face = Face::Normal, int st = Grown);
 void dress(Canvas &c, Kin k, int x, int y, int st, bool bed, int form = 0, bool cool = false);  // he wears more as he grows
@@ -49,12 +50,12 @@ void text(Canvas &c, const char *s, int x, int y, uint16_t col);  // 12 a letter
 void tool_icon(Canvas &c, Tool t, int x, int y);           // round its middle, as the next two
 void thing_icon(Canvas &c, Tool t, int i, int x, int y);
 void back_arrow(Canvas &c, int x, int y);
-constexpr int GUIDE_W = 24, GUIDE_H = 24;
+constexpr int GUIDE_W = 24, GUIDE_H = 24, GUIDE_ROWS = 5;  // ten across; app.css says the same
 void guide_sheet(Canvas &c);  // for the Hub
 
 // hud.cpp
 void air(Canvas &c, const Game &g, const Input &in);  // top left: the weather and the time where he is
-void line_mark(Canvas &c, const Input &in);           // top right: the server is there
+void line_mark(Canvas &c, const Input &in);           // top right: the server is there, and Claude
 
 // emote.cpp
 void shades(Canvas &c, int x, int y, float t);  // y: his eyes

@@ -1,4 +1,5 @@
 // Writes preview frames as PPM.
+#include "../core/pack.h"
 #include "../core/photo.h"
 #include "../core/emote.h"
 #include "../core/draw.h"
@@ -30,7 +31,7 @@ static Game at(int species, float x) {  // a content pet
 static void sheet() {  // the menus' icons, which png.py hands to the Hub
   draw::Canvas c{fb};
   draw::guide_sheet(c);
-  const int w = 10 * draw::GUIDE_W, h = 4 * draw::GUIDE_H;
+  const int w = 10 * draw::GUIDE_W, h = draw::GUIDE_ROWS * draw::GUIDE_H;
   FILE *f = fopen("sim/out/guide.sheet", "wb");
   fprintf(f, "P6 %d %d 255\n", w, h);
   for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
@@ -41,8 +42,33 @@ static void sheet() {  // the menus' icons, which png.py hands to the Hub
   }
   fclose(f);
 }
+// Him at every age and in every shape, for each of the 32 looks. The Hub shows them on the Life tab.
+static void growth() {
+  constexpr int S = 48, AGES = 6, COLS = AGES + 4, KINS = SPECIES * COATS;
+  FILE *f = fopen("sim/out/growth.sheet", "wb");
+  fprintf(f, "P6 %d %d 255\n", COLS * S, KINS * S);
+  for (int k = 0; k < KINS; k++) {
+    draw::Canvas c{fb};
+    for (int i = 0; i < COLS; i++) {
+      c.x0 = i * S % W, c.y0 = i * S / W * S, c.x1 = c.x0 + S, c.y1 = c.y0 + S;
+      c.rect(c.x0, c.y0, S, S, draw::C(0x3b477d));
+      const int x = c.x0 + S / 2, y = c.y0 + 28, st = i < AGES ? i : Grown;
+      const Build b = i < AGES ? Build::Plain : Build(i - AGES);
+      draw::creature(c, Kin(k), x, y, false, false, false, 0, 0, draw::Face::Normal, st | int(b) << 4);
+      draw::dress(c, Kin(k), x, y, st, false);
+    }
+    for (int y = 0; y < S; y++) for (int i = 0; i < COLS; i++) for (int x = 0; x < S; x++) {
+      const uint16_t p = fb[(i * S / W * S + y) * W + i * S % W + x];
+      unsigned char c3[3] = {(unsigned char)((p >> 11) * 255 / 31), (unsigned char)((p >> 5 & 63) * 255 / 63),
+                             (unsigned char)((p & 31) * 255 / 31)};
+      fwrite(c3, 1, 3, f);
+    }
+  }
+  fclose(f);
+}
 int main() {
   sheet();
+  growth();
   Game g;
   Input day, night;
   night.hour = 23;
@@ -329,5 +355,32 @@ int main() {
     ride::start(g, ride::Bicycle); g.fade = 0; g.ride.bell = .5f; shot(g, day, "ride-bike");
     Input dusk = day; dusk.hour = 20;
     ride::start(g, ride::Scooter); g.fade = 0; g.ride.headlight = true; shot(g, dusk, "ride-scooter");
+  }
+  {  // S6.11: Claude asks, and a short A listens
+    Ask ask = {}; snprintf(ask.id, sizeof ask.id, "req_1"); snprintf(ask.tool, sizeof ask.tool, "Bash");
+    snprintf(ask.hint, sizeof ask.hint, "rm -rf build && idf.py build, then flash the stick on the desk");
+    Input in = day; in.ask = &ask;
+    g = at(1, 360); g.screen = Screen::Ask; shot(g, in, "claude-ask");
+    g.sent_t = 1; g.decision = 1; shot(g, in, "claude-allowed");
+    g = at(1, 360); g.talking = true; shot(g, day, "claude-listening");
+  }
+  for (int sp : {0, 5, 6}) for (int how = 0; how < 4; how++) {  // S6.16: plain, chubby, slim, athletic
+    g = at(1, 360); g.species = sp; g.life = 4 * 86400 * 13; g.weight = how == 1 ? 60 : how == 2 ? -60 : 0; g.fit = how == 3 ? 80 : 0;
+    shot(g, day, next("build").c_str());
+  }
+  {  // S6.13: the screen for the character Claude sends
+    Said said; said.beat = true; said.tokens = 51200; said.running = 1;
+    snprintf(said.msg, sizeof said.msg, "running the tests for the new screen");
+    said.lines = 2; snprintf(said.entries[0], sizeof said.entries[0], "10:42 Bash"); snprintf(said.entries[1], sizeof said.entries[1], "10:41 Read pack.cpp");
+    Input in = day; in.claude = Claude::Working; in.said = &said;
+    g = at(1, 360); g.screen = Screen::Buddy;
+    PackFace face; in.face = &face;
+    shot(g, in, "buddy-none");
+    face.coming = 42; shot(g, in, "buddy-coming");
+    face = PackFace(); face.words = "(^_^)/ hi"; face.body = draw::C(0x6B8E23); face.fg = draw::C(0xffffff); face.dim = draw::C(0x808080); face.bg = draw::C(0); shot(g, in, "buddy-words");
+    static uint16_t px[96 * 110];
+    for (int y = 0; y < 110; y++) for (int x = 0; x < 96; x++) px[y * 96 + x] = (x - 48) * (x - 48) + (y - 55) * (y - 55) < 1600 ? draw::C(0x6B8E23) : draw::C(0);
+    face = PackFace(); face.px = px; face.w = 96; face.h = 110; face.fg = draw::C(0xffffff); face.dim = draw::C(0x808080); shot(g, in, "buddy-gif");
+    g = at(1, 360); g.going = true; g.tools = 3; g.pick = Go::Buddy; shot(g, in, "buddy-row");
   }
 }

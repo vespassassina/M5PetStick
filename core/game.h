@@ -24,9 +24,10 @@ constexpr float POND = 514;   // where he sits to fish
 constexpr int CITY = 5;       // the first one: a place he flies to
 constexpr int FINDS = 12, NOWHERE = 4;  // three finds from each of four places: reef, volcano, jungle, ice
 constexpr int FIND_AT[FINDS] = {78, 102, 158, 182, 206, 346, 370, 394, 418, 482, 506, 590};  // each has its place on the island
-enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail, Album };
+enum class Screen : uint8_t { Eggs, Hatch, Island, Clock, Setup, Mail, Album, Ask, Buddy };
+struct PackFace;  // pack.h
 enum class Tool : uint8_t { Apple, Hand, Ball };
-enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Shop, Wardrobe, Village, Play, Ride, Visit, Activity, Count };  // the bottom button: what you two do
+enum class Go : uint8_t { None, Door, Boat, Dance, Fish, School, Party, Date, Paint, Garden, Kite, Guitar, Stars, Fly, Trip, Space, Album, Holiday, Shop, Wardrobe, Village, Play, Ride, Visit, Activity, Buddy, Count };  // the bottom button: what you two do
 enum class Want : uint8_t { None, Food, Rest, Play, Love };
 // Small shows when all is well. The first four are for you: he knows you are there.
 enum class Aside : uint8_t { None, Wave, Knock, Breath, Peek, Butterfly, Sneeze, Dizzy, Camera, Selfie };
@@ -71,6 +72,9 @@ struct Input {
   Link link = Link::None;       // and how it went
   Claude claude = Claude::Off;  // what the one on your computer is up to
   int pair = -1;                // the code to type there, 6 digits, below 0: none
+  const Said *said = nullptr;   // its last word,
+  const PackFace *face = nullptr;   // and the character it sent, now
+  const Ask *ask = nullptr;     // it wants your yes or no
   int steps = 0;                // walked since the last picture
   int photos = 0;                    // in the album
   const uint16_t *photo = nullptr;   // the one open, W x H,
@@ -88,6 +92,9 @@ struct Ball { float x, y, vx, vy, home; bool on, held; };
 // Five numbers, drawn when the egg opens; each makes one part of him and his world his own.
 // They come from his number (Game::id), so nothing more is saved. Without one all is as it was.
 enum class Gene : uint8_t { Voice, Tree, World, Life, Manners };
+enum class Mood : uint8_t;
+enum class Build : uint8_t { Plain, Chubby, Slim, Athletic };  // how he is kept
+
 struct Game;
 uint32_t gene(const Game &g, Gene which);       // 10000..99999, 0 for none
 uint32_t dice(uint32_t seed, uint32_t salt);    // the same throw every time
@@ -116,6 +123,7 @@ struct Game {
   bool goodnight = false;
   double life = 0;            // seconds since he hatched
   uint16_t fed = 0, fetched = 0, petted = 0;
+  float weight = 0, fit = 0;  // -100 thin .. 100 fat; 0..100 trained
   uint8_t kept = 1;           // a bit for each Keep
   uint8_t seen = 0;           // the home level he has shown you
   Keep gift = Keep::Egg;      // the one just found
@@ -186,6 +194,16 @@ struct Game {
   float told = 0;             // seconds to look at the answer
   float boards = 0;           // seconds he sits in the ship, waiting for you
   bool wasA = false, wasB = false, wasC = false;
+  char asking[80] = {};     // Screen::Ask: which request is on it,
+  char answered[80] = {};   // and the last one you answered
+  float ask_t = 0;          // how long it has been looked at
+  float sent_t = 0;         // "sent" shows
+  int8_t decision = 0;      // for the device to send: 1 yes, -1 no
+  float tap = -1;           // A is down: a short one listens
+  float listen = 0;         // seconds of listening left
+  float dizzy = 0, smitten = 0, hooray = 0;  // on Screen::Buddy: shaken, a quick yes, 50K more tokens
+  long long milestone = -1;  // the 50Ks counted, -1: none yet
+  Screen from = Screen::Island;  // where Screen::Ask goes back to
   uint32_t rng = 12345;
   tree::Tree tree;    // who he is
   journey::Trip journey;
@@ -265,6 +283,7 @@ void update(Game &g, const Input &in, float dt);
 void elapse(Game &g, float seconds, int hour);   // time passed unwatched; hour = now. Wants stop after 48 h, his age does not
 void welcome(Game &g, float away, int hour);     // you are back after this many seconds
 Want want(const Game &g);
+Build build(const Game &g);
 bool asking(const Game &g);                      // at sea: which way?
 bool yawning(const Game &g, const Input &in);
 bool pet_night(int hour);                        // its bedtime
@@ -287,3 +306,5 @@ float wind(const Input &in);                     // 0..1
 bool call_home(Game &g);                          // back from a trip early; false: he is not on one
 int age(const Game &g);                          // 0 small, 1 young, 2 grown
 void render(const Game &g, const Input &in, uint16_t *fb);  // RGB565, W*H
+
+Mood buddy_mood(const Game &g, const Input &in);  // pack.h: how the Claude character feels

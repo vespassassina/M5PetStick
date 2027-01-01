@@ -36,6 +36,23 @@ static bool whole(const char *s, long long lo, long long hi, long long &v) {
   return !*end && v >= lo && v <= hi;
 }
 
+void moved(Settings &s, const char *was) {
+  if (strcmp(s.place, was)) { s.located = 0; memset(s.found, 0, sizeof s.found); }
+  if (!s.place[0]) { s.rise = Settings().rise; s.set = Settings().set; }
+}
+
+bool fetched(Settings &now, const Settings &got) {
+  if (strcmp(now.place, got.place)) return false;
+  now.located = got.located;
+  now.lat = got.lat;
+  now.lon = got.lon;
+  memcpy(now.found, got.found, sizeof now.found);
+  now.rise = got.rise;
+  now.set = got.set;
+  now.shift = got.shift;
+  return true;
+}
+
 bool parse_form(const char *body, size_t len, Form &f) {
   Form n = f;
   n.utc = n.offset = 0;
@@ -82,8 +99,7 @@ bool parse_form(const char *body, size_t len, Form &f) {
     memset(n.brain.token, 0, sizeof n.brain.token);
   } else if (same) n.brain = f.brain;  // the token goes to nobody else
   if (!has_pass && strcmp(n.s.ssid, f.s.ssid)) memset(n.s.pass, 0, sizeof n.s.pass);
-  if (strcmp(n.s.place, f.s.place)) { n.s.located = 0; memset(n.s.found, 0, sizeof n.s.found); }
-  if (!n.s.place[0]) { n.s.rise = Settings().rise; n.s.set = Settings().set; }
+  moved(n.s, f.s.place);
   if (!valid(n.s)) return false;
   f = n;
   return true;
