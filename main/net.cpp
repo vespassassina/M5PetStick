@@ -795,6 +795,9 @@ void net_hub_say(const char *json) {
 uint8_t *net_voice_buf() {
   if (voice_len) return nullptr;
   if (!voice) voice = (uint8_t *)heap_caps_malloc(VOICE_MOST, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#if CONFIG_IDF_TARGET_ESP32S3
+  if (!voice) voice = (uint8_t *)heap_caps_malloc(VOICE_MOST, MALLOC_CAP_8BIT);
+#endif
   return voice;
 }
 void net_voice_send(size_t len) {

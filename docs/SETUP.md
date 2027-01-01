@@ -9,6 +9,7 @@ Coding agents: read [AGENTS.md](../AGENTS.md) first.
 | | |
 |---|---|
 | M5StickC Plus2 | Not the Plus or the older StickC |
+| or Cardputer ADV, StickS3 | Builds, not yet run on a device: [details](specs/cardputer_adv.md) |
 | USB-C cable | One that carries data |
 | A computer | macOS or Linux. The commands below assume a Unix shell |
 | Git, Python 3, a C++17 compiler | On macOS: `xcode-select --install` |
@@ -102,6 +103,19 @@ git pull
 ```
 
 The pet stays. A newer save can not be read by older firmware, so do not go back.
+
+### Cardputer ADV and StickS3
+
+Untested. Use these two commands instead of `set-target`, `build` and `flash`.
+One build serves both. Controls: [the spec](specs/cardputer_adv.md).
+
+```bash
+idf.py -B build_s3 -D IDF_TARGET=esp32s3 -D SDKCONFIG=build_s3/sdkconfig build
+```
+
+```bash
+idf.py -B build_s3 -p PORT flash
+```
 
 ## 2. The Hub (optional)
 

@@ -180,6 +180,16 @@ idf.py build
 idf.py -p <port> -b 460800 flash
 ```
 
+**Cardputer ADV or StickS3** (untested: nobody has run it on one yet):
+
+```bash
+idf.py -B build_s3 -D IDF_TARGET=esp32s3 -D SDKCONFIG=build_s3/sdkconfig build
+```
+
+```bash
+idf.py -B build_s3 -p <port> flash
+```
+
 Update the same way. **Do not run `erase-flash`**: the pet, the pictures and the Wi-Fi live there.
 
 ## Develop

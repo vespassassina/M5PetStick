@@ -12,7 +12,8 @@ constexpr int SECTOR = 4096;
 static const esp_partition_t *film;
 static SemaphoreHandle_t lock;
 static Shot shots[SHOTS];   // the headers, as in flash
-static uint8_t *waiting;    // the picture being written
+static uint8_t *waiting;    // the picture being written; null without PSRAM
+static const uint8_t *source;
 static Shot fresh;
 static int slot = -1, sector;
 static esp_partition_mmap_handle_t map;
@@ -28,7 +29,7 @@ void roll_init() {
   configASSERT(lock);
   film = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "photos");
   waiting = (uint8_t *)heap_caps_malloc(SHOT_BYTES, MALLOC_CAP_SPIRAM);
-  if (film && (film->size < uint32_t(SHOTS) * SHOT_SLOT || !waiting)) film = nullptr;
+  if (film && film->size < uint32_t(SHOTS) * SHOT_SLOT) film = nullptr;
   if (!film) { ESP_LOGE(TAG, "no film: no pictures"); return; }
   for (int i = 0; i < SHOTS; i++)
     if (esp_partition_read(film, i * SHOT_SLOT, &shots[i], sizeof(Shot)) != ESP_OK) shots[i] = {};
@@ -43,10 +44,13 @@ bool roll_put(const uint16_t *pixels, Shot s) {
   s.seq = shot_next(shots, SHOTS);
   seal(s);
   fresh = s;
-  memcpy(waiting, pixels, SHOT_BYTES);
+  // No room for a copy: the picture goes to flash at once, straight from the screen.
+  source = waiting ? waiting : (const uint8_t *)pixels;
+  if (waiting) memcpy(waiting, pixels, SHOT_BYTES);
   slot = to;
   sector = 0;
   set(slot, {});
+  if (!waiting) while (roll_step()) {}
   return true;
 }
 bool roll_step() {  // one sector at a time, so he keeps moving. The header goes last: a cut leaves an empty slot
@@ -55,7 +59,7 @@ bool roll_step() {  // one sector at a time, so he keeps moving. The header goes
   esp_err_t e = ESP_OK;
   if (from < to) {
     e = esp_partition_erase_range(film, at + sector * SECTOR, SECTOR);
-    if (e == ESP_OK) e = esp_partition_write(film, at + from, waiting + from - SHOT_PIXELS, to - from);
+    if (e == ESP_OK) e = esp_partition_write(film, at + from, source + from - SHOT_PIXELS, to - from);
     sector++;
     if (e == ESP_OK) return true;
   } else {
