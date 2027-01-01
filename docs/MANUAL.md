@@ -99,7 +99,33 @@ A is the big one on the front. B is on the side. C is the bottom one, also the p
 | Hold A and B 3 s | Calls the ship |
 | Tilt | He slides |
 
-Voice note: the stick tells the Hub when you start and stop talking. No sound is sent yet, so spoken commands are not understood.
+## Talking to him
+
+Press A, say one thing in English, press A again. Five seconds at most. It needs the Hub, and speech set up on it.
+
+| Say | He |
+|---|---|
+| sleep, nap, bed, night | Naps, if he is tired |
+| feed, eat, food, apple, hungry | Eats |
+| dance | Dances |
+| play, ball | Plays ball |
+| Paris, Rome, Pisa | Flies there |
+| cave, explore | Goes exploring |
+| pet, love, cuddle, hug, good | Is petted |
+| hello, hi | Says hello |
+| friend | Calls StackChan |
+
+He shows what he did. Words he does not know come back with a "?". "heard nothing": speak closer. "no speech set" or "speech is down": look at the Speech page.
+
+**Speech page.** On the Hub, System, Speech. Press **Save and test**.
+
+| Choice | What happens to your voice |
+|---|---|
+| Off | Nothing is turned into text |
+| Parakeet on this server | It goes to a second container next to the Hub. It stays on your machine. About 1 GB of memory, 500 MB to download once. [Setup](https://github.com/vespassassina/M5PetStick/blob/main/docs/SETUP.md#voice) |
+| My own endpoint | It goes to the address you type: an OpenAI-style `/v1/audio/transcriptions`, with a key and a model if it wants them. A paid service charges you |
+
+The Hub keeps no recording. The key is not shown again.
 
 ## Growing up
 
@@ -137,7 +163,7 @@ It drifts back with time. A baby does not change. His pictures at each age are o
 | Life | His moments on a line, and how he has grown |
 | Tree | What he has met and done |
 | Settings (the cog on his page) | Name, brightness, sound, sleep, Claude, weather, clock, town, tunes, messages, history: for that pet |
-| System | Password, backups, channels, for all |
+| System | Password, backups, channels, speech, for all |
 
 **Messages.** On his Settings pick Telegram, ntfy, email or Discord, press Test, tick what you want to hear. At most three a day, none from 22:00 to 08:00.
 

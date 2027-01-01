@@ -1,0 +1,18 @@
+# Optional: speech to text for the Hub, on the same host. Build and start it there:
+#   docker compose up -d --build
+# Then pick "Parakeet on this server" on the Hub's Speech page.
+services:
+  petstick-stt:
+    build: .
+    image: petstick-stt:latest
+    container_name: petstick-stt
+    restart: unless-stopped
+    # This computer only: the Hub runs on the host's network and finds it there.
+    ports: ["127.0.0.1:8096:8096"]
+    environment:
+      THREADS: ${STT_THREADS:-2}
+    mem_limit: 1500m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

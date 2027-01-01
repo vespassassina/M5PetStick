@@ -1,5 +1,15 @@
 # Decisions
 
+- 2027-01-01: Spoken commands are a fixed list of English words, matched on
+  the Hub. No conversation and no model deciding what to do. The sound goes
+  from stick to Hub as IMA-ADPCM and is not kept.
+
+- 2027-01-01: Speech to text is a setting: off, Parakeet next to the Hub, or
+  any OpenAI-style endpoint. No AgentChan needed. Parakeet unified English
+  (int8, sherpa-onnx) runs in its own optional container, so the Hub's image
+  and memory do not change; the model is pinned by sha256. This supersedes
+  "Voice still stops at the Hub".
+
 - 2027-01-01: Of the stick's settings only the town was missing from the Hub.
   Wi-Fi and the Hub's address and code stay on the stick: a mistake sent from
   the Hub would cut him off. A finished network visit now hands back only what

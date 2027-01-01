@@ -49,6 +49,7 @@ struct Inner {
     wrong: Mutex<Vec<i64>>,
     agent: Agent,
     channels: crate::channels::State,
+    voice: tokio::sync::Semaphore,
 }
 
 #[derive(Clone)]
@@ -85,6 +86,8 @@ impl App {
             wrong: Default::default(),
             agent: Default::default(),
             channels: Default::default(),
+            // Transcribing costs a processor or money: two at a time is plenty.
+            voice: tokio::sync::Semaphore::new(2),
         })))
     }
 
@@ -94,6 +97,11 @@ impl App {
 
     pub(crate) fn channels(&self) -> &crate::channels::State {
         &self.0.channels
+    }
+
+    /// Recordings being turned into text right now.
+    pub(crate) fn voice(&self) -> &tokio::sync::Semaphore {
+        &self.0.voice
     }
 
     pub fn dir(&self) -> &Path {

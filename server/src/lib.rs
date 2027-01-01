@@ -17,6 +17,7 @@ mod store;
 mod system;
 pub mod tune;
 pub mod tree;
+pub mod voice;
 
 pub use app::{App, HomeRow};
 pub use store::{now, Home, Res};
@@ -63,6 +64,7 @@ pub fn router(app: App) -> Router {
         .route("/h/{slug}/tunes/pick", post(system::tune_pick))
         .route("/system/channels", get(channels::page::system).post(channels::page::set_system))
         .route("/system/brain", get(director::page).post(director::set_page))
+        .route("/system/speech", get(voice::page).post(voice::set_page))
         .route("/h/{slug}/{action}", post(system::act))
         .with_state(app)
 }

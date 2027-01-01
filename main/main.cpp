@@ -5,6 +5,7 @@
 #include <cstring>
 #include <ctime>
 #include "../core/outside.h"
+#include "emote.h"
 #include "board.h"
 #include "claude.h"
 #include "esp_heap_caps.h"
@@ -411,8 +412,11 @@ static void feel_usb() {  // once a second
   on_usb = plugged(supply, usb_line(), battery_mv());
 }
 static void keep_line(int64_t woke, bool dark) {
+  static int64_t spoke = -60 * SEC;  // long enough for the answer to come back
+  const int64_t t = esp_timer_get_time();
+  if (g.talking) spoke = t;
   const bool there = g.screen == Screen::Island || g.screen == Screen::Mail;
-  net_stay(B.token[0] && S.ssid[0] && there && (on_usb || (!dark && now - woke < 20 * SEC)));
+  net_stay(B.token[0] && S.ssid[0] && there && (on_usb || t - spoke < 25 * SEC || (!dark && now - woke < 20 * SEC)));
 }
 static void keep_claude(bool dark, float dt) {  // Bluetooth only on USB
   static Watch watch;
@@ -593,25 +597,34 @@ extern "C" void app_main() {
     static float prev_hpa = 0.f;
     static AdpcmState ptt_enc;
     static uint8_t *ptt_buf = nullptr;
-    static constexpr size_t PTT_CAP = 2048;
     static size_t ptt_len = 0;
-    static int16_t pcm[128];
-    const int got_pcm = mic_read(pcm, 128);
-    if (got_pcm > 0) {
+    // All the microphone has since the last picture. Talking keeps every sample; else the newest is enough.
+    static int16_t pcm[128], chunk[128];
+    int got_pcm = 0;
+    for (int k = 0; k < 40; k++) {
+      const int n = mic_read(chunk, 128);
+      if (n <= 0) break;
+      if (n == 128 || !got_pcm) {
+        std::memcpy(pcm, chunk, size_t(n) * sizeof *pcm);
+        got_pcm = n;
+      }
       if (g.talking) {
-        if (!ptt_buf) ptt_buf = (uint8_t *)heap_caps_malloc(PTT_CAP, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        // Sprint 35: decimate 16 kHz -> 8 kHz and encode 4:1 IMA-ADPCM while A+B Push-to-Talk is held
-        if (ptt_buf) {
-          int16_t half[64];
-          int nh = 0;
-          for (int i = 0; i < got_pcm && nh < 64; i += 2) half[nh++] = pcm[i];
-          ptt_len += adpcm_encode(ptt_enc, half, nh, ptt_buf + ptt_len, PTT_CAP - ptt_len);
-        }
-      } else {
-        if (ptt_len > 0) {
+        if (!ptt_len) {
           ptt_enc = AdpcmState{};
-          ptt_len = 0;
+          ptt_buf = net_voice_buf();
         }
+        if (ptt_buf) ptt_len += adpcm_encode(ptt_enc, chunk, n, ptt_buf + ptt_len, VOICE_MOST - ptt_len);
+      }
+      if (n < 128) break;
+    }
+    if (!g.talking && ptt_len) {
+      if (B.token[0] && S.ssid[0]) net_voice_send(ptt_len);
+      else emote(g, Emote::Question, "no hub");
+      ptt_len = 0;
+    }
+    if (net_voice_lost()) emote(g, Emote::Question, "no hub");
+    if (got_pcm > 0) {
+      if (!g.talking) {
         const MicEvent me = mic_detect(mic, pcm, got_pcm, dt);
         in.clap = me == MicEvent::Clap;
         in.blow = me == MicEvent::Blow;

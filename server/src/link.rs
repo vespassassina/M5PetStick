@@ -2,6 +2,7 @@
 
 use crate::tree;
 use crate::agent;
+use crate::voice;
 use crate::app::{lock, App, Push};
 use crate::store::{now, Res, Shot, SHOT_BYTES};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -52,6 +53,8 @@ struct Turn {
     /// Why a save was asked for.
     save: Option<&'static str>,
     restoring: bool,
+    /// A recording on its way.
+    voice: Vec<u8>,
 }
 
 /// A save as hex. Room to grow: the stick's save (core/save.h) gets longer as he does.
@@ -162,18 +165,6 @@ fn heard(app: &App, id: i64, turn: &mut Turn, m: &Value) -> Res<Vec<Value>> {
         "loaded" => {
             home.log(if m["ok"] == true { "a save was put back" } else { "the stick would not take the save: try another" });
         }
-        "voice" => {
-            // Sprint 35: Push-to-Talk 8 kHz IMA-ADPCM voice frame from stick
-            let hex = m["hex"].as_str().unwrap_or("");
-            if !hex.is_empty() && hex.len() <= 32_768 && hex.len() % 2 == 0 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-                let bytes = hex.len() / 2;
-                let rate = number(&m["rate"]).clamp(4000, 16000);
-                let ms = (bytes as i64 * 2 * 1000) / rate;
-                home.add_news(now(), 0, "voice", &format!("Voice note ({ms} ms)"), "", 0, "")?;
-                agent::tell(app, id, "pet_voice", 0);
-                out.push(json!({ "type": "mail", "text": "Heard you! Let's play!" }));
-            }
-        }
         "was_set" => home.set("set", None)?,
         "tuned" => home.set("tune", None)?,
         "ack" => agent::ack(app, id, &word(&m["id"], 48)),
@@ -183,8 +174,30 @@ fn heard(app: &App, id: i64, turn: &mut Turn, m: &Value) -> Res<Vec<Value>> {
     Ok(out)
 }
 
+/// A piece of a recording: 'V', flags (1 first, 2 last), ADPCM.
+fn sound(app: &App, id: i64, turn: &mut Turn, b: &[u8]) {
+    let [_, flags, data @ ..] = b else { return };
+    if flags & 1 != 0 {
+        turn.voice.clear();
+    } else if turn.voice.is_empty() {
+        return; // the start was lost
+    }
+    if turn.voice.len() + data.len() > voice::MOST {
+        turn.voice.clear();
+        return;
+    }
+    turn.voice.extend_from_slice(data);
+    if flags & 2 != 0 {
+        voice::hear(app, id, std::mem::take(&mut turn.voice));
+    }
+}
+
 /// A piece of a picture: 'P', its number, where it goes, and the bytes. All low byte first.
 fn piece(app: &App, id: i64, turn: &mut Turn, b: &[u8]) -> Res<Option<Value>> {
+    if b.first() == Some(&b'V') {
+        sound(app, id, turn, b);
+        return Ok(None);
+    }
     let Some((shot, pixels)) = turn.shot.as_mut() else { return Ok(None) };
     if b.len() < 10 || b[0] != b'P' {
         return Ok(None);

@@ -11,6 +11,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
 #include "esp_heap_caps.h"
+#include "voice_stream.h"
 #include "esp_http_client.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -514,7 +515,12 @@ static QueueHandle_t says, heard;
 struct Say { char json[2 * SAVE_SIZE + 40]; };  // the longest: his save
 static_assert(sizeof(Say::json) <= TELL_MAX, "his save does not fit on the link");
 // The network task's own: what this line has had
-enum class Told : uint8_t { Moment, Say, Pet, Tree, News, Shot, Chunk };
+enum class Told : uint8_t { Moment, Say, Pet, Tree, News, Shot, Chunk, Voice };
+static uint8_t *voice;  // the loop's while voice_len is 0, then the task's
+static std::atomic<size_t> voice_len;
+static size_t voice_off;
+static uint32_t voice_at;
+static constexpr uint32_t VOICE_KEEP = 20;  // seconds
 static Told telling;
 static bool hub;  // it said so
 static std::atomic<bool> linked;
@@ -533,6 +539,7 @@ static void up() {
   pet_sent = tree_sent = news_sent = shot_done = 0;
   news_at = shot_at = look_at = 0;
   shot_in = -1;
+  voice_off = 0;  // from the start again
 }
 // The oldest picture the server has not said it has.
 static void next_shot() {
@@ -577,11 +584,17 @@ static int tell_line(char *out, size_t cap, bool &binary) {
       telling_at = at;
       return event_json(i, uptime() - at, out, cap);
     }
+  if (voice_len && uptime() - voice_at >= VOICE_KEEP) voice_len = 0;  // too old to obey
   if (!hub) return 0;  // AgentChan hears no more than this
   static Say s;
   if (xQueuePeek(says, &s, 0)) {
     telling = Told::Say;
     return int(strlcpy(out, s.json, cap));
+  }
+  if (const size_t len = voice_len) {
+    binary = true;
+    telling = Told::Voice;
+    return int(voice_piece(voice, len, voice_off, (uint8_t *)out, cap));
   }
   {
     Hold h;
@@ -613,6 +626,9 @@ static void told() {
     case Told::Pet: pet_sent = telling_at; break;
     case Told::Tree: tree_sent = telling_at; break;
     case Told::News: news_sent = telling_at; news_at = esp_timer_get_time(); break;
+    case Told::Voice:
+      if (voice_off >= voice_len) voice_len = 0;
+      break;
     case Told::Shot: shot_at = esp_timer_get_time(); break;
     case Told::Chunk:
       shot_off += shot_step;
@@ -768,6 +784,21 @@ void net_hub_tree(const char *json) {
 void net_hub_say(const char *json) {
   static Say s;  // the loop's
   if (strlcpy(s.json, json, sizeof s.json) < sizeof s.json) xQueueSend(says, &s, 0);
+}
+uint8_t *net_voice_buf() {
+  if (voice_len) return nullptr;
+  if (!voice) voice = (uint8_t *)heap_caps_malloc(VOICE_MOST, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  return voice;
+}
+void net_voice_send(size_t len) {
+  voice_off = 0;
+  voice_at = uptime();
+  voice_len = len;
+}
+bool net_voice_lost() {
+  if (linked || !voice_len || uptime() - voice_at < VOICE_KEEP) return false;
+  voice_len = 0;
+  return true;
 }
 bool net_hub(HubMsg &m) { return xQueueReceive(heard, &m, 0); }
 void net_settings(const Settings &s) {

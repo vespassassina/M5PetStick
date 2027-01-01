@@ -22,6 +22,7 @@ A virtual pet for the M5StickC Plus2, and an optional home server, the Hub. To s
 | `sh test/run.sh` | Core tests, seconds, no hardware |
 | `sh sim/run.sh` | Screenshots in `sim/out/`, contact sheet `sheet.png` |
 | `cd server && cargo test -j 2` | Server tests |
+| `cd server/stt && python3 -B test_serve.py` | Speech sidecar tests |
 | `. ~/esp/esp-idf-v6.1.1/export.sh && idf.py build` | Firmware |
 
 ## Rules
