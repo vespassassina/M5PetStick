@@ -126,7 +126,7 @@ pub async fn page(State(app): State<App>, Path(slug): Path<String>) -> Response 
             }
             body.push_str("</div>");
         }
-        Ok(pet_page(&h, pets.first(), &name, &mine, &body))
+        Ok(pet_page(&app, &h, pets.first(), &name, &mine, &body))
     })();
     answer(&h, out)
 }

@@ -1,5 +1,16 @@
 # Decisions
 
+- 2027-01-01: The Hub is grouped by who a setting belongs to. A pet's page has
+  four tabs (Diary, Photos, Life, Tree) and a cog with six groups. The Hub's
+  Settings has four: General, AI & voice, Channels, Server. The Homes tab
+  repeated the front page and is gone.
+- 2027-01-01: Each pet has its own look (colours, banner, motto) on the Hub.
+  It starts on the shared cream and navy theme, now the official one, and the
+  pet changes it as it grows, from its seed and habits, so it works with the
+  Brain off. The owner can pin a look. The stick's screen does not change.
+  `design/brand.css` holds the cream and navy values the theme knobs cannot
+  express.
+
 - 2027-01-01: Spoken commands are a fixed list of English words, matched on
   the Hub. No conversation and no model deciding what to do. The sound goes
   from stick to Hub as IMA-ADPCM and is not kept.

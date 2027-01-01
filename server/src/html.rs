@@ -9,7 +9,7 @@ pub fn esc(s: &str) -> String {
 }
 
 pub async fn style() -> impl IntoResponse {
-    let css = concat!(include_str!("../../design/tokens.css"), include_str!("../../design/base.css"), include_str!("app.css"));
+    let css = concat!(include_str!("../../design/tokens.css"), include_str!("../../design/base.css"), include_str!("../../design/brand.css"), include_str!("app.css")).to_string() + &crate::look::css();
     ([(header::CONTENT_TYPE, "text/css")], css)
 }
 
@@ -51,6 +51,7 @@ pub fn icon(name: &str) -> String {
         "down" => r#"<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>"#,
         "back" => r#"<path d="M15 5l-7 7 7 7"/>"#,
         "next" => r#"<path d="M9 5l7 7-7 7"/>"#,
+        "help" => r#"<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/>"#,
         "info" => r#"<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>"#,
         "out" => r#"<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>"#,
         "sun" => r#"<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>"#,
@@ -61,6 +62,19 @@ pub fn icon(name: &str) -> String {
 }
 
 /// A button or link that is only an icon: its word is the tooltip.
+pub fn word_link(href: &str, name: &str, word: &str) -> String {
+    format!(r#"<a class="btn btn-ghost nav-word" href="{href}" title="{word}">{}<span>{word}</span></a>"#, icon(name))
+}
+
+/// A small "i" that holds what would otherwise be a line of explaining.
+pub fn info(words: &str) -> String {
+    format!(r#"<button class="btn btn-ghost icon-btn info" type="button" popovertarget="{0}" title="{1}" aria-label="About this">{2}</button><div class="tip card" id="{0}" popover>{1}</div>"#, tip_id(words), esc(words), icon("info"))
+}
+
+fn tip_id(words: &str) -> String {
+    format!("tip{:x}", words.bytes().fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(b.into())))
+}
+
 pub fn icon_link(href: &str, name: &str, word: &str) -> String {
     format!(r#"<a class="btn btn-ghost icon-btn" href="{}" title="{word}" aria-label="{word}">{}</a>"#, esc(href), icon(name))
 }
@@ -70,6 +84,11 @@ const THEME_TOGGLE: &str = r#"<script>document.querySelector('[data-theme-toggle
 
 /// `nav` is what sits at the right of the top bar.
 pub fn page(title: &str, nav: &str, body: &str) -> Html<String> {
+    page_look(title, nav, body, "")
+}
+
+/// A page wearing a pet's colours.
+pub fn page_look(title: &str, nav: &str, body: &str, look: &str) -> Html<String> {
     let toggle = format!(
         r#"<button class="btn btn-ghost icon-btn theme-btn" type="button" data-theme-toggle title="Day or night" aria-label="Switch theme"><span class="i-moon">{}</span><span class="i-sun">{}</span></button>"#,
         icon("moon"),
@@ -78,10 +97,11 @@ pub fn page(title: &str, nav: &str, body: &str) -> Html<String> {
     Html(format!(
         r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#222b4f"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/favicon.svg"><link rel="manifest" href="/manifest.json">
-<title>{}</title>{THEME_INIT}<link rel="stylesheet" href="/style.css"></head><body>
+<title>{}</title>{THEME_INIT}<link rel="stylesheet" href="/style.css"></head><body{}>
 <header class="bar"><a class="btn btn-ghost icon-btn" href="/" title="Hub" aria-label="Hub">{}</a><h4 class="bar-title">{}</h4><nav>{toggle}{nav}</nav></header>
 <main>{body}</main>{THEME_TOGGLE}</body></html>"##,
         esc(title),
+        if look.is_empty() { String::new() } else { format!(r#" data-look="{look}""#) },
         icon("home"),
         esc(title),
     ))

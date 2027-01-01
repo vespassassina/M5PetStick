@@ -43,8 +43,8 @@ async fn the_first_password_opens_system_and_a_wrong_one_does_not() {
     let t = s.pair().await;
     let mut ws = s.connect(&t).await.unwrap();
     hello(&mut ws, "<pip>&").await;
-    for path in ["/system", "/system/basics", "/system/server", "/add", "/h/pip", "/h/pip?tab=history",
-                 "/h/pip?tab=settings", "/h/pip?tab=stick", "/h/pip?tab=backup", "/h/pip?tab=log", "/h/pip?tab=pets", "/"] {
+    for path in ["/system", "/system/basics", "/system/server", "/add", "/h/pip", "/h/pip?tab=music",
+                 "/h/pip?tab=messages", "/h/pip?tab=sharing", "/h/pip?tab=maker", "/h/pip?tab=stick", "/system/ai", "/system/channels", "/"] {
         let r = c.get(s.url(path)).header("cookie", session).send().await.unwrap();
         assert_eq!(r.status(), 200, "{path}");
         let body = r.text().await.unwrap();
@@ -216,7 +216,7 @@ async fn rtttl_folder_library_and_online_search_pick() {
     let session = r.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
 
     // Settings page shows local library tune + rtttl.com search UI
-    let html = c.get(s.url("/h/pip?tab=settings")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    let html = c.get(s.url("/h/pip?tab=music")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
     assert!(html.contains("Guitar · Local Library (1 tunes)") && html.contains("IronMan") && html.contains("Search rtttl.com"));
 
     // Picking a tune from rtttl.com saves it into rtttl/ and pushes to stick
@@ -254,7 +254,7 @@ async fn his_town_is_set_from_the_hub() {
     let c = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
     let r = c.post(s.url("/login")).form(&[("password", "correct horse")]).send().await.unwrap();
     let session = r.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
-    let page = || async { c.get(s.url("/h/pip?tab=settings")).header("cookie", &session).send().await.unwrap().text().await.unwrap() };
+    let page = || async { c.get(s.url("/h/pip?tab=general")).header("cookie", &session).send().await.unwrap().text().await.unwrap() };
     // A stick that does not say its town gets no field: an empty one would wipe it
     assert!(!page().await.contains(r#"name="town""#));
     let mut p = pet("pip");

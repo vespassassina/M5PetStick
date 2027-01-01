@@ -1,6 +1,6 @@
-# Design: Warm
+# Design: Island
 
-Friendly without being cute. Rounded, sand neutrals, terracotta accent. For consumer and health apps.
+Rounded and friendly. Cream by day, navy by night, terracotta accent. Exact colours in design/brand.css.
 
 Mood: friendly, soft, human.
 

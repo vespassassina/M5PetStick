@@ -271,6 +271,29 @@ pub async fn publish_instagram(app: &App, home_id: i64, draft_id: u64, approved:
     Ok(true)
 }
 
+/// What never leaves the house, for every pet's posts.
+pub(crate) fn privacy_form(app: &App) -> Res<String> {
+    let p = load(app)?.privacy;
+    let text = |label, name, v: &str| field(label, name, "text", &format!(r#"value="{}""#, esc(v)));
+    Ok(format!(
+        r#"<form method="post" action="/system/channels" class="form">{}{}{}{}{}{}{}</form>"#,
+        hidden("do", "privacy"),
+        text("Your name", "owner_name", &p.owner_name),
+        text("Your town", "home_town", &p.home_town),
+        text("Address", "address", &p.address),
+        text("Wi-Fi name", "wifi", &p.wifi),
+        text("Work words, comma-separated", "work", &p.work),
+        button("Save filter", "secondary"),
+    ))
+}
+
+pub(crate) fn set_privacy(app: &App, f: &HashMap<String, String>) -> Res<()> {
+    let get = |k: &str, most: usize| f.get(k).map_or("", |s| s.trim()).chars().take(most).collect::<String>();
+    let mut cfg = load(app)?;
+    cfg.privacy = Privacy { owner_name: get("owner_name", 64), home_town: get("home_town", 64), address: get("address", 120), wifi: get("wifi", 64), work: get("work", 200) };
+    save(app, &cfg)
+}
+
 pub(crate) fn tab_html(app: &App, h: &HomeRow) -> Res<String> {
     let cfg = load(app)?;
     let ps = cfg.pet(h.id);
@@ -318,7 +341,6 @@ pub(crate) fn tab_html(app: &App, h: &HomeRow) -> Res<String> {
     Ok(format!(
         r#"<form method="post" action="{base}" class="form card"><h3>Instagram ({count}/{IG_DAILY_LIMIT} today)</h3>{}{}{}{}{}</form>
 <form method="post" action="{base}" class="form card"><h3>Reddit (drafts only)</h3>{}{}{}</form>
-<form method="post" action="{base}" class="form card"><h3>Privacy filter</h3><small>Never leaves the house; your town becomes "the island".</small>{}{}{}{}{}{}{}</form>
 <div class="feed">{drafts_html}</div>"#,
         hidden("do", "ig"),
         choice("Instagram", "ig_mode", ig_val, &[(0, "Off"), (1, "Ask me"), (2, "On its own")]),
@@ -328,13 +350,6 @@ pub(crate) fn tab_html(app: &App, h: &HomeRow) -> Res<String> {
         hidden("do", "reddit"),
         choice("Reddit", "reddit_mode", rd_val, &[(0, "Off"), (1, "Drafts")]),
         button("Save", "secondary"),
-        hidden("do", "privacy"),
-        field("Your name", "owner_name", "text", &format!(r#"value="{}""#, esc(&cfg.privacy.owner_name))),
-        field("Your town", "home_town", "text", &format!(r#"value="{}""#, esc(&cfg.privacy.home_town))),
-        field("Address", "address", "text", &format!(r#"value="{}""#, esc(&cfg.privacy.address))),
-        field("Wi-Fi name", "wifi", "text", &format!(r#"value="{}""#, esc(&cfg.privacy.wifi))),
-        field("Work words (comma-separated)", "work", "text", &format!(r#"value="{}""#, esc(&cfg.privacy.work))),
-        button("Save filter", "secondary"),
     ))
 }
 
@@ -365,16 +380,6 @@ pub async fn act(_: Admin, State(app): State<App>, Path(slug): Path<String>, For
             save(&app, &cfg)?;
             Ok(alert("success", "Saved."))
         })(),
-        "privacy" => (|| {
-            let mut cfg = load(&app)?;
-            cfg.privacy.owner_name = get("owner_name").trim().chars().take(64).collect();
-            cfg.privacy.home_town = get("home_town").trim().chars().take(64).collect();
-            cfg.privacy.address = get("address").trim().chars().take(120).collect();
-            cfg.privacy.wifi = get("wifi").trim().chars().take(64).collect();
-            cfg.privacy.work = get("work").trim().chars().take(200).collect();
-            save(&app, &cfg)?;
-            Ok(alert("success", "Privacy filter saved."))
-        })(),
         "publish" => match get("id").parse::<u64>() {
             Ok(id) => match publish_instagram(&app, h.id, id, true).await {
                 Ok(true) => Ok(alert("success", "Published.")),
@@ -393,5 +398,5 @@ pub async fn act(_: Admin, State(app): State<App>, Path(slug): Path<String>, For
         _ => Err("unknown action".into()),
     };
     let above = res.unwrap_or_else(|e| alert("danger", &e.to_string()));
-    home_page(&app, &h, "social", "", &above).into_response()
+    home_page(&app, &h, "sharing", "", &above).into_response()
 }

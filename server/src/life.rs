@@ -96,7 +96,7 @@ pub fn build(app: &App, home: &Home, pictures: &[Picture]) -> Res<Vec<Moment>> {
             continue;
         }
         let date = app.local(p.at).format("%Y-%m-%d").to_string();
-        let text = if p.line.trim().is_empty() { format!("A snapshot from {}.", p.album) } else { p.line.clone() };
+        let text = if p.line.trim().is_empty() { if p.album.is_empty() { "A snapshot.".to_string() } else { format!("A snapshot from {}.", p.album) } } else { p.line.clone() };
         let kind = if p.album == "adventures" { "adventure" } else if p.album == "discoveries" { "best" } else { "fun" };
         out.push(Moment { at: p.at, date, kind: kind.into(), title: "Snapshot".into(), text, pic_id: Some(p.id), ai: false });
     }
@@ -251,11 +251,11 @@ fn render_life(app: &App, h: &HomeRow, above: &str) -> Res<Html<String>> {
         ));
     } else {
         body.push_str(
-            r#"<section class="card life-ai"><div class="row"><h3>AI Storyteller</h3><span class="badge">Brain Off</span></div><small>Turn on Brain in <a href="/system/brain">System → Brain</a> to summarize his life or add AI moments.</small></section>"#,
+            r#"<section class="card life-ai"><div class="row"><h3>AI Storyteller</h3><span class="badge">Brain Off</span></div><small>Turn on Brain in <a href="/system/ai">Settings → AI &amp; voice</a> to summarize his life or add AI moments.</small></section>"#,
         );
     }
 
-    Ok(pet_page(h, pets.first(), &name, &pictures, &body))
+    Ok(pet_page(app, h, pets.first(), &name, &pictures, &body))
 }
 
 pub async fn page(State(app): State<App>, Path(slug): Path<String>) -> Response {
@@ -296,7 +296,7 @@ pub async fn site(State(app): State<App>, Path(slug): Path<String>) -> Response 
             esc(&name),
             esc(&bio),
         );
-        Ok(pet_page(&h, pets.first(), &format!("{name}'s Site"), &pictures, &body))
+        Ok(pet_page(&app, &h, pets.first(), &format!("{name}'s Site"), &pictures, &body))
     })();
     answer(&h, out)
 }

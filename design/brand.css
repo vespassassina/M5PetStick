@@ -1,0 +1,94 @@
+/* Cream and navy, dark at night: the official colours, over the generated tokens.
+   Written by hand: theme-studio cannot make these exact ones from its knobs. */
+
+:root {
+  --bg: #f6f3ea;  /* ts-lint-ignore: brand colour */
+  --surface: #fffdf8;  /* ts-lint-ignore: brand colour */
+  --surface-hover: #f0ece0;  /* ts-lint-ignore: brand colour */
+  --surface-active: #e8e2d2;  /* ts-lint-ignore: brand colour */
+  --border-subtle: #e4decb;  /* ts-lint-ignore: brand colour */
+  --border: #d3cab4;  /* ts-lint-ignore: brand colour */
+  --border-strong: #9c927d;  /* ts-lint-ignore: brand colour */
+  --text: #1c2238;  /* ts-lint-ignore: brand colour */
+  --text-muted: #555c74;  /* ts-lint-ignore: brand colour */
+  --text-subtle: #7f869e;  /* ts-lint-ignore: brand colour */
+  --accent: #e06a3b;  /* ts-lint-ignore: brand colour */
+  --accent-hover: #cc5a2d;  /* ts-lint-ignore: brand colour */
+  --accent-fg: #ffffff;  /* ts-lint-ignore: brand colour */
+  --accent-subtle: #fff0e6;  /* ts-lint-ignore: brand colour */
+  --accent-border: #f5b493;  /* ts-lint-ignore: brand colour */
+  --accent-text: #a3431e;  /* ts-lint-ignore: brand colour */
+  --focus: #2b7dc4;  /* ts-lint-ignore: brand colour */
+  --plate: #222b4f;  /* ts-lint-ignore: brand colour */
+  --plate-fg: #ffffff;  /* ts-lint-ignore: brand colour */
+  --gold: #ffd447;  /* ts-lint-ignore: brand colour */
+  --sky: #7ec8f2;  /* ts-lint-ignore: brand colour */
+  --meadow: #4fae4a;  /* ts-lint-ignore: brand colour */
+  --polaroid: #ffffff;  /* ts-lint-ignore: brand colour */
+  --bar-bg: rgb(246 243 234 / 0.88);  /* ts-lint-ignore: brand colour */
+  --dot-bg: rgb(34 43 79 / 0.06);  /* ts-lint-ignore: brand colour */
+  --elev-sm: 0 2px 6px rgb(28 34 56 / 0.06);  /* ts-lint-ignore: brand colour */
+  --elev-md: 0 6px 18px -4px rgb(28 34 56 / 0.12), 0 2px 4px rgb(28 34 56 / 0.06);  /* ts-lint-ignore: brand colour */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11162b;  /* ts-lint-ignore: brand colour */
+    --surface: #1a213d;  /* ts-lint-ignore: brand colour */
+    --surface-hover: #232c4f;  /* ts-lint-ignore: brand colour */
+    --surface-active: #2b365e;  /* ts-lint-ignore: brand colour */
+    --border-subtle: #293359;  /* ts-lint-ignore: brand colour */
+    --border: #374473;  /* ts-lint-ignore: brand colour */
+    --border-strong: #5a6aa3;  /* ts-lint-ignore: brand colour */
+    --text: #f3f5fc;  /* ts-lint-ignore: brand colour */
+    --text-muted: #b3bddb;  /* ts-lint-ignore: brand colour */
+    --text-subtle: #7c88ad;  /* ts-lint-ignore: brand colour */
+    --accent: #f08354;  /* ts-lint-ignore: brand colour */
+    --accent-hover: #ff9466;  /* ts-lint-ignore: brand colour */
+    --accent-fg: #11162b;  /* ts-lint-ignore: brand colour */
+    --accent-subtle: #2e1f2b;  /* ts-lint-ignore: brand colour */
+    --accent-border: #7a4232;  /* ts-lint-ignore: brand colour */
+    --accent-text: #ffb491;  /* ts-lint-ignore: brand colour */
+    --focus: #ffd447;  /* ts-lint-ignore: brand colour */
+    --plate: #283360;  /* ts-lint-ignore: brand colour */
+    --plate-fg: #ffffff;  /* ts-lint-ignore: brand colour */
+    --gold: #ffd447;  /* ts-lint-ignore: brand colour */
+    --sky: #4a8fd6;  /* ts-lint-ignore: brand colour */
+    --meadow: #5ec250;  /* ts-lint-ignore: brand colour */
+    --polaroid: #232c4f;  /* ts-lint-ignore: brand colour */
+    --bar-bg: rgb(17 22 43 / 0.88);  /* ts-lint-ignore: brand colour */
+    --dot-bg: rgb(255 212 71 / 0.08);  /* ts-lint-ignore: brand colour */
+    --elev-sm: 0 2px 6px rgb(0 0 0 / 0.25);  /* ts-lint-ignore: brand colour */
+    --elev-md: 0 8px 22px -4px rgb(0 0 0 / 0.45);  /* ts-lint-ignore: brand colour */
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #11162b;  /* ts-lint-ignore: brand colour */
+  --surface: #1a213d;  /* ts-lint-ignore: brand colour */
+  --surface-hover: #232c4f;  /* ts-lint-ignore: brand colour */
+  --surface-active: #2b365e;  /* ts-lint-ignore: brand colour */
+  --border-subtle: #293359;  /* ts-lint-ignore: brand colour */
+  --border: #374473;  /* ts-lint-ignore: brand colour */
+  --border-strong: #5a6aa3;  /* ts-lint-ignore: brand colour */
+  --text: #f3f5fc;  /* ts-lint-ignore: brand colour */
+  --text-muted: #b3bddb;  /* ts-lint-ignore: brand colour */
+  --text-subtle: #7c88ad;  /* ts-lint-ignore: brand colour */
+  --accent: #f08354;  /* ts-lint-ignore: brand colour */
+  --accent-hover: #ff9466;  /* ts-lint-ignore: brand colour */
+  --accent-fg: #11162b;  /* ts-lint-ignore: brand colour */
+  --accent-subtle: #2e1f2b;  /* ts-lint-ignore: brand colour */
+  --accent-border: #7a4232;  /* ts-lint-ignore: brand colour */
+  --accent-text: #ffb491;  /* ts-lint-ignore: brand colour */
+  --focus: #ffd447;  /* ts-lint-ignore: brand colour */
+  --plate: #283360;  /* ts-lint-ignore: brand colour */
+  --plate-fg: #ffffff;  /* ts-lint-ignore: brand colour */
+  --gold: #ffd447;  /* ts-lint-ignore: brand colour */
+  --sky: #4a8fd6;  /* ts-lint-ignore: brand colour */
+  --meadow: #5ec250;  /* ts-lint-ignore: brand colour */
+  --polaroid: #232c4f;  /* ts-lint-ignore: brand colour */
+  --bar-bg: rgb(17 22 43 / 0.88);  /* ts-lint-ignore: brand colour */
+  --dot-bg: rgb(255 212 71 / 0.08);  /* ts-lint-ignore: brand colour */
+  --elev-sm: 0 2px 6px rgb(0 0 0 / 0.25);  /* ts-lint-ignore: brand colour */
+  --elev-md: 0 8px 22px -4px rgb(0 0 0 / 0.45);  /* ts-lint-ignore: brand colour */
+}

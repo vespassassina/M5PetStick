@@ -101,13 +101,13 @@ async fn posting_off_and_ask_me_never_post_without_yes_and_keys_never_leak() {
     let rd = social::make_draft(&s.app, id, "reddit", "Question", "Does anyone else's human sleep nine hours?", 0, true).unwrap().unwrap();
     assert_eq!(rd.platform, "reddit");
 
-    // SV10: token never shown on World tab or in full backup
+    // SV10: token never shown under Sharing or in full backup
     let c = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
     let r = c.post(s.url("/login")).form(&[("password", "correct horse")]).send().await.unwrap();
     let session = r.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
-    let page = c.get(s.url("/h/pip?tab=social")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
+    let page = c.get(s.url("/h/pip?tab=sharing")).header("cookie", &session).send().await.unwrap().text().await.unwrap();
     assert!(!page.contains("SUPERSECRET"), "Instagram token must never appear on page");
-    assert!(page.contains("Does anyone else"), "Reddit draft should appear on World tab");
+    assert!(page.contains("Does anyone else"), "Reddit draft should appear under Sharing");
     let full = c.get(s.url("/system/full-backup")).header("cookie", &session).send().await.unwrap().bytes().await.unwrap();
     assert!(!String::from_utf8_lossy(&full).contains("SUPERSECRET"), "Instagram token must never appear in backup");
 }

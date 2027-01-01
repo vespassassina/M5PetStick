@@ -45,7 +45,7 @@ Optional. A page on your network with your pets, their diaries, pictures, settin
 
 1. Build the server and the image. Commands are in the [setup guide](https://github.com/vespassassina/M5PetStick/blob/main/docs/SETUP.md).
 2. In `server/`, make the folders and start it.
-3. Open `http://HOST:8095`. Open System and type a password. **The first one typed is the password.**
+3. Open `http://HOST:8095`. Open Settings and type a password. **The first one typed is the password.**
 
 ```
 mkdir -p data backups && sudo chown 1000:1000 data backups
@@ -117,7 +117,7 @@ Press A, say one thing in English, press A again. Five seconds at most. It needs
 
 He shows what he did. Words he does not know come back with a "?". "heard nothing": speak closer. "no speech set" or "speech is down": look at the Speech page.
 
-**Speech page.** On the Hub, System, Speech. Press **Save and test**.
+**Speech page.** On the Hub, Settings, AI & voice. Press **Save and test**.
 
 | Choice | What happens to your voice |
 |---|---|
@@ -150,22 +150,21 @@ It drifts back with time. A baby does not change. His pictures at each age are o
 - **Games**: Catch, Hop, Runner.
 - **Home**: a house that grows, a shop, a wardrobe, a garden.
 - **Pictures**: hold B. He takes his own too. There is room for 48.
-- **Tunes**: paste a ringtone (RTTTL) on the setup page, or send one from his Settings on the Hub. He plays it on the guitar.
+- **Tunes**: paste a ringtone (RTTTL) on the setup page, or send one from his settings on the Hub, under Music. He plays it on the guitar.
 - **Your sky**: weather, night and day, seasons and moon of your town.
 
 ## The Hub
 
-| Page | What is there |
+| Where | What is there |
 |---|---|
-| Front | All your pets |
-| Diary | Every day he writes about it, with his pictures |
-| Pictures | His album, with a slideshow |
-| Life | His moments on a line, and how he has grown |
-| Tree | What he has met and done |
-| Settings (the cog on his page) | Name, brightness, sound, sleep, Claude, weather, clock, town, tunes, messages, history: for that pet |
-| System | Password, backups, channels, speech, for all |
+| Front | All your pets, this manual, Settings |
+| His page | Tabs: Diary, Photos, Life, Tree. The ? lists what he knows |
+| His settings (the cog on his page) | General: name, look, visibility, screen, sound, weather, town, Claude. Then Music, Messages, Sharing, Maker, Stick & backup |
+| Settings (on the front) | General: password, your birthday, public link, new sticks. AI & voice, Channels, Server |
 
-**Messages.** On his Settings pick Telegram, ntfy, email or Discord, press Test, tick what you want to hear. At most three a day, none from 22:00 to 08:00.
+**His look.** All pets start the same. When he grows he picks his own colours, banner and motto, from what he likes to do. On his settings you can pick a look, or hand the choice back.
+
+**Messages.** On his settings, under Messages, pick Telegram, ntfy, email or Discord, press Test, tick what you want to hear. At most three a day, none from 22:00 to 08:00.
 
 **Backups.** One a night in `server/backups`, seven kept. Put it on another disk.
 

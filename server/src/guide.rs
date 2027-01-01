@@ -119,10 +119,15 @@ fn line(cell: usize, (name, what): Entry) -> String {
 }
 
 /// `state` is the last thing his stick said; `album` is whether there is a picture of him.
+/// Opens the guide; it floats over the page and costs it no room.
+pub fn button() -> String {
+    format!(r#"<button class="btn btn-ghost icon-btn" type="button" popovertarget="guide" title="His menus" aria-label="His menus">{}</button>"#, crate::html::icon("help"))
+}
+
 pub fn aside(state: Option<&Value>, album: bool) -> String {
     let has = state.and_then(|s| s["has"].as_u64()).unwrap_or(BASICS) | u64::from(album) << 16 | 1 << 25;  // Claude: whenever it is connected
     let mut out = String::from(
-        r#"<aside class="guide card"><details class="guide-box" open><summary class="guide-summary"><h3>Menus</h3><span class="badge">Guide</span></summary><div class="guide-body"><small>Side picks a tool, front opens it. Arrow goes back.</small>"#,
+        r#"<aside class="guide card" id="guide" popover><div class="row sys-head"><h3>Menus</h3><button class="btn btn-ghost" type="button" popovertarget="guide" popovertargetaction="hide">Close</button></div><div class="guide-body"><small>Side picks a tool, front opens it. Arrow goes back.</small>"#,
     );
     let mut cell = ITEMS_AT;
     for (t, (tool, things)) in TOOLS.into_iter().enumerate() {
@@ -139,6 +144,6 @@ pub fn aside(state: Option<&Value>, album: bool) -> String {
             out.push_str(&line(ROW_AT + i, entry));
         }
     }
-    out.push_str(r#"</ul></section><small>More turns up as he grows.</small></div></details><script>if(innerWidth<=900)document.querySelector('.guide-box')?.removeAttribute('open');</script></aside>"#);
+    out.push_str(r#"</ul></section><small>More turns up as he grows.</small></div></aside>"#);
     out
 }

@@ -6,7 +6,7 @@ use crate::agent;
 use crate::app::{App, Push};
 use crate::html::esc;
 use crate::store::Res;
-use crate::system::{alert, button, choice, field, shared, Admin};
+use crate::system::{alert, button, choice, field, Admin};
 use axum::extract::{Form, State};
 use axum::response::Html;
 use serde::{Deserialize, Serialize};
@@ -206,10 +206,10 @@ pub(crate) fn hear(app: &App, id: i64, adpcm: Vec<u8>) {
 
 // ---- the page ----
 
-fn render(app: &App, said: &str) -> Html<String> {
+pub(crate) fn section(app: &App) -> String {
     let cfg = load(app).unwrap_or_default();
     let body = format!(
-        r#"{said}<form method="post" action="/system/speech" class="form card"><h3>Speech</h3>{}{}{}{}<div class="row">{}<button class="btn btn-ghost" name="test" value="1">Save and test</button></div></form>"#,
+        r#"<form method="post" action="/system/speech" class="form card"><h3>Speech</h3>{}{}{}{}<div class="row">{}<button class="btn btn-ghost" name="test" value="1">Save and test</button></div></form>"#,
         choice(
             "Speech to text",
             "mode",
@@ -221,7 +221,11 @@ fn render(app: &App, said: &str) -> Html<String> {
         field("API key (leave blank to keep)", "api_key", "password", r#"autocomplete="new-password""#),
         button("Save", "primary"),
     );
-    shared("speech", &body)
+    body
+}
+
+fn render(app: &App, said: &str) -> Html<String> {
+    crate::system::ai_page(app, said)
 }
 
 pub async fn page(_: Admin, State(app): State<App>) -> Html<String> {
