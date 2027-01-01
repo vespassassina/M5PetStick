@@ -29,7 +29,7 @@ async fn a_pets_settings_are_six_groups_and_hold_only_what_is_his() {
     let c = owner(&s).await;
 
     let general = read(&c, &s, "/h/momo").await;
-    for tab in ["General", "Music", "Messages", "Sharing", "Maker", "Stick &amp; backup"] {
+    for tab in ["General", "Music", "Messages", "Maker", "Stick &amp; backup"] {
         assert!(general.contains(&format!(">{tab}</a>")), "{tab}");
     }
     assert!(general.contains(r#"action="/h/momo/rename""#) && general.contains(r#"action="/h/momo/look""#));
@@ -38,7 +38,7 @@ async fn a_pets_settings_are_six_groups_and_hold_only_what_is_his() {
 
     assert!(read(&c, &s, "/h/momo?tab=music").await.contains("Custom RTTTL"));
     assert!(read(&c, &s, "/h/momo?tab=messages").await.contains(r#"name="find""#));
-    assert!(!read(&c, &s, "/h/momo?tab=sharing").await.contains("Privacy"), "one filter for all pets is not his");
+    assert!(!general.contains("Sharing"), "nothing is posted any more");
     let stick = read(&c, &s, "/h/momo?tab=stick").await;
     assert!(stick.contains("Battery") && stick.contains("/h/momo/export/0") && stick.contains("/h/momo/pair"));
 }
@@ -54,7 +54,7 @@ async fn the_hubs_settings_are_four_groups() {
     assert!(!general.contains(">Homes</a>") && general.contains(r#"name="password""#));
     let ai = read(&c, &s, "/system/ai").await;
     assert!(ai.contains(r#"name="provider""#) && ai.contains(r#"name="mode""#) && ai.contains(r#"name="agent""#));
-    assert!(read(&c, &s, "/system/channels").await.contains("Privacy"));
+    assert!(!read(&c, &s, "/system/channels").await.contains("Privacy filter"), "it only filtered posts");
 }
 
 #[tokio::test]
