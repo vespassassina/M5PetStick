@@ -188,10 +188,40 @@ void hobby(Canvas &c, const Game &g, const Input &in, int px, int py, bool n) { 
   }
 }
 
+void companion(Canvas &c, const Game &g, int x, int y, bool moving, int gap) {
+  const int at = x < 64 ? x + gap : x - gap, st = std::max(int(Toddler), stage(g));
+  creature(c, g.who, at, y, false, moving, moving, g.t + 1, x < 64 ? -1 : 1, Face::Smile, st);
+  dress(c, g.who, at, y, st, false);
+}
+
+// the friend's own easel, kite, telescope or rod
+static void gear(Canvas &c, const Game &g, int x, int side) {
+  if (fishing(g) || g.lost > 0) {
+    line(c, x - side * 8, 108, x + side * 24, 60, 2, DARK);
+    line(c, x + side * 24, 60, x + side * 86, 107, 1, WHITE);
+  } else if (g.hobby_t <= 0) {
+    return;
+  } else if (g.hobby == Hobby::Paint) {
+    const int ex = x + side * 26;
+    line(c, ex, 84, ex - 8, 115, 2, WOOD); line(c, ex, 84, ex + 8, 115, 2, WOOD);
+    c.rect(ex - 10, 86, 20, 16, WHITE);
+    c.rect(ex - 6, 90, 5, 4, RED); c.rect(ex, 93, 6, 5, C(0x3a9bd9)); c.rect(ex - 3, 97, 4, 3, YELLOW);
+    line(c, x + side * 8, 106, ex, 94 + int(3 * std::sin(g.t * 4 + 1)), 2, PALE);
+  } else if (g.hobby == Hobby::Kite) {
+    const int kx = x + side * 30 + int(6 * std::sin(g.t * 1.7f)), ky = 50 + int(5 * std::sin(g.t * 2.4f + 1));
+    line(c, x + side * 8, 106, kx, ky, 1, WHITE);
+    kite(c, kx, ky, 8, g.t + 2);
+  } else if (g.hobby == Hobby::Stars) {
+    const int tx = x + side * 18;
+    for (int s : {-6, 0, 6}) line(c, tx, 104, tx + s, 115, 1, WOOD);
+    line(c, tx - side * 7, 106, tx + side * 10, 91, 4, C(0x8fb8ff));
+  }
+}
+
 void friend_in(Canvas &c, const Game &g, int x, int side, bool n, uint16_t shade) {  // side: 1 when to his right
   const float gone = std::max({0.f, g.guest - 59, 1 - g.guest});
   const bool date = on_date(g), run = g.play == Play::Chase, joins = together(g) && g.dance > 0;
-  const bool busy = g.play != Play::None || g.dance > 0 || g.toy_t > 0 || g.hobby_t > 0;
+  const bool busy = g.play != Play::None || g.dance > 0 || g.toy_t > 0 || g.hobby_t > 0 || g.casts > 0 || g.lost > 0;
   const bool chase = !date && !busy && g.guest < 48 && g.guest > 33;
   if (g.by_ship) {
     const int sx = x + side * 32;
@@ -209,6 +239,7 @@ void friend_in(Canvas &c, const Game &g, int x, int side, bool n, uint16_t shade
   c.oval(x, 115, 12, 2, shade);
   creature(c, g.who, x, y, false, walks, std::fmod(g.guest, 7.f) < 2, g.t + 1, look_to, Face::Smile, st);
   dress(c, g.who, x, y - (walks ? int((g.t + 1) * 8) % 2 : 0), st, false);
+  if (gone == 0 && comes_along(g) && std::fabs(g.guest_x - g.x) < 50) gear(c, g, x, side);
   if (date && gone == 0)
     for (int i = 0; i < 2; i++) {
       const float k = std::fmod(g.t * .35f + i * .5f, 1.f);

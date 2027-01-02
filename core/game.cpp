@@ -426,6 +426,23 @@ bool together(const Game &g) {
          g.scene == Scene::None && g.screen == Screen::Island && !g.boards;
 }
 static bool friend_here(const Game &g) { return g.guest > 1 && g.who != NOBODY && g.guest_in == g.inside; }
+bool comes_along(const Game &g) { return friend_here(g) && g.temper < WANTS && !g.asleep && !g.nap; }
+// painting is indoors: a friend outside comes in for it, and goes out again after
+void door_for_friend(Game &g) {
+  const bool painting = g.hobby == Hobby::Paint && g.hobby_t > 0 && g.inside;
+  if (painting && !g.led_in && g.guest > 1 && g.who != NOBODY && !g.guest_in) {
+    g.led_in = g.guest_in = true;
+    g.guest_x = DOOR;
+  } else if (!painting && g.led_in) {
+    g.led_in = g.guest_in = false;
+    g.guest_x = HUT;
+  }
+}
+void stand_by(Game &g, float dt) {
+  if (!comes_along(g)) return;
+  const float to = g.x - 34 < lo(g.inside) ? g.x + 34 : g.x - 34;
+  g.guest_x += std::clamp(to - g.guest_x, -90 * dt, 90 * dt);
+}
 float buddy_x(const Game &g) { return friend_here(g) ? g.guest_x : g.mate_x; }
 static void start_play(Game &g, Play p, bool yours) {
   g.play = p;
@@ -758,6 +775,7 @@ static void act(Game &g, const Input &in, float dt) {
       g.errand = Go::None;
       g.casts = 3;
       cast(g);
+      if (comes_along(g)) share(g);
     }
     return;
   }
@@ -772,6 +790,7 @@ static void act(Game &g, const Input &in, float dt) {
     g.goal = POND;
     if (!reach(g, false, POND, 45, dt)) return;
     g.dir = 1;
+    stand_by(g, dt);
     if (g.haul_t > 0 || g.lost > 0) return;
     if (g.bite > 0) {
       if ((g.bite -= dt) <= 0) { g.casts--; cast(g); g.lost = LOST; say(g, Sound::No); react(g, Event::LostFish); }  // it got away
@@ -1093,6 +1112,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   }
   journey::advance(g, dt, false);
   live(g, dt, night);
+  door_for_friend(g);
   if (night) g.nap = false;
   else g.goodnight = false;
   if (g.trip > 0) {

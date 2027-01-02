@@ -173,7 +173,8 @@ void place_draw_one(Canvas &c, const Game &g, int i, float a) {
   const bool act = a >= 0;
   const int beat = int(t * 4);
   const float hop = act ? std::sin(a * 3.1416f) : 0.f;
-  auto him = [&](int x, int y, Face face = Face::Smile, bool moving = false) {
+  auto him = [&](int x, int y, Face face = Face::Smile, bool moving = false, int gap = 34) {
+    if (g.activity.along) companion(c, g, x, y, moving || act, gap);
     creature(c, kin(g), x, y, false, moving || act, act, t, 1, face, me(g));
     dress(c, kin(g), x, y, stage(g), false, g.form);
     wear_all(c, g, x, y, false);
@@ -472,7 +473,7 @@ void place_draw_one(Canvas &c, const Game &g, int i, float a) {
       line(c, x - 16, 68 + up, x - 16, 92 + up, DARK); line(c, x + 16, 68 + up, x + 16, 92 + up, DARK);
       if (act) { tri(c, x, 78 + up, 5, 14, C(0xff9a35)); tri(c, x, 78 + up, 3, 8, YELLOW); }
       c.rect(x - 4, 78 + up, 9, 3, STONE);
-      him(x, 94 + up);
+      him(x + (g.activity.along ? 9 : 0), 94 + up, Face::Smile, false, 18);  // both in the basket
       c.rect(x - 20, 98 + up, 41, 20, PALE); c.rect(x - 22, 96 + up, 45, 4, WOOD);
       for (int k = 0; k < 4; k++) c.rect(x - 16 + k * 10, 100 + up, 2, 18, WOOD);
       for (int k = 0; k < 2; k++) { const int bx = int(t * 11 + k * 40) % 280 - 20, f = beat % 2 * 2; line(c, bx, 30 + k * 10 - f, bx + 4, 32 + k * 10, INK); line(c, bx + 4, 32 + k * 10, bx + 8, 30 + k * 10 - f, INK); }

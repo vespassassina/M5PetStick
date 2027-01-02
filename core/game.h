@@ -189,6 +189,7 @@ struct Game {
   const Song *song = nullptr; // what he plays on the guitar
   bool strum = false;         // set: start it, the caller clears it
   bool guest_in = false;      // indoors
+  bool led_in = false;        // came in with him to paint, not saved
   int page = 0;               // of the mail being read
   uint8_t heard = 0;          // how many letters he has told you of
   Claude claude = Claude::Off;  // what he last knew of it
@@ -324,6 +325,10 @@ float wind(const Input &in);                     // 0..1
 bool call_home(Game &g);                          // back from a trip early; false: he is not on one
 bool together(const Game &g);                    // a friend or the partner, free to play
 float buddy_x(const Game &g);                    // where that one stands
+bool comes_along(const Game &g);
+void door_for_friend(Game &g);                  // a friend who is there and up to it
+void stand_by(Game &g, float dt);                 // the friend walks up beside him
+void share(Game &g);                              // done together: good for both, counted once a visit
 int age(const Game &g);                          // 0 small, 1 young, 2 grown
 const char *menu_name(const Game &g);
 void company(Game &g, float less, float love);  // you did something with him: less lonely, closer to you

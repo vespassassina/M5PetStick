@@ -3204,6 +3204,27 @@ static void together_play() {  // docs/specs/parties.md T1..T4
   Game c = g; c.temper = 90; CHECK(!together(c));
   Game n = island(); n.l.wed = true; n.l.sweet = 9; CHECK(together(n)); run(n, at(23), 60); CHECK(n.asleep && !together(n) && n.play == Play::None);
 }
+static void coming_along() {  // sprint 48: the friend goes out with him
+  const Input noon = day(14);
+  Game g = schooled(80, noon); visit(g, false, 9); run(g, noon, 3); g.l.friends[0] = 9; g.l.close[0] = 1;
+  Game m = g; go(m, Go::Activity, noon); run(m, noon, 2); CHECK(m.activity.menu && !m.activity.along);
+  Game gone = m; run(gone, noon, 30); CHECK(gone.scene == Scene::None && gone.l.close[0] == 1);  // only looking does not count, and it stays closed
+  press(m, true, noon); CHECK(!m.activity.menu && m.activity.along && m.l.close[0] == 2);
+  Game no = m; no.activity.along = false; CHECK(pic(m) != pic(no));  // and is drawn there
+  Game s = schooled(80, noon); go(s, Go::Activity, noon); run(s, noon, 2); press(s, true, noon); CHECK(s.scene == Scene::Activity && !s.activity.along);
+  Game x = g; x.temper = 90; activity::enter(x, activity::Aquarium); CHECK(!x.activity.along);
+  // beside him at the easel, the kite, the stars and the pond
+  for (Go what : {Go::Paint, Go::Kite, Go::Stars, Go::Fish}) {
+    const Input when = what == Go::Stars ? day(20) : noon;  // stars take a dark sky
+    Game h = g; h.guest_x = h.x + 200;
+    go(h, what, when); for (int k = 0; k < 600 && h.hobby_t <= 0 && h.casts <= 0; k++) update(h, when, .05f);
+    run(h, when, 5);  // she walks over
+    CHECK(h.hobby_t > 0 || h.casts > 0 || h.haul_t > 0);
+    CHECK(std::fabs(h.guest_x - h.x) > 20 && std::fabs(h.guest_x - h.x) < 50);
+    CHECK(h.l.close[0] == 2);
+    if (what == Go::Paint) { CHECK(h.inside && h.guest_in); run(h, noon, 30); CHECK(h.hobby_t <= 0 && !h.guest_in); }  // in to paint, out again
+  }
+}
 int main() {
   claude(); buddy();
   asked(); colleague(); gifs(); folder(); claude_screen();
@@ -3212,7 +3233,7 @@ int main() {
   other_seasons(); egg_hunt(); eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); moods(); switches(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
-  stages(); school(); ship(); company(); parties(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
+  stages(); school(); ship(); company(); parties(); coming_along(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();

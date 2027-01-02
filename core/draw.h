@@ -117,6 +117,7 @@ void plane(Canvas &c, int x, int y, float tip, Kin who, float t, bool spin, int 
 void garden(Canvas &c, int x, int y, int good, float grown, bool n, float t);
 void hobby(Canvas &c, const Game &g, const Input &in, int px, int py, bool n);
 void friend_in(Canvas &c, const Game &g, int x, int side, bool n, uint16_t shade);
+void companion(Canvas &c, const Game &g, int x, int y, bool moving, int gap = 34);  // the friend, out with him
 void party(Canvas &c, const Game &g, const Input &in, int px, bool n, uint16_t shade);
 void flight(Canvas &c, const Game &g, const Input &in);
 

@@ -703,6 +703,7 @@ static void activity_draw(Canvas &c, const Game &g, const Input &in) {  // 24 mu
       break;
   }
 
+  if (st.along) companion(c, g, px, py, act);
   creature(c, kin(g), px, py, false, act, act, g.t, 1, Face::Smile, me(g));
   dress(c, kin(g), px, py, stage(g), false, g.form);
   wear_all(c, g, px, py, false);

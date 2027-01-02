@@ -105,6 +105,7 @@ struct State {
   bool menu = false;  // choosing where to go
   uint8_t sel = 0;    // a place, or PLACES for the arrow
   float idle = 0.f;
+  bool along = false;  // a friend came too
 };
 
 // The places he can be taken to, in the order they open: four from the start,

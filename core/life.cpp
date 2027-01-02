@@ -206,6 +206,7 @@ void visit(Game &g, bool night, Kin who) {
   g.by_ship = false;
   g.guest = 60;
   g.guest_in = g.inside;
+  g.led_in = false;
   g.guest_x = beside(g, g.x);
   g.goal = g.x;
   g.doing = 0;
@@ -224,7 +225,7 @@ void company(Game &g, const Input &in, float dt) {
       g.heart = 1.5f;
       say(g, Sound::Gift);
     }
-    if (g.guest < 48 && g.guest > 33 && g.guest_in == g.inside && !on_date(g) && g.play == Play::None && g.dance <= 0 && g.toy_t <= 0 && g.hobby_t <= 0) {  // catch me
+    if (g.guest < 48 && g.guest > 33 && g.guest_in == g.inside && !on_date(g) && g.play == Play::None && g.dance <= 0 && g.toy_t <= 0 && g.hobby_t <= 0 && g.casts <= 0 && g.lost <= 0) {  // catch me
       const float mid = (g.inside ? ROOM : WORLD) / 2.f, way = std::sin(g.guest * .9f);
       g.guest_x = std::clamp(g.guest_x + (way > 0 ? 62 : -62) * dt, mid - (mid - 60), mid + (mid - 60));
     }
@@ -381,7 +382,11 @@ void play(Game &g, Hobby h, const Song *own) {
   g.doing = 0;
   g.goal = g.x;
   g.dir = 1;
-  if (h != Hobby::Guitar) return;
+  if (h != Hobby::Guitar) {
+    door_for_friend(g);
+    if (h != Hobby::Garden && together(g)) share(g);
+    return;
+  }
   g.song = own && own->count ? own : &free_tune(g.l.hobby[int(h)] % tunes_known(g));
   if (together(g)) {  // your own tune stays as it is, without the friend's voice
     if (!(own && own->count)) g.song = &duet_tune();
@@ -391,6 +396,7 @@ void play(Game &g, Hobby h, const Song *own) {
   g.strum = true;
 }
 void playing(Game &g, float dt) {
+  if (g.hobby == Hobby::Paint || g.hobby == Hobby::Kite || g.hobby == Hobby::Stars) stand_by(g, dt);
   g.dir = 1;
   g.goal = g.x;
   if ((g.hobby_t -= dt) > 0) return;

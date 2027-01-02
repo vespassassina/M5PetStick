@@ -109,8 +109,10 @@ static int needs(int i) { return i < 4 ? 0 : (i - 3) * 4; }
 int wait(const Game &g, int i) { return std::max(0, needs(i) - int(g.outings)); }
 bool open(const Game &g, int i) { return wait(g, i) == 0 && (i < NEAR || stage(g) >= Grown); }
 
+static void start(Game &g, uint8_t kind);
+
 void menu(Game &g) {
-  enter(g, PLACE[0]);
+  start(g, PLACE[0]);
   g.activity.menu = true;
 }
 
@@ -134,6 +136,14 @@ static bool choose(Game &g, float dt, bool a, bool b, bool c) {
 }
 
 void enter(Game &g, uint8_t kind) {
+  const bool along = comes_along(g);  // asked before the scene begins
+  start(g, kind);
+  g.activity.along = along;
+  if (along) share(g);
+}
+
+static void start(Game &g, uint8_t kind) {
+  g.errand = Go::None;  // or he walks straight back in when it closes
   g.card = 0;
   g.scene = Scene::Activity;
   g.scene_t = 0;

@@ -1,5 +1,11 @@
 # Decisions
 
+- 2027-01-02: A friend who is there comes on the outing and shares kite,
+  fishing, stars and painting. It is decided when the outing starts and is not
+  saved. Painting is indoors, so a friend outside comes in for it and goes out
+  after.
+- 2027-01-02: Fixed: the outing menu opened again right after closing, because
+  the errand that opened it was never cleared.
 - 2027-01-02: Playing together needs no new save fields: a visit is not saved,
   so what is shared with a friend is kept only while they are there. Friendship
   grows once a visit. The duet is our own tune; if you gave him a tune of your
