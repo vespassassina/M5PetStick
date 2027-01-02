@@ -200,20 +200,25 @@ His body shows how he is kept, and drifts back with time. A baby does not change
 
 ## Feasts
 
-He gets ready for them, one thing a day, indoors and out. It needs the date: set up Wi-Fi.
+He gets ready for them, one thing a day: indoors, outdoors, the lighthouse and the town. It needs the date: set up Wi-Fi.
 
 | Day | Who comes |
 |---|---|
+| 14 February | A dove with a card |
+| 20 to 31 March | Nobody: spring decorations, no present |
 | Easter Sunday | The Easter bunny, in the morning until noon |
 | 31 October | Little ghosts: trick or treat |
+| 28 November | A scarecrow that waves |
 | 6 December | Saint Nicholas |
 | 25 December | Santa |
 | 31 December | Nobody: fireworks at 20:00 |
 | 6 January | The Befana |
+| Your birthday | Friends and a cake (set your birthday first) |
 
 - **Easter eggs**: five lie on the island that day. Tilt to walk him over them; all five earn 10 shells.
 - **The evening before** (Halloween: that evening), 18:00 to 21:00, the visitor is there. Press the front button to say hello: a present, sweets and 15 shells.
 - **Missed it?** The present is there in the morning, with what they left behind.
+- Your birthday comes before any other feast that falls on the same days.
 - One present a feast a year. He still goes to sleep at 21:00.
 
 ## His feelings

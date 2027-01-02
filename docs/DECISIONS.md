@@ -1,5 +1,6 @@
 # Decisions
 
+- 2027-01-02: The other feasts (Valentine, spring, harvest, your birthday): your birthday wins over the rest and its visitor comes on the eve; his own birthday keeps its cake and pushes nothing aside; spring has no visitor or present; the beach is only a crab by the umbrella, not a feast. Presents use free bits 7, 13 and 14, so the save version stays.
 - 2027-01-02: Outings are a menu of 24 real places, each drawn, not 72 cards.
   Four are open at first, one more every 4 outings, the far ones only when he
   is grown. Chores and desk hobbies stay in his diary only. The count of

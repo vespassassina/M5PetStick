@@ -54,13 +54,14 @@ static void feasts() {  // docs/specs/festivals.md: the winter calendar, every d
         const int md = mo * 100 + d, easter = y == 2027 ? 328 : 416;
         const Feast want = md >= easter - 7 && md <= easter ? Feast::Easter : md >= 1024 && md <= 1031 ? Feast::Halloween
                          : md >= 1129 && md <= 1206 ? Feast::Nicholas : md >= 1207 && md <= 1225 ? Feast::Christmas
-                         : md >= 1227 || md <= 101 ? Feast::NewYear : md >= 102 && md <= 106 ? Feast::Befana : Feast::None;
+                         : md >= 1227 || md <= 101 ? Feast::NewYear : md >= 102 && md <= 106 ? Feast::Befana : md >= 207 && md <= 214 ? Feast::Valentine : md >= 320 && md <= 331 ? Feast::Spring
+                         : md >= 1120 && md <= 1128 ? Feast::Harvest : Feast::None;
         CHECK(f.which == want);
         CHECK(want == Feast::None ? f.up == 0 : f.up >= 1 && f.up <= 7);
         if (want != Feast::None && f.which == was.which) CHECK(f.up == was.up + 1 || (f.up == 7 && was.up == 7));  // a thing a day
-        if (f.which != was.which && want != Feast::None && !(y == 2027 && md == 101)) CHECK(f.up == 1);
-        CHECK(f.eve == (md == 1031 || md == 1205 || md == 1224 || md == 1231 || md == 105));
-        CHECK(f.today == (md == easter || md == 1031 || md == 1206 || md == 1224 || md == 1225 || md == 1231 || md == 101 || md == 106));
+        if (f.which != was.which && want != Feast::None && !(y == 2027 && md == 101) && !(want == Feast::Spring && md > 320)) CHECK(f.up == 1);  // spring comes back after Easter
+        CHECK(f.eve == (md == 213 || md == 1127 || md == 1031 || md == 1205 || md == 1224 || md == 1231 || md == 105));
+        CHECK(f.today == (md == easter || md == 214 || md == 1128 || md == 1031 || md == 1206 || md == 1224 || md == 1225 || md == 1231 || md == 101 || md == 106));
         most[int(f.which)] = std::max(most[int(f.which)], f.up); seen[int(f.which)]++; was = f;
       }
   CHECK(most[int(Feast::Halloween)] == 7 && seen[int(Feast::Halloween)] == 16 && most[int(Feast::Easter)] == 7 && seen[int(Feast::Easter)] == 16);
@@ -151,6 +152,48 @@ static void visiting_feasts() {  // F3..F6: a visitor on the eve, one present a 
   Diary d2; Tells fresh; Game q = island();  // switched on that morning: the line is there all the same
   run(q, on(2027, 1, 6, 8), 20);
   CHECK(diary_watch(d2, fresh, q, 3000) && d2.count == 1 && d2.e[0].kind == uint8_t(Tale::Present));
+}
+
+static void other_seasons() {  // Valentine, spring, harvest and your birthday
+  auto born = [](Input i, int mo, int d) { i.owner_mo = uint8_t(mo); i.owner_day = uint8_t(d); return i; };
+  // your birthday: ready a week before, over the month's end and the year's, and it wins over any feast
+  CHECK(feasting({2027, 4, 25, 12, 0}, true, 5, 3).which == Feast::None);
+  Feasting f = feasting({2027, 4, 26, 12, 0}, true, 5, 3);
+  CHECK(f.which == Feast::Birthday && f.up == 1 && !f.eve && !f.today);
+  f = feasting({2027, 5, 2, 12, 0}, true, 5, 3); CHECK(f.up == 7 && f.eve && !f.today);
+  f = feasting({2027, 5, 3, 12, 0}, true, 5, 3); CHECK(f.up == 7 && f.today && !f.eve);
+  CHECK(feasting({2027, 5, 4, 12, 0}, true, 5, 3).which == Feast::None);
+  f = feasting({2027, 12, 30, 12, 0}, true, 1, 2); CHECK(f.which == Feast::Birthday && f.up == 5);
+  CHECK(feasting({2027, 12, 24, 12, 0}, true, 12, 28).which == Feast::Birthday);
+  CHECK(feasting({2027, 3, 28, 12, 0}, true, 3, 30).which == Feast::Birthday);
+  // a visitor on the eve, one present, asleep at half past nine
+  for (auto [mo, d, bmo, bday] : {std::tuple{2, 13, 0, 0}, std::tuple{11, 27, 0, 0}, std::tuple{5, 2, 5, 3}}) {
+    Game g = island();
+    const Input eve = born(on(2027, mo, d, 18), bmo, bday);
+    run(g, born(on(2027, mo, d, 17), bmo, bday), 20);
+    CHECK(visitor(g, born(on(2027, mo, d, 17), bmo, bday)) == Feast::None);
+    run(g, eve, 1);
+    CHECK(visitor(g, eve) != Feast::None);
+    const int shells = g.shop.shells;
+    press(g, true, eve);
+    CHECK(g.shop.shells == shells + 15 && visitor(g, eve) == Feast::None && visitor(again(g), eve) == Feast::None);
+    CHECK(left_by(g, born(on(2027, mo, d + 1, 8), bmo, bday)) != Feast::None);
+    for (int k = 0; k < EGGS; k++) CHECK(!egg_found(g, eve.now, k));  // a present is no egg
+
+    Game missed = island();
+    run(missed, born(on(2027, mo, d, 12), bmo, bday), 20);
+    const int before = missed.shop.shells;
+    run(missed, born(on(2027, mo, d + 1, 8), bmo, bday), 20);
+    CHECK(missed.shop.shells >= before + 15);
+
+    Game n = island();
+    const Input late = born(on(2027, mo, d, 21, 30), bmo, bday);
+    run(n, late, 60);
+    CHECK(n.asleep && visitor(n, late) == Feast::None);
+  }
+  Game g = island();  // spring brings butterflies, no visitor
+  run(g, on(2027, 3, 20, 18), 5);
+  CHECK(visitor(g, on(2027, 3, 20, 18)) == Feast::None && owed(g, on(2027, 3, 21, 8)) == Feast::None);
 }
 
 static void ghosts_and_bunny() {  // F3, F4, F7: trick or treat at the door, the bunny on Easter morning
@@ -3129,7 +3172,8 @@ int main() {
   claude(); buddy();
   asked(); colleague(); gifs(); folder(); claude_screen();
   brain(); paging(); box(); moments(); big_days(); mail(); visit();
-  feasts(); decorating(); visiting_feasts(); ghosts_and_bunny(); egg_hunt(); eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); moods(); switches(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
+  feasts(); decorating(); visiting_feasts(); ghosts_and_bunny();
+  other_seasons(); egg_hunt(); eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); moods(); switches(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
   stages(); school(); ship(); company(); parties(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();

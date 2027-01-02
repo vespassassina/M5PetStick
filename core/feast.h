@@ -4,7 +4,7 @@
 namespace draw { struct Canvas; }
 
 // The feasts he gets ready for (docs/specs/festivals.md).
-enum class Feast : uint8_t { None, Nicholas, Christmas, NewYear, Befana, Halloween, Easter, Count };
+enum class Feast : uint8_t { None, Nicholas, Christmas, NewYear, Befana, Halloween, Easter, Valentine, Spring, Harvest, Birthday, Count };
 
 struct Feasting {
   Feast which = Feast::None;
@@ -13,8 +13,9 @@ struct Feasting {
   bool today = false; // the feast itself
 };
 
-// From the stick's date. No date, no feast.
-Feasting feasting(const Clock &now, bool dated);
+// From the stick's date and your birthday (0: not set). No date, no feast.
+Feasting feasting(const Clock &now, bool dated, int bmo = 0, int bday = 0);
+inline Feasting feasting(const Input &in) { return feasting(in.now, in.dated, in.owner_mo, in.owner_day); }
 
 // F3: who is here to be greeted: 18:00 to 21:00 on the eve, the bunny on Easter morning. None once he has had the present.
 Feast visitor(const Game &g, const Input &in);
@@ -38,3 +39,6 @@ void fireworks(draw::Canvas &c, int x0, int x1, int y0, int h, float t);
 // What is up (core/decor.cpp): `shown` things, outside round his house at screen x `hx`, and in the room.
 void feast_outside(draw::Canvas &c, Feast which, int shown, int hx, int lv, bool night, float t);
 void feast_room(draw::Canvas &c, Feast which, int shown, int cam, int hearth, int lv, float t);
+void feast_lighthouse(draw::Canvas &c, Feast which, int shown, int x, float t);  // x: its middle on screen
+// The town, given where each place is on screen.
+void feast_street(draw::Canvas &c, Feast which, int shown, int cafe, int bakery, int fruit, int square, int door, float t);

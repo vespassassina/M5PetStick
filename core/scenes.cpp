@@ -1,4 +1,5 @@
 #include "draw.h"
+#include "feast.h"
 #include "font.h"
 #include <cmath>
 // Where he goes: the bottom button's pictures, school, space.
@@ -302,6 +303,8 @@ static void village_draw(Canvas &c, const Game &g, const Input &in) {
   for (int i = 0; i < 6; i++) c.rect(dx - 26 + i * 8, 48, 4, 7, RED), c.rect(dx - 22 + i * 8, 48, 4, 7, WHITE);
   c.rect(dx - 8, 66, 16, 30, WOOD);
   shell_icon(c, dx, 38);
+  const Feasting f = feasting(in);
+  feast_street(c, f.which, f.up, cx, bx, fx, qx, dx, g.t);
   // Our pet walking the street!
   const int px = sx(g.village_x), py = 106;
   creature(c, kin(g), px, py, false, g.moving, g.talk > 0, g.t, g.dir, g.heart > 0 ? Face::Smile : Face::Normal, me(g));

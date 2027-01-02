@@ -995,7 +995,7 @@ static void pick_go(Game &g, const Input &in) {
 // Getting ready for a feast: once a day he carries the box to where it goes. True while he is at it.
 static bool boxing(Game &g, const Input &in, bool night, float dt) {
   if (g.carry <= 0) {
-    const Feasting f = feasting(in.now, in.dated);
+    const Feasting f = feasting(in);
     const uint16_t day = uint16_t(in.now.mo * 100 + in.now.d);
     if (!f.up || g.boxed == day || night || in.sky == Sky::Storm || g.eat > 0 || g.refuse > 0) return false;
     g.boxed = day;

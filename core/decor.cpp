@@ -88,7 +88,104 @@ void branches(Canvas &c, int x, int base, int h) {  // a bare little tree
   for (int i = 0; i < 9; i++) { c.rect(x - i - 1, base - h + 12 - i, 2, 1, WOOD); c.rect(x + i, base - h + 17 - i, 2, 1, WOOD); }
 }
 
+// Each feast in one small sign, round (x, y): for the lighthouse, the town and the cards.
+void emblem(Canvas &c, Feast which, int x, int y) {
+  switch (which) {
+    case Feast::Christmas:
+      for (int i = 0; i < 9; i++) c.rect(x - i / 2, y - 5 + i, i / 2 * 2 + 1, 1, FIR);
+      c.rect(x, y + 4, 1, 2, WOOD); c.rect(x, y - 7, 1, 2, YELLOW);
+      break;
+    case Feast::Nicholas: c.rect(x - 3, y - 5, 5, 8, RED); c.rect(x - 3, y + 2, 9, 4, RED); c.rect(x - 4, y - 5, 7, 2, WHITE); break;
+    case Feast::Befana:  // her broom
+      for (int i = 0; i < 9; i++) c.rect(x + 4 - i, y - 7 + i, 2, 1, WOOD);
+      for (int i = 0; i < 6; i++) c.rect(x - 5 - i / 2, y + 2 + i, 4 + i, 1, STRAW);
+      break;
+    case Feast::NewYear:
+      for (int i = -1; i <= 1; i++)
+        for (int j = -1; j <= 1; j++)
+          if (i || j) c.rect(x + i * 5, y + j * 5, 2, 2, (i + j) % 2 ? YELLOW : PINK);
+      c.rect(x, y, 2, 2, WHITE);
+      break;
+    case Feast::Halloween: pumpkin(c, x, y + 5, 5, YELLOW); break;
+    case Feast::Easter: painted_egg(c, x, y, 4, 0); break;
+    case Feast::Valentine: heart(c, x, y); break;
+    case Feast::Spring: flower(c, x, y, 3, PINK); break;
+    case Feast::Harvest:
+      c.oval(x, y + 1, 5, 5, RED); c.rect(x, y - 6, 1, 3, WOOD); c.rect(x + 1, y - 6, 3, 2, FIR);
+      break;
+    case Feast::Birthday:
+      c.rect(x - 6, y, 13, 6, WHITE); c.rect(x - 6, y, 13, 2, PINK); c.rect(x, y - 4, 1, 4, BLUE); c.rect(x, y - 6, 1, 2, CARROT);
+      break;
+    default: break;
+  }
+}
+
+void chain(Canvas &c, Feast which, int x0, int x1, int y, float t) {  // what is strung from one thing to another
+  if (which == Feast::Christmas || which == Feast::NewYear) return bulbs(c, x0, x1 - 5, y, t);
+  uint16_t a = RED, b = YELLOW;
+  if (which == Feast::Halloween) { a = CARROT; b = SOOT; }
+  else if (which == Feast::Valentine) { a = RED; b = PINK; }
+  else if (which == Feast::Spring) { a = PINK; b = WHITE; }
+  else if (which == Feast::Harvest) { a = CARROT; b = STRAW; }
+  else if (which == Feast::Easter) { a = PINK; b = BLUE; }
+  else if (which == Feast::Befana) { a = C(0x7a5bb0); b = YELLOW; }
+  c.rect(x0, y, x1 - x0, 1, DARK);
+  for (int x = x0 + 2, i = 0; x + 5 <= x1; x += 8, i++)
+    for (int k = 0; k < 3; k++) c.rect(x + k, y + 1 + k, 5 - k * 2, 1, i % 2 ? b : a);
+}
+
+void flower_pot(Canvas &c, int x, uint16_t col, int base = 110) {
+  c.rect(x, base - 12, 1, 6, FIR); flower(c, x, base - 13, 3, col);
+  c.rect(x - 4, base - 6, 9, 6, C(0xb5652f));
+}
+
+void sheaf(Canvas &c, int x, int base) {  // corn, tied in the middle
+  for (int i = -3; i <= 3; i++)
+    for (int k = 0; k < 20; k++) c.rect(x + i * (k > 10 ? k - 10 : 10 - k) / 5, base - k, 1, 1, STRAW);
+  c.rect(x - 3, base - 11, 7, 2, WOOD);
+}
+
+void apples(Canvas &c, int x, int base) {  // a basket of them
+  for (int i = 0; i < 3; i++) c.oval(x - 5 + i * 5, base - 9 - (i == 1) * 2, 3, 3, i == 1 ? YELLOW : RED);
+  c.rect(x - 9, base - 8, 19, 8, WOOD); c.rect(x - 9, base - 5, 19, 1, STRAW);
+}
+
+void scarecrow(Canvas &c, int x, int y, float wave) {  // feet at y
+  c.rect(x - 1, y - 14, 3, 14, WOOD);
+  c.rect(x - 7, y - 24, 15, 12, C(0x3f6fb5));
+  c.rect(x - 14, y - 23, 7, 3, C(0x3f6fb5)); c.rect(x - 16, y - 23, 2, 4, STRAW);
+  c.rect(x + 8, y - 23 - int(wave), 7, 3, C(0x3f6fb5)); c.rect(x + 15, y - 24 - int(wave), 2, 5, STRAW);
+  c.oval(x, y - 29, 6, 5, STRAW);
+  c.rect(x - 3, y - 31, 2, 2, DARK); c.rect(x + 2, y - 31, 2, 2, DARK); c.rect(x - 2, y - 27, 5, 1, DARK);
+  c.rect(x - 9, y - 35, 19, 2, DARK); c.rect(x - 5, y - 40, 11, 5, DARK);
+}
+
+void cake_table(Canvas &c, int x, int base, float t) {
+  c.rect(x - 11, base - 10, 23, 2, WOOD); c.rect(x - 9, base - 8, 2, 8, WOOD); c.rect(x + 8, base - 8, 2, 8, WOOD);
+  c.rect(x - 7, base - 18, 15, 8, WHITE); c.rect(x - 7, base - 18, 15, 3, PINK);
+  for (int i = -1; i <= 1; i++) { c.rect(x + i * 5, base - 22, 1, 4, BLUE); c.rect(x + i * 5, base - 24 + int(t * 6 + i) % 2, 1, 2, CARROT); }
+}
+
 }  // namespace
+
+void feast_lighthouse(Canvas &c, Feast which, int shown, int x, float t) {
+  if (which == Feast::None) return;
+  if (shown >= 1) emblem(c, which, x, 93);
+  if (shown >= 3) chain(c, which, x - 10, x + 11, 53, t);
+  if (shown >= 5) emblem(c, which, x, 68);
+  if (shown >= 7) emblem(c, which, x + 20, 103);
+}
+
+void feast_street(Canvas &c, Feast which, int shown, int cafe, int bakery, int fruit, int square, int door, float t) {
+  if (which == Feast::None) return;
+  if (shown >= 1) emblem(c, which, cafe + 12, 56);
+  if (shown >= 2) emblem(c, which, bakery + 15, 56);
+  if (shown >= 3) chain(c, which, cafe + 32, bakery - 30, 49, t);
+  if (shown >= 4) emblem(c, which, door, 59);
+  if (shown >= 5) { emblem(c, which, square - 14, 82); emblem(c, which, square + 14, 82); }
+  if (shown >= 6) { chain(c, which, bakery + 30, fruit - 26, 49, t); chain(c, which, square + 26, door - 24, 49, t); }
+  if (shown >= 7) { emblem(c, which, fruit, 42); chain(c, which, fruit + 26, square - 26, 49, t); }
+}
 
 void feast_outside(Canvas &c, Feast which, int shown, int x, int lv, bool night, float t) {
   const int l = lv < 2 ? 0 : 14, r = lv < 1 ? 32 : lv < 3 ? 42 : 56, top = lv < 3 ? 86 : 80;
@@ -159,6 +256,38 @@ void feast_outside(Canvas &c, Feast which, int shown, int x, int lv, bool night,
         for (int i = 0; i < 2; i++) { c.oval(sx - 4 + i * 9, 101, 4, 4, YELLOW); c.rect(sx - 5 + i * 9, 99, 1, 2, DARK); c.rect(sx - 2 + i * 9, 102, 3, 2, CARROT); }
         c.oval(sx, 107, 13, 4, STRAW); c.rect(sx - 11, 106, 23, 1, WOOD);
       }
+      break;
+    case Feast::Valentine:
+      if (shown >= 1) { heart(c, x + 16, 97); c.rect(x + 15, 103, 3, 3, PINK); }
+      if (shown >= 3) chain(c, which, left, right, top, t);
+      if (shown >= 5)
+        for (int i = 0; i < 3; i++) {  // heart balloons in the yard
+          const int bx = yard - 6 + i * 9, by = 80 + (i & 1) * 7 + int(t * 2 + i) % 2;
+          c.rect(bx, by + 4, 1, 106 - by, PALE); heart(c, bx, by);
+        }
+      if (shown >= 7) for (int i = 0; i < 3; i++) flower_pot(c, x - l - 44 + i * 12, RED);
+      break;
+    case Feast::Spring:
+      if (shown >= 1) flower_pot(c, x + 26, YELLOW);
+      if (shown >= 3) { c.rect(left, top, right - left, 1, FIR); for (int i = left + 4, k = 0; i < right - 2; i += 10, k++) flower(c, i, top + 3, 2, k % 2 ? PINK : YELLOW); }
+      if (shown >= 5) { branches(c, yard, 110, 34); blossom(c, yard, 80, 22); }
+      if (shown >= 7) {
+        for (int i = 0; i < 5; i++) { const int fx = x - l - 48 + i * 9; c.rect(fx, 102, 1, 8, FIR); flower(c, fx, 101 + (i & 1) * 2, 3, i % 3 == 0 ? PINK : i % 3 == 1 ? YELLOW : BLUE); }
+      }
+      break;
+    case Feast::Harvest:
+      if (shown >= 1) sheaf(c, x + 25, 110);
+      if (shown >= 3) chain(c, which, left, right, top, t);
+      if (shown >= 5) {  // hay bales
+        c.rect(yard - 10, 98, 22, 12, STRAW); c.rect(yard - 10, 102, 22, 1, WOOD); c.rect(yard - 4, 87, 20, 11, STRAW); c.rect(yard - 4, 91, 20, 1, WOOD);
+      }
+      if (shown >= 7) { apples(c, x - l - 40, 110); pumpkin(c, x - l - 22, 110, 4, CARROT); }
+      break;
+    case Feast::Birthday:
+      if (shown >= 1) balloon_bunch(c, x + 27, 84, t);
+      if (shown >= 3) bunting(c, left, right, top);
+      if (shown >= 5) balloon_bunch(c, yard, 78, t);
+      if (shown >= 7) cake_table(c, x - l - 38, 110, t);
       break;
     default: break;
   }
@@ -235,6 +364,33 @@ void feast_room(Canvas &c, Feast which, int shown, int cam, int hearth, int lv, 
           c.rect(x, 0, 1, y, PALE); painted_egg(c, x, y + 3, 3, i);
         }
       break;
+    case Feast::Valentine:
+      if (shown >= 2) {  // roses on the mantel
+        c.rect(fire - 3, 69, 7, 8, WHITE);
+        for (int i = -1; i <= 1; i++) { c.rect(fire + i * 4, 62 + (i == 0 ? -3 : 0), 1, 10, FIR); c.oval(fire + i * 4, 62 + (i == 0 ? -3 : 0), 2, 2, RED); }
+      }
+      if (shown >= 4) for (int i = 0; i < 6; i++) { const int x = sofa - 36 + i * 15, y = 8 + (i & 1) * 6; c.rect(x, 0, 1, y, PALE); heart(c, x, y + 3); }
+      if (shown >= 6) { c.rect(tree - 8, 100, 17, 10, RED); c.rect(tree - 1, 100, 3, 10, PINK); heart(c, tree, 96); }  // chocolates
+      break;
+    case Feast::Spring:
+      if (shown >= 2) { c.rect(fire - 3, 69, 7, 8, BLUE); c.rect(fire, 58, 1, 11, FIR); flower(c, fire, 58, 3, YELLOW); flower(c, fire - 6, 63, 2, PINK); flower(c, fire + 6, 63, 2, WHITE); }
+      if (shown >= 4) for (int i = 0; i < 5; i++) {  // paper butterflies
+        const int x = sofa - 36 + i * 18, y = 8 + (i & 1) * 7;
+        const uint16_t col = i % 2 ? PINK : YELLOW;
+        c.rect(x, 0, 1, y, PALE); c.rect(x - 4, y, 4, 4, col); c.rect(x + 1, y, 4, 4, col); c.rect(x, y + 1, 1, 4, INK);
+      }
+      if (shown >= 6) flower_pot(c, tree, PINK);
+      break;
+    case Feast::Harvest:
+      if (shown >= 2) apples(c, tree, 110);
+      if (shown >= 4) sheaf(c, fire + hw + 10, 110);
+      if (shown >= 6) for (int x = -cam % 60; x < W; x += 60) { chain(c, which, x, x + 60, 4, t); }
+      break;
+    case Feast::Birthday:
+      if (shown >= 2) cake_table(c, tree, 110, t);
+      if (shown >= 4) for (int x = -cam % 60; x < W; x += 60) { bunting(c, x, x + 30, 3); bunting(c, x + 30, x + 60, 6); }
+      if (shown >= 6) { balloon_bunch(c, sofa - 38, 66, t); balloon_bunch(c, sofa + 38, 62, t); }
+      break;
     default: break;
   }
 }
@@ -260,6 +416,24 @@ void feast_guest(Canvas &c, Feast which, int x, float t) {  // our own: feet at 
     c.oval(x - 5, y - 1, 4, 2, fur); c.oval(x + 5, y - 1, 4, 2, fur);
     c.rect(x + 9, y - 13, 11, 2, WOOD); for (int i = 0; i < 2; i++) painted_egg(c, x + 12 + i * 5, y - 12, 2, i); c.rect(x + 9, y - 10, 11, 7, STRAW);
     c.oval(x - 10, y - 16 - wave, 3, 2, fur);
+    return;
+  } else if (which == Feast::Valentine) {  // a dove with a card
+    const int by = y - 18 + int(2 * std::sin(t * 3));
+    c.oval(x, by, 9, 6, WHITE); c.oval(x - 7, by - 6, 4, 4, WHITE); c.rect(x - 13, by - 6, 3, 2, CARROT); c.rect(x - 8, by - 7, 1, 2, DARK);
+    c.oval(x + 3, by - 3 - wave * 3, 5, 3, PALE); c.rect(x + 8, by, 6, 3, WHITE);
+    c.rect(x - 17, by - 4, 13, 9, C(0xfff0c2)); heart(c, x - 11, by);
+    return;
+  } else if (which == Feast::Harvest) {
+    scarecrow(c, x, y, wave * 3);
+    return;
+  } else if (which == Feast::Birthday) {  // two friends and a cake
+    for (int i = -1; i <= 1; i += 2) {
+      const int fx = x + i * 13, fy = y - (i > 0 ? wave : 0);
+      const uint16_t col = i < 0 ? C(0x7fd0a8) : C(0xffb15a);
+      c.oval(fx, fy - 10, 8, 10, col); c.rect(fx - 3, fy - 13, 2, 2, DARK); c.rect(fx + 2, fy - 13, 2, 2, DARK); c.rect(fx - 2, fy - 8, 5, 1, DARK);
+      for (int k = 0; k < 8; k++) c.rect(fx - k / 2, fy - 28 + k, k + 1, 1, i < 0 ? PINK : BLUE);  // party hat
+    }
+    emblem(c, which, x, y - 4);
     return;
   } else {
     const bool bishop = which == Feast::Nicholas;
@@ -298,6 +472,15 @@ void feast_trace(Canvas &c, Feast which, int x) {  // what was left, and who it 
   } else if (which == Feast::Easter) {  // a basket and paw prints going off
     c.rect(x, 104, 13, 8, STRAW); for (int i = 0; i < 2; i++) painted_egg(c, x + 4 + i * 6, 103, 2, i);
     for (int i = 0; i < 4; i++) { const int px = x + 19 + i * 9, py = 111 + (i & 1) * 3; c.oval(px, py, 2, 1, DARK); c.rect(px + 3, py - 2, 1, 1, DARK); c.rect(px + 3, py + 2, 1, 1, DARK); }
+  } else if (which == Feast::Valentine) {  // a card and petals
+    c.rect(x, 101, 14, 10, C(0xfff0c2)); heart(c, x + 7, 105);
+    for (int i = 0; i < 4; i++) c.oval(x + 19 + i * 7, 110 + (i & 1) * 3, 2, 1, i % 2 ? PINK : RED);
+  } else if (which == Feast::Harvest) {  // straw and apples
+    for (int i = 0; i < 9; i++) c.rect(x + 12 + i * 4, 111 + (i * 3) % 4, 5, 1, STRAW);
+    apples(c, x + 4, 112);
+  } else if (which == Feast::Birthday) {  // a parcel with a balloon
+    c.rect(x, 102, 12, 10, PINK); c.rect(x + 5, 102, 2, 10, WHITE);
+    c.rect(x + 14, 88, 1, 24, PALE); c.oval(x + 14, 85, 4, 5, BLUE);
   }
 }
 

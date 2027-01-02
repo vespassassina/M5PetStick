@@ -448,6 +448,43 @@ int main() {
       }
     }
   }
+  {  // the other seasons, the town and the lighthouse, dressed
+    static constexpr const char *WHO[4] = {"valentine", "spring", "harvest", "birthday"};
+    static constexpr int DATE[4][3] = {{2, 13, 14}, {3, 30, 31}, {11, 27, 28}, {5, 2, 3}};  // month, eve, day
+    for (int f = 0; f < 4; f++) {
+      Input d = day, k = night;
+      for (Input *in : {&d, &k}) { in->dated = true; in->now.y = 2027; in->now.mo = DATE[f][0]; in->now.d = DATE[f][1]; if (f == 3) { in->owner_mo = 5; in->owner_day = 3; } }
+      const std::string id = std::string("feast-") + WHO[f];
+      for (int l : {1, 3}) {
+        g = home(l, 250); g.inside = false; g.boxed = uint16_t(d.now.mo * 100 + d.now.d);
+        shot(g, d, (id + "-out" + std::to_string(l)).c_str());
+        shot(g, k, (id + "-out" + std::to_string(l) + "-night").c_str());
+        g = home(l, 180); shot(g, d, (id + "-room" + std::to_string(l) + "a").c_str());
+        g = home(l, 300); shot(g, d, (id + "-room" + std::to_string(l) + "b").c_str());
+      }
+      if (f == 1) continue;
+      Input e = d, m = d;
+      e.hour = e.now.h = 18; m.hour = m.now.h = 8; m.now.d = DATE[f][2];
+      g = home(2, 150); shot(g, e, (id + "-guest-room").c_str());
+      g.inside = false; shot(g, e, (id + "-guest-out").c_str());
+      g = home(2, 160); g.gift_year = 27; g.gifts = 0xffff; shot(g, m, (id + "-trace-room").c_str());
+      g.inside = false; shot(g, m, (id + "-trace-out").c_str());
+    }
+    static constexpr int ALL[10][2] = {{12, 5}, {12, 24}, {12, 31}, {1, 5}, {10, 30}, {3, 27}, {2, 13}, {3, 30}, {11, 27}, {5, 2}};
+    for (int f = 0; f < 10; f++) {
+      Input d = day;
+      d.dated = true; d.now.y = f == 3 || f > 4 ? 2027 : 2026; d.now.mo = ALL[f][0]; d.now.d = ALL[f][1]; d.owner_mo = 5; d.owner_day = 3;
+      char nm[32];
+      g = at(1, 60); g.finds = 0xFFF; std::snprintf(nm, sizeof nm, "feast-light-%d", f); shot(g, d, nm);
+      for (float x : {street::CAFE + 60, street::SQUARE}) {
+        g = at(1, 200); g.scene = Scene::Village; g.village_x = x;
+        std::snprintf(nm, sizeof nm, "feast-town-%d-%s", f, x < 300 ? "a" : "b"); shot(g, d, nm);
+      }
+    }
+    Input d = day;
+    d.dated = true; d.now.y = 2027; d.now.mo = 7; d.now.d = 15;
+    g = at(1, 330); shot(g, d, "feast-beach");
+  }
   {  // the outings: the menu, then every place, at rest and in the middle of A
     g = home(2, 180); g.scene = Scene::Activity; g.activity = {}; g.activity.menu = true; g.activity.sel = 1;
     shot(g, day, "outing-menu-new");

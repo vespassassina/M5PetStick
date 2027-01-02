@@ -774,7 +774,11 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
       default: c.oval(x, y - 1, 6, 4, LEAF[n][s ? s : 2]); c.oval(x + 4, y, 4, 3, BLADE[n][s]);
     }
   }
-  if (isle > 3) lighthouse(c, sx(36), n, g.t);
+  if (isle > 3) {
+    lighthouse(c, sx(36), n, g.t);
+    const Feasting lf = feasting(in);
+    feast_lighthouse(c, lf.which, lf.up - (g.carry > 0), sx(36), g.t);
+  }
   const int left = 130 + off(8, 8), right = 455 + off(9, 14);
   tree(c, sx(left), n, s, sway(left));
   schoolhouse(c, sx(int(SCHOOL)), n);
@@ -800,7 +804,7 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
     }
   c.oval(sx(548), 108, 26, 8, n ? C(0x1a3f6e) : C(0x55bce8));  // pond
   hut(c, g, sx(270), n, blow);
-  const Feasting f = feasting(in.now, in.dated);
+  const Feasting f = feasting(in);
   feast_outside(c, f.which, f.up - (g.carry > 0), sx(270), home_level(g), n, g.t);
   if (g.l.ship) rocket(c, sx(int(SHIP)), 110, 0, g.boards > 0 ? kin(g) : NOBODY, g.t, stage(g), mated(g) ? g.l.sweet : NOBODY);
   for (int i = 0; i < FINDS; i++)
@@ -1486,7 +1490,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oval(gx - 3 + wobble, 98, 3, 2, YELLOW); c.oval(gx + 3 + wobble, 98, 3, 2, YELLOW);
   }
   if (g.inside) {
-    const Feasting f = feasting(in.now, in.dated);
+    const Feasting f = feasting(in);
     feast_room(c, f.which, f.up - (g.carry > 0), cam, hearth(home_level(g)), home_level(g), g.t);
   }
   if (const Feast left = left_by(g, in); left != Feast::None)
@@ -1508,6 +1512,9 @@ void island(Canvas &c, const Game &g, const Input &in) {
       for (int i = 0; i < 6; i++) c.oval(sx(300 + i * 20), 40 + (int(g.t * 14 + i * 17) % 68), 2, 2, C(0xffa6c9));
     } else if (fest == Festival::BeachDay) {  // umbrella
       c.rect(fx, 86, 2, 24, WHITE); c.oval(fx + 1, 86, 14, 5, RED); c.oval(fx + 1, 86, 6, 5, WHITE);
+      const int cx = fx + 26 + int(6 * std::sin(g.t * .8f));  // and a crab, going sideways
+      c.oval(cx, 111, 6, 4, C(0xe8603a));
+      for (int d : {-1, 1}) { c.oval(cx + d * 8, 106, 2, 2, C(0xe8603a)); c.rect(cx + d * 5, 108, 2, 2, C(0xe8603a)); c.rect(cx + d * 5, 115, 2, 2, C(0xe8603a)); c.rect(cx + d * 2, 105, 1, 3, INK); }
     } else if (fest == Festival::Valentine) {
       heart(c, fx, 82 - int(std::fabs(std::sin(g.t * 3)) * 10));
     } else if (fest == Festival::NewYear) {  // fireworks
