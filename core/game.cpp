@@ -420,6 +420,22 @@ static void wander(Game &g, float centre, float range, float speed, float pause,
   g.goal = std::clamp(centre + (rnd(g) * 2 - 1) * range, lo(g.inside), hi(g.inside));
 }
 
+bool together(const Game &g) {
+  const bool friendly = g.guest > 1 && g.who != NOBODY && g.guest_in == g.inside;
+  return (friendly || mated(g)) && !on_date(g) && !g.asleep && !g.nap && g.temper < WANTS && g.door <= 0 && g.errand == Go::None && g.trip <= 0 &&
+         g.scene == Scene::None && g.screen == Screen::Island && !g.boards;
+}
+static bool friend_here(const Game &g) { return g.guest > 1 && g.who != NOBODY && g.guest_in == g.inside; }
+float buddy_x(const Game &g) { return friend_here(g) ? g.guest_x : g.mate_x; }
+static void start_play(Game &g, Play p, bool yours) {
+  g.play = p;
+  g.play_yours = yours;
+  g.play_t = p == Play::Pass ? 6 : 4;
+  g.play_from = g.x;
+  g.play_gap = buddy_x(g) - g.x;
+  g.doing = g.hobby_t = 0;
+}
+
 static void use(Game &g, const Input &in) {
   const int item = g.item[int(g.tool)], like = taste(g, g.tool, item);
   switch (g.tool) {
@@ -454,13 +470,14 @@ static void use(Game &g, const Input &in) {
       break;
     case Tool::Ball:
       if (g.asleep && !g.nap) { g.smile = 2; break; }
-      if (g.ball.on || g.door > 0) break;
+      if (g.ball.on || g.door > 0 || g.play != Play::None) break;
       if (g.moods && g.temper >= WANTS) { g.refuse = 1.4f; say(g, Sound::No); emote(g, Emote::Angry, "no!"); break; }
       teach(g, like);
       tree::feed(g, tree::Feed(int(tree::Feed::Ball) + item));
       look_up(g, 130);
       g.touched = true;
       if (like >= 0) company(g, 20, 2);
+      if (item == 0 && together(g)) { start_play(g, Play::Pass, true); say(g, Sound::Yip); react(g, Event::Toy); break; }
       if (item == 0) {
         g.ball = {g.x + g.dir * 14, 90, g.dir * 130.f, -80, g.x, true, false};
         react(g, Event::Toy);
@@ -471,6 +488,7 @@ static void use(Game &g, const Input &in) {
       if (like < 0) { say(g, Sound::No); react(g, Event::Meh); break; }
       add(g.fun, like ? -35 : -20);
       if (like) g.heart = 1.5f;
+      if (together(g)) share(g);
       say(g, item == 3 ? Sound::Dance : Sound::Yip);
       react(g, Event::Toy);
       break;
@@ -653,7 +671,45 @@ float inner::beside(const Game &g, float x) {  // where a friend stands, on the 
   return at < lo(g.inside) || at > hi(g.inside) ? x - g.dir * 46 : at;
 }
 
+// A game for two; true while it has him busy.
+static bool play_step(Game &g, const Input &in, float dt) {
+  const bool friendly = friend_here(g);
+  if (g.play == Play::None) {  // left to themselves, now and then one of them starts
+    if (!together(g) || pet_night(in.hour) || g.ball.on || g.dance > 0 || g.toy_t > 0 || g.hobby_t > 0 || g.doing > 0 || want(g) != Want::None) return false;
+    if (friendly ? g.began || g.guest > 30 || g.guest < 12 : (g.itch += dt) < 300) return false;
+    g.began = true;
+    g.itch = 0;
+    start_play(g, int(g.t) % 2 ? Play::Chase : Play::Pass, false);
+  }
+  if (!together(g)) { g.play = Play::None; return false; }
+  g.front = false;
+  g.goal = g.x;
+  g.dir = g.play_gap > 0 ? 1 : -1;
+  if (g.play == Play::Chase) {
+    const float way = g.play_from > (lo(g.inside) + hi(g.inside)) / 2 ? -70 : 70;
+    walk(g, std::clamp(g.play_from + (g.play_t > 2 ? way : 0), lo(g.inside), hi(g.inside)), 55, dt);
+    if (friendly) g.guest_x = std::clamp(g.x + g.play_gap, lo(g.inside), hi(g.inside));
+  }
+  if ((g.play_t -= dt) > 0) return true;
+  const Play was = g.play;
+  g.play = Play::None;
+  g.heart = 1.2f;
+  say(g, Sound::Yip);
+  if (!g.play_yours) { add(g.fun, -10); return false; }
+  g.touched = true;
+  share(g);
+  if (was == Play::Pass) {
+    add(g.fun, -30);
+    count(g.fetched);
+    body(g, -3, 6);
+    shop::earn(g, in, shop::Fetch);
+    react(g, Event::Fetched);
+  }
+  return false;
+}
+
 static void act(Game &g, const Input &in, float dt) {
+  if (play_step(g, in, dt)) return;
   Ball &b = g.ball;
   if (b.on) {
     g.doing = g.hobby_t = 0;
@@ -1218,7 +1274,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     const float d = g.dance;
     g.dance = std::max(0.f, d - dt);
     if (d > 2.5f && g.dance <= 2.5f) say(g, Sound::Dance);
-    if (g.dance == 0) { g.headphones = false; add(g.fun, -15); g.heart = 1.2f; g.touched = true; }
+    if (g.dance == 0) { g.headphones = false; add(g.fun, -15); g.heart = 1.2f; g.touched = true; if (together(g)) share(g); }
     g.front = true;
     return;
   }
@@ -1428,7 +1484,7 @@ void update(Game &g, const Input &in, float dt) {
       if (g.trip <= 0 && g.scene == Scene::None) follow(g, dt);
       if (!g.asleep && !g.nap && g.trip <= 0 && g.scene == Scene::None) {
         if (in.clap) { g.front = true; g.dance = 2.5f; emote(g, Emote::Music, "clap!"); say(g, Sound::Happy); }
-        else if (in.blow) { g.greet = 1.5f; add(g.fun, -5); emote(g, Emote::Wow, "whoosh!"); say(g, Sound::Chat); }
+        else if (in.blow) { add(g.fun, -5); emote(g, Emote::Wow, "whoosh!"); say(g, Sound::Chat); if (together(g)) start_play(g, Play::Chase, true); else g.greet = 1.5f; }
         else if (in.beat_bpm > 0 && !in.face_down && g.dance <= 0.5f) {
           g.front = true;
           g.dance = 4.0f;

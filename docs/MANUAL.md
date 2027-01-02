@@ -186,6 +186,9 @@ His body shows how he is kept, and drifts back with time. A baby does not change
 - **Wants**: food, a hand, a toy. The tools at the top of the screen answer them.
 - **Out and about**: fishing, school, parties, trips, space, holidays, visits, rides.
 - **Games**: Catch, Hop, Runner.
+- **Together**: with a friend or family there, the ball goes back and forth,
+  toys are shared, they dance, and on the guitar he plays while the friend sings.
+  Blow and both chase the gust. Now and then they start a game themselves.
 - **Outings**: 24 places. Town, then Outing (see below).
 - **Caves**: say "cave" and he goes exploring.
 - **Creatures**: walk with the stick. Every 500 steps one may show up: press A. There are twelve.

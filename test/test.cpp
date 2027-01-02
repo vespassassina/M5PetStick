@@ -3168,6 +3168,42 @@ static void body_shape() {  // S6.16: how he is kept shows
   CHECK(b[0] == 17 && unpack(b, sizeof b, r, w) && r.weight == -37 && r.fit == 62);
   b[0] = 13; CHECK(unpack(b, sizeof b, r, w) && r.weight == 0 && r.fit == 0);
 }
+static void together_play() {  // docs/specs/parties.md T1..T4
+  Game alone = island();
+  CHECK(!together(alone));
+  Game g = island(); visit(g, false, 9); run(g, {}, 3); CHECK(together(g));
+  Game r = island(); r.invited = true; run(r, {}, 3); CHECK(r.guest > 0 && !together(r));  // the robot is not a friend
+  // the ball goes back and forth; he stays where he is
+  Game p = g; use(p, Tool::Ball); CHECK(p.play == Play::Pass && !p.ball.on);
+  const float x = p.x; const auto first = pic(p); run(p, {}, 1); CHECK(pic(p) != first); run(p, {}, 2); CHECK(p.play == Play::Pass && std::fabs(p.x - x) < 1);
+  run(p, {}, 5); CHECK(p.play == Play::None && p.fetched == alone.fetched + 1);
+  Game solo = alone; use(solo, Tool::Ball); CHECK(solo.ball.on && solo.play == Play::None);  // alone, as before
+  // more than alone, and it counts for the friendship, once a visit
+  Game a = alone, b = g; a.fun = b.fun = a.love = b.love = 80; a.lonely = b.lonely = 50;
+  b.l.friends[0] = 9; b.l.close[0] = 1;
+  use(a, Tool::Ball); use(b, Tool::Ball); run(a, {}, 10); run(b, {}, 10);
+  CHECK(b.fun < a.fun && b.lonely < a.lonely && b.l.close[0] == 2);
+  use(b, Tool::Ball); run(b, {}, 10); CHECK(b.l.close[0] == 2);
+  // he stops, they stop
+  Game s = g; use(s, Tool::Ball); s.guest = 0; run(s, {}, .1f); CHECK(s.play == Play::None);
+  // guitar: a duet, two voices taking turns
+  const Input noon = day(14); Game q = schooled(80, noon); Game own = q; visit(q, false, 9); run(q, noon, 3); go(q, Go::Guitar, noon); CHECK(q.hobby == Hobby::Guitar && q.hobby_t > 0 && q.song == &duet_tune());
+  int low = 0, high = 0; for (int i = 0; i < duet_tune().count; i++) { const int hz = duet_tune().n[i].hz; low += hz && hz < 1000; high += hz >= 1000; }
+  CHECK(low >= 8 && high >= 8);
+  go(own, Go::Guitar, noon); CHECK(own.hobby_t > 0 && own.song != &duet_tune());
+  // your own tune stays yours, and the friend still gets the fun of it
+  Game v = schooled(80, noon); visit(v, false, 9); run(v, noon, 3); v.l.friends[0] = 9; v.l.close[0] = 1; Song mine; CHECK(read_song("mine:d=4,b=60:c,d,e", mine));
+  Input with = noon; with.own = &mine; go(v, Go::Guitar, with); CHECK(v.song == &mine); CHECK(v.l.close[0] == 2);
+  // a blow, and both chase the gust
+  Game w = g; Input blow; blow.blow = true; update(w, blow, .05f); CHECK(w.play == Play::Chase);
+  const float at0 = w.x, f0 = w.guest_x; run(w, {}, 1); CHECK(std::fabs(w.x - at0) > 10 && std::fabs(w.guest_x - f0) > 10); run(w, {}, 5); CHECK(w.play == Play::None);
+  // left to themselves they start a game, once a visit
+  Game o = island(); visit(o, false, 9); bool began = false; for (int k = 0; k < 1100; k++) { update(o, {}, .05f); began |= o.play != Play::None; o.hunger = o.energy = o.fun = o.love = 30; o.lonely = 0; } CHECK(began);
+  // not asleep, not cross, and never at night
+  Game z = g; z.asleep = true; CHECK(!together(z));
+  Game c = g; c.temper = 90; CHECK(!together(c));
+  Game n = island(); n.l.wed = true; n.l.sweet = 9; CHECK(together(n)); run(n, at(23), 60); CHECK(n.asleep && !together(n) && n.play == Play::None);
+}
 int main() {
   claude(); buddy();
   asked(); colleague(); gifs(); folder(); claude_screen();
@@ -3180,6 +3216,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); outing_menu(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); cardputer_keyboard(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep(); asked_for_a_tune();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); outing_menu(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); cardputer_keyboard(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep(); asked_for_a_tune(); together_play();
   puts("all tests passed");
 }

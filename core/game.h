@@ -91,6 +91,7 @@ struct Input {
 struct Apple { float x, y; bool on; bool in = false, thrown = false; float vx = 0, vy = 0; uint8_t kind = 0; };  // kind: which food; in: it lies indoors; thrown: by you, so he goes for it
 struct MadeThing { uint8_t kind = 0, w = 0, h = 0; uint8_t px[24 * 24] = {}; };  // Sprint 15: custom hat/toy/furniture from Maker
 struct CustomPlace { uint32_t seed = 0; uint16_t wall = 0, floor = 0, accent = 0; uint8_t by = 0; char name[25] = {}; };  // Sprint 20: AI place
+enum class Play : uint8_t { None, Pass, Chase };  // games for two that need their own steps
 struct Ball { float x, y, vx, vy, home; bool on, held; };
 // Five numbers, drawn when the egg opens; each makes one part of him and his world his own.
 // They come from his number (Game::id), so nothing more is saved. Without one all is as it was.
@@ -150,6 +151,9 @@ struct Game {
   bool going = false;         // the row on show is the bottom button's
   Go pick = Go::Door, errand = Go::None;  // chosen in it, and what he is on his way to do
   float dance = 0, fade = 0;  // seconds left
+  Play play = Play::None;     // a game with company, not saved
+  float play_t = 0, play_from = 0, play_gap = 0, itch = 0;  // seconds left, where the chase began, how far the other one is, since they last began one
+  bool play_yours = false, shared = false, began = false;  // you started it; counted for this friend; they started one
   float trip = 0, span = 0;   // seconds until he is back from sea, 0 at home; and of the whole trip
   uint8_t way[2] = {0, 1};    // the places he can choose from: top button, bottom button
   uint8_t place = NOWHERE;    // where he is sailing, or was last
@@ -318,6 +322,8 @@ void stir_rng(Game &g, uint32_t entropy);        // mixes pet id + entropy into 
 int season(int month, bool south);               // 0 winter, 1 spring, 2 summer, 3 autumn
 float wind(const Input &in);                     // 0..1
 bool call_home(Game &g);                          // back from a trip early; false: he is not on one
+bool together(const Game &g);                    // a friend or the partner, free to play
+float buddy_x(const Game &g);                    // where that one stands
 int age(const Game &g);                          // 0 small, 1 young, 2 grown
 const char *menu_name(const Game &g);
 void company(Game &g, float less, float love);  // you did something with him: less lonely, closer to you

@@ -4,6 +4,8 @@
 #include "../core/emote.h"
 #include "../core/draw.h"
 #include "../core/game.h"
+#include "../core/life.h"
+#include "../core/song.h"
 #include "../core/feast.h"
 #include "../core/qr.h"
 #include <cstdio>
@@ -496,5 +498,16 @@ int main() {
       std::snprintf(nm, sizeof nm, "place-%02d-a", i); shot(g, day, nm);
       g.activity.action_t = .22f; std::snprintf(nm, sizeof nm, "place-%02d-b", i); shot(g, day, nm);
     }
+  }
+  {  // playing together: a friend, a partner
+    const auto run = [&](Game &q, float s) { for (int i = 0; i < int(s * 20); i++) update(q, day, .05f); };
+    Game f = at(1, 300); visit(f, false, 9); run(f, 3);
+    Game q = f; q.play = Play::Pass; q.play_t = 5.5f; q.play_gap = q.guest_x - q.x; shot(q, day, "together-ball"); q.play_t = 4.3f; shot(q, day, "together-ball-back");
+    q = f; q.toy = 2; q.toy_t = 5; shot(q, day, "together-balloon"); q.toy = 3; shot(q, day, "together-drum");
+    q = f; q.dance = 2.5f; q.front = true; shot(q, day, "together-dance"); q.t += .17f; shot(q, day, "together-dance-2");
+    q = f; q.hobby = Hobby::Guitar; q.song = &duet_tune(); q.hobby_t = song_length(*q.song) - 2.4f; shot(q, day, "together-duet");
+    q = f; q.play = Play::Chase; q.play_t = 4; q.play_from = q.x; q.play_gap = q.guest_x - q.x; run(q, 1.2f); shot(q, day, "together-chase");
+    Game m = at(2, 300); m.l.wed = true; m.l.sweet = 9; run(m, 2); q = m; q.dance = 2.5f; q.front = true; shot(q, day, "together-family-dance");
+    q = m; q.play = Play::Pass; q.play_t = 5.5f; q.play_gap = q.mate_x - q.x; shot(q, day, "together-family-ball");
   }
 }

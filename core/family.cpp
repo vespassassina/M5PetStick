@@ -70,7 +70,8 @@ void household(Canvas &c, const Game &g, int cam, int px, int py, uint16_t shade
   else {
     my = 104;
     if (feasts) mx = px - 28;
-    if (glad) my -= std::abs(int(6 * std::sin(g.t * 9 + 1.5f)));
+    if (glad) my -= std::abs(int(6 * std::sin(g.t * 9 + (g.dance > 0 ? 0 : 1.5f))));
+    if (g.dance > 0) mx += std::lround(6 * std::sin(g.t * 4.5f));
     c.oval(mx, 115, 12, 2, shade);
   }
   mate(c, g, mx, my, g.asleep, g.mate_moving && !bed && !feasts, bed ? 0 : g.mate_dir, g.asleep || glad || std::fmod(g.t, 9.f) < 3 ? Face::Smile : Face::Normal);

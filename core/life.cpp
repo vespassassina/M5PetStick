@@ -210,6 +210,7 @@ void visit(Game &g, bool night, Kin who) {
   g.goal = g.x;
   g.doing = 0;
   g.greet = 2;
+  g.shared = g.began = false;
   say(g, Sound::Hello);
 }
 void company(Game &g, const Input &in, float dt) {
@@ -223,7 +224,7 @@ void company(Game &g, const Input &in, float dt) {
       g.heart = 1.5f;
       say(g, Sound::Gift);
     }
-    if (g.guest < 48 && g.guest > 33 && g.guest_in == g.inside && !on_date(g)) {  // catch me
+    if (g.guest < 48 && g.guest > 33 && g.guest_in == g.inside && !on_date(g) && g.play == Play::None && g.dance <= 0 && g.toy_t <= 0 && g.hobby_t <= 0) {  // catch me
       const float mid = (g.inside ? ROOM : WORLD) / 2.f, way = std::sin(g.guest * .9f);
       g.guest_x = std::clamp(g.guest_x + (way > 0 ? 62 : -62) * dt, mid - (mid - 60), mid + (mid - 60));
     }
@@ -282,6 +283,14 @@ int young(const Game &g) {
   int n = 0;
   for (int i = 0; i < g.l.kids; i++) n += kid_age(g, i) >= 0;
   return n;
+}
+void share(Game &g) {
+  add(g.fun, -15);
+  add(g.love, -10);
+  add(g.lonely, -15);
+  if (g.shared || g.guest <= 0 || g.who == NOBODY) return;
+  g.shared = true;
+  for (int i = 0; i < FRIENDS; i++) if (g.l.friends[i] == g.who) g.l.close[i] += g.l.close[i] < 250;
 }
 void goodbye(Game &g) {  // he left, and will be thought of
   if (g.guest <= 0) return;
@@ -374,6 +383,10 @@ void play(Game &g, Hobby h, const Song *own) {
   g.dir = 1;
   if (h != Hobby::Guitar) return;
   g.song = own && own->count ? own : &free_tune(g.l.hobby[int(h)] % tunes_known(g));
+  if (together(g)) {  // your own tune stays as it is, without the friend's voice
+    if (!(own && own->count)) g.song = &duet_tune();
+    share(g);
+  }
   g.hobby_t = song_length(*g.song) + .5f;
   g.strum = true;
 }

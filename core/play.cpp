@@ -167,7 +167,8 @@ void hobby(Canvas &c, const Game &g, const Input &in, int px, int py, bool n) { 
       if (!song.n[i].hz) continue;
       hits++;
       const float a = (at - from) / 2;  // each note he plays flies off, the high ones further out
-      if (a < 1) note(c, px + 22 + int(10 * std::log2(song.n[i].hz / 400.f) + 4 * std::sin(a * 6 + i)), 92 - int(a * 56), GAY[i % 5]);
+      const int from_x = together(g) && song.n[i].hz >= DUET_HZ ? px + int(buddy_x(g) - g.x) - 22 : px;
+      if (a < 1) note(c, from_x + 22 + int(10 * std::log2(song.n[i].hz / 400.f) + 4 * std::sin(a * 6 + i)), 92 - int(a * 56), GAY[i % 5]);
     }
     c.rect(px + hits % 2 * 3 - 3, py + 7, 4, 3, look(kin(g)).mark);  // down, up
   } else if (g.hobby == Hobby::Stars) {
@@ -189,7 +190,9 @@ void hobby(Canvas &c, const Game &g, const Input &in, int px, int py, bool n) { 
 
 void friend_in(Canvas &c, const Game &g, int x, int side, bool n, uint16_t shade) {  // side: 1 when to his right
   const float gone = std::max({0.f, g.guest - 59, 1 - g.guest});
-  const bool date = on_date(g), chase = !date && g.guest < 48 && g.guest > 33;
+  const bool date = on_date(g), run = g.play == Play::Chase, joins = together(g) && g.dance > 0;
+  const bool busy = g.play != Play::None || g.dance > 0 || g.toy_t > 0 || g.hobby_t > 0;
+  const bool chase = !date && !busy && g.guest < 48 && g.guest > 33;
   if (g.by_ship) {
     const int sx = x + side * 32;
     rocket(c, sx, 112 - int(gone * 130), gone > 0 ? 18 : 0, gone > 0 ? g.who : NOBODY, g.t, Elder);
@@ -199,9 +202,10 @@ void friend_in(Canvas &c, const Game &g, int x, int side, bool n, uint16_t shade
     x -= side * 18;
     if (gone == 0 && !g.inside) rug(c, x - side * 14, n);
   }
-  const bool walks = chase || gone > 0;
-  const int look_to = chase ? (std::sin(g.guest * .9f) > 0 ? 1 : -1) : gone > 0 && g.guest < 1 ? side : -side;
-  const int st = g.by_ship ? int(Elder) : std::max(int(Toddler), stage(g)), y = 104 - (!walks && std::fmod(g.guest, 9.f) < 1.4f ? std::abs(int(5 * std::sin(g.t * 9))) : 0);
+  if (joins) x += std::lround(6 * std::sin(g.t * 4.5f));  // in step with him
+  const bool walks = chase || run || gone > 0;
+  const int look_to = run ? g.dir : chase ? (std::sin(g.guest * .9f) > 0 ? 1 : -1) : gone > 0 && g.guest < 1 ? side : -side;
+  const int st = g.by_ship ? int(Elder) : std::max(int(Toddler), stage(g)), y = 104 - (joins ? std::abs(int(6 * std::sin(g.t * 9))) : !walks && std::fmod(g.guest, 9.f) < 1.4f ? std::abs(int(5 * std::sin(g.t * 9))) : 0);
   c.oval(x, 115, 12, 2, shade);
   creature(c, g.who, x, y, false, walks, std::fmod(g.guest, 7.f) < 2, g.t + 1, look_to, Face::Smile, st);
   dress(c, g.who, x, y - (walks ? int((g.t + 1) * 8) % 2 : 0), st, false);

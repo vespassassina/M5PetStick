@@ -82,6 +82,7 @@ int kid_age(const Game &g, int i);                   // days since it hatched, b
 void gather(Game &g);                                // his family stands round him at once
 void follow(Game &g, float dt);                      // and walks after him
 void family(Game &g, bool quiet); // a wedding, eggs, children
+void share(Game &g);                                 // played together: it does more, and the friend counts it once
 void goodbye(Game &g);                               // the visitor goes; however short, it counts
 void run_errand(Game &g, float dt);
 float star_time(int i);                              // when the plane is where the star is,

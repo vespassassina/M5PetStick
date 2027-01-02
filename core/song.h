@@ -12,3 +12,5 @@ float song_length(const Song &s);               // seconds
 int song_at(const Song &s, float t);            // which note, -1: over
 int song_hz(const Song &s, float t);            // 0: silence
 const Song &free_tune(int i);                   // 0 .. FREE_TUNES - 1, easiest first. All older than copyright
+const Song &duet_tune();                        // our own, for two: high notes are the friend's
+constexpr int DUET_HZ = 1000;                    // from here up the friend sings

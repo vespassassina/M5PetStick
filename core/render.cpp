@@ -1329,8 +1329,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
       }
     } else petting(c, px + sway, py - 26, g.petting);
   }
-  if (g.toy_t > 0) {
-    const int side = g.dir > 0 ? 1 : -1;
+  const auto toys = [&](int px, int py, int side) {
     if (g.toy == 1)
       for (int i = 0; i < 5; i++) {
         const float k = std::fmod(g.t * .4f + i * .2f, 1.f);
@@ -1344,6 +1343,15 @@ void island(Canvas &c, const Game &g, const Input &in) {
         note(c, px + side * (20 + i * 10), 90 - int(k * 40), i ? YELLOW : WHITE);
       }
     }
+  };
+  if (g.toy_t > 0) {
+    toys(px, py, g.dir > 0 ? 1 : -1);
+    if (together(g)) { const int bx = sx(buddy_x(g)); toys(bx, 104, bx > px ? 1 : -1); }  // the same, side by side
+  }
+  if (g.play == Play::Pass) {  // one throw a second, there and back
+    const float n = 6 - g.play_t, k = n - int(n), way = int(n) % 2 ? 1 - k : k;
+    const int to = sx(buddy_x(g)), side = to > px ? 1 : -1;
+    ball(c, px + side * 14 + int((to - px - side * 24) * way), 102 - int(160 * k * (1 - k)));
   }
   if (g.ball.on) ball(c, g.ball.held ? px + g.dir * 14 : sx(g.ball.x), g.ball.held ? py + 4 : int(g.ball.y));
   if (tall)
@@ -1553,7 +1561,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     says(c, g, z > 1 ? at : px, std::lround(48 - 20 * (z - 1)));
   }
   const bool quiet = g.asleep || g.emote_t > 0 || busy || g.eat > 0 || g.refuse > 0 || g.heart > 0 || g.greet > 0 || g.sulk > 0 || g.hug > 0 ||
-                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.lost > 0 || g.aside != Aside::None || g.hobby_t > 0;
+                     g.ball.on || g.found > 0 || g.party > 0 || g.door > 0 || g.dance > 0 || g.casts > 0 || g.haul_t > 0 || g.lost > 0 || g.aside != Aside::None || g.hobby_t > 0 || g.play != Play::None;
   const Want w = want(g);
   const int tx = std::min(px + 16, W - 28);  // the bubble stays in the picture at the island's end
   if (!quiet && in.mail) {

@@ -101,6 +101,11 @@ int song_hz(const Song &s, float t) {
   }
   return 0;
 }
+const Song &duet_tune() {
+  static Song *const s = new Song();
+  if (!s->count) read_song("duet:d=8,o=4,b=112:c,e,g,e,e5,g5,c6,g5,d,f,a,f,f5,a5,d6,a5,e,g,b,g,g5,b5,e6,b5,g,f,e,d,e5,d5,c5,4p,c,c5,e,e5,g,g5,4c,c6", *s);
+  return *s;
+}
 const Song &free_tune(int i) {
   static Song *const all = new Song[FREE_TUNES]();  // on the heap: fixed memory is full
   Song &s = all[i < 0 || i >= FREE_TUNES ? 0 : i];
