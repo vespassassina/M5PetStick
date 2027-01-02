@@ -102,7 +102,19 @@ struct State {
   float t = 0.f;
   float action_t = 0.f;
   uint8_t hits = 0;
+  bool menu = false;  // choosing where to go
+  uint8_t sel = 0;    // a place, or PLACES for the arrow
+  float idle = 0.f;
 };
+
+// The places he can be taken to, in the order they open: four from the start,
+// then one every four outings. The far ones (the last eight) also wait until
+// he is grown. The other kinds happen on their own or from the Hub.
+constexpr int PLACES = 24, NEAR = 16;
+extern const uint8_t PLACE[PLACES];
+bool open(const Game &g, int i);
+int wait(const Game &g, int i);  // outings still to go for it, 0 when only age is missing
+void menu(Game &g);
 
 const Info &info(uint8_t kind);
 uint8_t pick(uint32_t &rng, int hour);  // weighted pick across all 72 activities

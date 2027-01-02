@@ -448,4 +448,16 @@ int main() {
       }
     }
   }
+  {  // the outings: the menu, then every place, at rest and in the middle of A
+    g = home(2, 180); g.scene = Scene::Activity; g.activity = {}; g.activity.menu = true; g.activity.sel = 1;
+    shot(g, day, "outing-menu-new");
+    g.activity.sel = 9; shot(g, day, "outing-menu-locked");
+    g.outings = 200; g.activity.sel = 20; shot(g, day, "outing-menu-all");
+    for (int i = 0; i < activity::PLACES; i++) {
+      char nm[32];
+      g.activity = {}; g.activity.kind = activity::PLACE[i]; g.t = 2.3f + i * .37f;
+      std::snprintf(nm, sizeof nm, "place-%02d-a", i); shot(g, day, nm);
+      g.activity.action_t = .22f; std::snprintf(nm, sizeof nm, "place-%02d-b", i); shot(g, day, nm);
+    }
+  }
 }

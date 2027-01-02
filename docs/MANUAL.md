@@ -115,6 +115,16 @@ It shows only what he can do now: a baby has a few things, a grown one many. At 
 
 While a menu is open, the name of the picked item shows at the bottom of the screen. You can hide it (see Switches).
 
+**Outings** have a menu of their own. C moves one on, B moves five on, A goes there. The arrow goes back, and left alone for 10 seconds it closes. In a place, A does something there, B or C comes home; after 18 seconds he comes home by himself.
+
+| Open | Places |
+|---|---|
+| From the start | Park, aquarium, farmers' market, cinema |
+| One more every 4 outings | Museum, botanical garden, bowling, campfire, hiking, sightseeing, planetarium, pool party, snorkelling, jazz club, snowboarding, balloon |
+| The same, and only when grown | Italy, France, Japan, Spain, Hawaii, Egypt, Greece, Machu Picchu |
+
+A locked place shows a padlock.
+
 | Move | What happens |
 |---|---|
 | Tilt | He slides |
@@ -176,7 +186,7 @@ His body shows how he is kept, and drifts back with time. A baby does not change
 - **Wants**: food, a hand, a toy. The tools at the top of the screen answer them.
 - **Out and about**: fishing, school, parties, trips, space, holidays, visits, rides.
 - **Games**: Catch, Hop, Runner.
-- **Outings**: sport, music, hobbies and far places.
+- **Outings**: 24 places. Town, then Outing (see below).
 - **Caves**: say "cave" and he goes exploring.
 - **Creatures**: walk with the stick. Every 500 steps one may show up: press A. There are twelve.
 - **Shells**: caring, games, lessons, fishing and walking earn them. Spend them in the shop, put things on in the wardrobe.

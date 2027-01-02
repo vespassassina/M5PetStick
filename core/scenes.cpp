@@ -527,6 +527,7 @@ static void cave_draw(Canvas &c, const Game &g) {  // Sprint 19: top-down proced
 }
 
 static void activity_draw(Canvas &c, const Game &g, const Input &in) {  // 24 mundane, common, fun & uncommon activities
+  if (outing(c, g)) return;
   const activity::State &st = g.activity;
   const uint8_t k = st.kind;
   const int anim = int(g.t * 4);

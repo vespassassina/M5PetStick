@@ -2,6 +2,7 @@
 #include "game.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 // Drawing, shared by render.cpp, pet.cpp and scenes.cpp. Colours only through C().
 namespace draw {
 constexpr uint16_t C(uint32_t h) {
@@ -73,6 +74,9 @@ void boat(Canvas &c, int x, int y, int half, int dir, int sailor = 0);  // y is 
 void note(Canvas &c, int x, int y, uint16_t col);
 void fish(Canvas &c, int x, int y, int kind, int dir);
 void keepsake(Canvas &c, Keep k, int x, int y);
+
+// outings.cpp
+bool outing(Canvas &c, const Game &g);  // the menu or a place; false: neither
 
 // scenes.cpp
 void go_icon(Canvas &c, Go what, int x, int y);  // 20x16 round its middle

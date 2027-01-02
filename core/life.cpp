@@ -428,7 +428,7 @@ void run_errand(Game &g, float dt) {
     case Go::Play: arcade::start(g, arcade::Catch); break;
     case Go::Ride: ride::start(g, ride::Skateboard); break;
     case Go::Visit: begin_scene(g, Scene::FriendHouse); break;
-    case Go::Activity: stir_rng(g, g.id ^ uint32_t(g.life)); activity::enter(g, activity::pick(g.rng, 12)); break;
+    case Go::Activity: stir_rng(g, g.id ^ uint32_t(g.life)); activity::menu(g); break;
     default: g.errand = Go::None;
   }
 }

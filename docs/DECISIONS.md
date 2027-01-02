@@ -1,5 +1,9 @@
 # Decisions
 
+- 2027-01-02: Outings are a menu of 24 real places, each drawn, not 72 cards.
+  Four are open at first, one more every 4 outings, the far ones only when he
+  is grown. Chores and desk hobbies stay in his diary only. The count of
+  outings is saved, save version 17; old saves start at none.
 - 2027-01-02: Five seconds of unbroken movement with three hard knocks (over
   2 g) is a pocket, not a person teasing him: the screen goes off and the
   temper those knocks gave him is taken back. It stays dark while shaken, since

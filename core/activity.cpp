@@ -99,6 +99,40 @@ uint8_t pick(uint32_t &rng, int hour) {
   return uint8_t(base + int((rng >> 16) % 18u));
 }
 
+const uint8_t PLACE[PLACES] = {
+    ParkWalk,    Aquarium,      FarmersMarket, Cinema,
+    Museum,      BotanicalGarden, Bowling,     Campfire,    Hiking,      Sightseeing,  Planetarium, PoolParty,
+    Snorkeling,  JazzClub,      Snowboarding,  HotAirBalloon,
+    VisitItaly,  VisitFrance,   VisitJapan,    VisitSpain,  VisitHawaii, VisitEgypt,   VisitGreece, VisitMachuPicchu};
+
+static int needs(int i) { return i < 4 ? 0 : (i - 3) * 4; }
+int wait(const Game &g, int i) { return std::max(0, needs(i) - int(g.outings)); }
+bool open(const Game &g, int i) { return wait(g, i) == 0 && (i < NEAR || stage(g) >= Grown); }
+
+void menu(Game &g) {
+  enter(g, PLACE[0]);
+  g.activity.menu = true;
+}
+
+// C to the next, B down a row (five a row, the arrow is the last), A goes
+static bool choose(Game &g, float dt, bool a, bool b, bool c) {
+  State &st = g.activity;
+  st.idle = (a || b || c) ? 0.f : st.idle + dt;
+  if (b || c) {
+    st.sel = uint8_t((st.sel + (b ? 5 : 1)) % (PLACES + 1));
+    g.sound = Sound::Chat;
+  }
+  if (st.idle >= 10.f || (a && st.sel == PLACES)) {
+    end_scene(g);
+    return false;
+  }
+  if (a && open(g, st.sel)) {
+    enter(g, PLACE[st.sel]);
+    g.sound = Sound::Happy;
+  }
+  return true;
+}
+
 void enter(Game &g, uint8_t kind) {
   g.card = 0;
   g.scene = Scene::Activity;
@@ -109,7 +143,8 @@ void enter(Game &g, uint8_t kind) {
 }
 
 bool update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
-  if (c) {
+  if (g.activity.menu) return choose(g, dt, a, b, c);
+  if (b || c) {
     end_scene(g);
     return false;
   }
@@ -117,13 +152,6 @@ bool update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   st.t += dt;
   st.action_t = std::max(0.f, st.action_t - dt);
 
-  if (b) {
-    st.kind = uint8_t((st.kind + 1) % COUNT);
-    st.t = 0.f;
-    st.action_t = 0.f;
-    st.hits = 0;
-    g.sound = Sound::Chat;
-  }
   if (a) {
     st.action_t = 0.6f;
     st.hits++;
@@ -139,6 +167,7 @@ bool update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
     g.energy = std::clamp(g.energy + float(inf.energy_delta), 0.f, 100.f);
     if (inf.shells > 0) shop::earn(g, in, shop::Pay::Trip);
     g.cheer = 2.f;
+    if (g.outings < UINT16_MAX) g.outings++;
     g.touched = true;
     end_scene(g);
     return false;

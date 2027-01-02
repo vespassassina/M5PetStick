@@ -244,6 +244,7 @@ struct Game {
   place::State walk;              // Sprint 18: walking in Paris, Rome, Pisa
   cave::State cave;               // Sprint 19: daily procedural cave
   activity::State activity;       // 24 mundane, common, fun & uncommon activities
+  uint16_t outings = 0;           // whole ones taken, they open new places
   uint16_t place_finds = 0;       // 3 bits per walkable place (saved in V12)
   uint8_t pisa_visited = 0;       // Pisa visited flag (saved in V12)
   uint8_t sky_was = 255;  // the weather he last saw

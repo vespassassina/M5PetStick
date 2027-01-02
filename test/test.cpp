@@ -341,7 +341,7 @@ static void moods() {  // he needs his human
   g = island(); g.bond = 10; welcome(g, 900, 12); CHECK(g.greet == 0);
   // kept over a restart; older saves start content
   g = island(); g.lonely = 42; g.bond = 17; uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w;
-  CHECK(b[0] == 16 && unpack(b, sizeof b, q, w) && q.lonely == 42 && q.bond == 17);
+  CHECK(b[0] == 17 && unpack(b, sizeof b, q, w) && q.lonely == 42 && q.bond == 17);
   b[0] = 14; q = Game{}; CHECK(unpack(b, sizeof b, q, w) && q.lonely == 0 && q.bond == 60);
 }
 static void switches() {  // bad moods and menu names can be turned off; both on unless told
@@ -418,7 +418,7 @@ static void saving() {  // S2.8
     uint8_t b[SAVE_SIZE]; pack(o, 9, b); CHECK(unpack(b, SAVE_SIZE, q, when) && q.life == 700000 && q.fed == 12 && q.petted == 65535 && q.fetched == 3 && q.kept == 0x55 && q.seen == 2 && q.inside && q.x == SOFA); }
   // broken saves: refused, or brought back in range, never a crash
   Game z; CHECK(!unpack(buf, SAVE_SIZE - 1, z, when) && !unpack(buf, 0, z, when) && !unpack(v1, 15, z, when));
-  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 17; CHECK(!unpack(buf, SAVE_SIZE, z, when));
+  buf[1] = 9; CHECK(!unpack(buf, SAVE_SIZE, z, when)); buf[1] = 1; buf[0] = 18; CHECK(!unpack(buf, SAVE_SIZE, z, when));
   CHECK(z.screen == Screen::Eggs); buf[0] = 14;
   float nan = NAN, big = 1e30f; memcpy(buf + 4, &nan, 4); memcpy(buf + 20, &big, 4);
   CHECK(unpack(buf, SAVE_SIZE, z, when) && z.hunger >= 0 && z.hunger <= 100 && z.x <= WORLD); pic(z);
@@ -829,7 +829,7 @@ static void character() {  // S4.1, S4.2, S4.3
   Game c = island(); c.trips = 0; c.x = c.goal = JETTY; go(c, Go::Boat); run(c, {}, 1); press(c, false); elapse(c, 700, 12); CHECK(c.trips == 1);
   // it survives a restart, whole
   g = island(); g.trait[0] = -100; g.trait[1] = 7; g.trait[2] = 100; g.form = 2; g.cooked = 6; g.caught = 15; g.trips = 300; g.trophies = 9; for (int i = 0; i < 6; i++) g.habit[i] = i * 20;
-  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 16 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
+  uint8_t b[SAVE_SIZE]; pack(g, 3, b); Game q; int64_t w; CHECK(b[0] == 17 && unpack(b, sizeof b, q, w) && q.form == 2 && q.cooked == 6 && q.caught == 15 && q.trips == 300 && q.trophies == 9 && !q.touched);
   CHECK(!memcmp(q.trait, g.trait, 3) && !memcmp(q.habit, g.habit, 6));
   // version 4, the one on the stick
   g.finds = 0x805; g.life = 5000; g.card = 1; pack(g, 3, b); b[0] = 4; q = Game{}; q.rng = 77;
@@ -1636,7 +1636,7 @@ static void family() {  // S9.5, S9.6
 }
 static void save6() {
   Game g = aged(80), r; int64_t w; uint8_t b[SAVE_SIZE]; g.species = 7; g.l.coat = 2; g.l.stars = 12; g.l.friends[1] = 5; g.l.sweet = 8; g.l.kids = 2; g.l.kid[0] = 3; g.l.kid[1] = 4; g.l.kid_day[1] = 15; g.l.hobby[5] = 9; g.l.cities = 0x81; g.l.wed = 14; g.l.year = 2026;
-  pack(g, 7, b); CHECK(b[0] == 16 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
+  pack(g, 7, b); CHECK(b[0] == 17 && unpack(b, sizeof b, r, w) && w == 7 && r.species == 7 && !memcmp(&g.l, &r.l, sizeof(Life)));
   b[0] = 5; CHECK(!unpack(b, sizeof b, r, w) && unpack(b, 80, r, w)); CHECK(r.species == 7 && r.form == 1 && r.l.stage == Grown && !r.l.ship && r.l.coat == 0 && r.touched);
   run(r, {}, 20); CHECK(r.party == 0 && r.life > 13 * 86400);  // no party for what he already is
   g.life = 250 * 86400; pack(g, 7, b); b[0] = 5; CHECK(unpack(b, 80, r, w) && r.l.ship == 1);
@@ -1905,7 +1905,7 @@ static void quirks() {  // S7.5
 }
 static void saving_habits() {  // S7.7
   Game g = island(); g.id = 9; g.habit[1] = 40; g.fond[2] = 60; g.item[0] = 4; g.item[2] = 3; g.praised_day = true;
-  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 16);
+  uint8_t b[SAVE_SIZE]; pack(g, 1000, b); CHECK(b[0] == 17);
   Game h; int64_t when = 0; CHECK(unpack(b, sizeof b, h, when));
   CHECK(h.habit[1] == 40 && h.fond[2] == 60 && h.item[0] == 4 && h.item[2] == 3 && h.praised_day && h.id == 9);
   b[0] = 7; h = Game{}; CHECK(unpack(b, 144, h, when) && h.habit[1] == 40 && h.fond[2] == 0 && h.item[0] == 0);
@@ -2089,7 +2089,7 @@ static void old_saves() {  // PE5
   CHECK(!strcmp(tree::why(*tree::find(q, tree::id::fire)), "from before the tree") && tree::find(q, tree::id::fire)->day() == 21);
   const size_t LEN[] = {16, 40, 48, 64, 80, 136, 144, 160, 440, 776};
   for (int v = 1; v <= 10; v++) { pack(g, 3, b); b[0] = v; Game r; CHECK(unpack(b, LEN[v - 1], r, w)); CHECK(r.screen == Screen::Island && tree::find(r, 0)); }
-  Game again; pack(q, 4, b); CHECK(b[0] == 16 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
+  Game again; pack(q, 4, b); CHECK(b[0] == 17 && unpack(b, sizeof b, again, w) && !memcmp(&again.tree, &q.tree, sizeof q.tree));  // read once
 }
 static void long_trip_plan() {  // TR1: 7-day trip, each day different, no activity twice in a row, meals at mealtimes, asleep at night
   Game g = island(); g.id = 42; g.life = 80 * 86400; g.l.stage = Grown; tree::born(g);
@@ -2539,6 +2539,48 @@ static void written_postcard() {  // S5.6: Brain/Hub written postcard caption re
   const char *empty = R"({"type":"card","text":""})";
   CHECK(!read_hub(empty, strlen(empty), m));
 }
+static void outing_menu() {
+  Input day; day.hour = 14; day.dated = true; day.now = {2027, 1, 2, 14, 0};
+  Input a = day, b = day, c = day; a.a = true; b.b = true; c.c = true;
+  auto tap = [&](Game &g, const Input &in) { update(g, in, 0.05f); update(g, day, 0.05f); };
+  Game g = island();
+  activity::menu(g);
+  CHECK(g.scene == Scene::Activity && g.activity.menu && g.activity.sel == 0);
+  pic(g);
+  tap(g, c); CHECK(g.activity.sel == 1);
+  tap(g, b); CHECK(g.activity.sel == 6);
+  for (int i = 0; i < 4; i++) tap(g, b);
+  CHECK(g.activity.sel == 1);  // round the column
+  // four are open from the start, the rest come one every four outings
+  for (int i = 0; i < activity::PLACES; i++) CHECK(activity::open(g, i) == (i < 4));
+  g.activity.sel = 4; tap(g, a);
+  CHECK(g.scene == Scene::Activity && g.activity.menu);  // locked: he stays
+  g.activity.sel = 1; tap(g, a);
+  CHECK(!g.activity.menu && g.activity.kind == activity::Aquarium && g.activity.hits == 0);
+  CHECK(g.outings == 0);
+  run(g, day, 19);
+  CHECK(g.scene == Scene::None && g.outings == 1);  // only a whole outing counts
+  activity::menu(g); tap(g, a); tap(g, b);
+  CHECK(g.scene == Scene::None && g.outings == 1);
+  g.outings = 3; CHECK(!activity::open(g, 4));
+  g.outings = 4; CHECK(activity::open(g, 4) && !activity::open(g, 5));
+  // far places wait until he is grown
+  g.outings = 500;
+  CHECK(activity::PLACE[16] == activity::VisitItaly);
+  g.life = 0; CHECK(activity::open(g, 15) && !activity::open(g, 16));
+  g.life = 1e7; CHECK(activity::open(g, 16) && activity::open(g, activity::PLACES - 1));
+  // the arrow leaves, and so does being left alone
+  activity::menu(g); g.activity.sel = activity::PLACES; tap(g, a);
+  CHECK(g.scene == Scene::None);
+  activity::menu(g); run(g, day, 11);
+  CHECK(g.scene == Scene::None && g.outings == 500);
+  // kept
+  uint8_t buf[SAVE_SIZE]; pack(g, 1, buf);
+  Game back; int64_t when;
+  CHECK(unpack(buf, SAVE_SIZE, back, when) && back.outings == 500);
+  buf[0] = 16;
+  CHECK(unpack(buf, SAVE_SIZE, back, when) && back.outings == 0);
+}
 static void daily_activities_24() {  // 72 mundane, common, fun & uncommon activities
   CHECK(activity::COUNT == 72);
   uint8_t seen_tier = 0;
@@ -2552,15 +2594,16 @@ static void daily_activities_24() {  // 72 mundane, common, fun & uncommon activ
     CHECK(g.scene == Scene::Activity && g.activity.kind == k);
     pic(g);  // every single activity renders cleanly
   }
-  // A interacts, B switches activity, C exits anytime
-  activity::enter(g, activity::TargetRange);
+  // A interacts, B or C leaves
   Input press_a = day; press_a.a = true;
+  Input press_b = day; press_b.b = true;
+  Input exit_c = day; exit_c.c = true;
+  activity::enter(g, activity::TargetRange);
   update(g, press_a, 0.05f); update(g, day, 0.05f);
   CHECK(g.activity.hits == 1);
-  Input press_b = day; press_b.b = true;
   update(g, press_b, 0.05f); update(g, day, 0.05f);
-  CHECK(g.activity.kind == activity::Casino);
-  Input exit_c = day; exit_c.c = true;
+  CHECK(g.scene == Scene::None);
+  activity::enter(g, activity::TargetRange);
   update(g, exit_c, 0.05f);
   CHECK(g.scene == Scene::None);
   // Level 5 AgentChan Push-to-Talk & Control commands (including StackChan & Home Assistant)
@@ -2767,7 +2810,7 @@ static void sprint29_pokewalker_sky() {
   g.walk_bank = 234; g.wishes = 3;
   uint8_t buf[SAVE_SIZE];
   pack(g, 1700000000, buf);
-  CHECK(buf[0] == 16);
+  CHECK(buf[0] == 17);
   Game loaded; int64_t when = 0;
   CHECK(unpack(buf, SAVE_SIZE, loaded, when));
   CHECK(loaded.critters == g.critters && loaded.walk_bank == 234 && loaded.wishes == 3);
@@ -3079,7 +3122,7 @@ static void body_shape() {  // S6.16: how he is kept shows
   g = aged(1); Game fat = g; fat.weight = 80; CHECK(pic(g) == pic(fat));
   // it is saved; older saves start plain
   g = island(); g.weight = -37; g.fit = 62; uint8_t b[SAVE_SIZE]; pack(g, 1, b); Game r; int64_t w;
-  CHECK(b[0] == 16 && unpack(b, sizeof b, r, w) && r.weight == -37 && r.fit == 62);
+  CHECK(b[0] == 17 && unpack(b, sizeof b, r, w) && r.weight == -37 && r.fit == 62);
   b[0] = 13; CHECK(unpack(b, sizeof b, r, w) && r.weight == 0 && r.fit == 0);
 }
 int main() {
@@ -3093,6 +3136,6 @@ int main() {
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();
-  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); cardputer_keyboard(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep(); asked_for_a_tune();
+  shop_shells(); shop_buy_and_wear(); shop_things_and_gifts(); village_life(); brain_guard(); games_and_wheels(); power_seasons_and_offline(); maker_item(); walk_in_places(); caves_10000(); ai_place(); written_postcard(); daily_activities_24(); outing_menu(); growth_rate_and_rng(); animalese_voice(); sprint28_sensors_comfort(); sprint29_pokewalker_sky(); sprint30_evo_shiny(); sprint31_beam_streetpass_radar(); sprint32_ir_grove(); sprint33_cardputer_adv(); cardputer_keyboard(); sprint35_voice_stream(); sprint36_hub_tunes(); body_shape(); voice_sleep(); asked_for_a_tune();
   puts("all tests passed");
 }
