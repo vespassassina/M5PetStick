@@ -42,7 +42,7 @@ Not confirmed on the device: tilt direction, sound.
 ## Sprint 3: home and adventures
 - S3.1 It goes in the house by itself and the camera follows. Bed, stove, sofa and fire each feed a want. Above 85 it helps itself, down to 45, less than you give.
 - S3.2 Over a simulated day with no input, every want is met at least once and it uses at least three things.
-- S3.1a It sleeps in its bed only. At bedtime it walks home first. A storm sends it home, rain keeps it in.
+- S3.1a It sleeps in its bed only. At bedtime it walks home first. A storm sends it home, rain keeps it in. On holiday too: asleep from 21:00 to 07:00.
 - S3.1b Four homes, by age: 0, 1, 3 and 7 days. The first time it sees the new one, it shows you.
 - S3.1c Eight mementos on the shelf: egg shell; 10 apples; 10 balls fetched; 20 pets; a storm; snow; 7 days; 30 days. Each found once, kept in the save.
 - S3.1d A scarf from day 1, a cap from day 7, a nightcap in bed. It dreams of what it knows.

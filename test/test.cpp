@@ -1922,7 +1922,7 @@ static void long_trip_plan() {  // TR1: 7-day trip, each day different, no activ
       const uint32_t sec = uint32_t(d * 86400 + h * 3600);
       if (sec < 7200 || sec >= 7u * 86400u - 3600u) continue;  // skip transit
       const journey::Moment m = journey::at(g, sec);
-      if (m.hour >= 22 || m.hour < 7) { CHECK(m.kind == journey::Sleep && m.night); nights_ok++; }
+      if (pet_night(m.hour)) { CHECK(m.kind == journey::Sleep && m.night); nights_ok++; }  // on holiday he keeps his home bedtime
       else if (m.hour == 7 || m.hour == 8) { CHECK(m.kind == journey::Breakfast); meals_ok++; }
       else if (m.hour == 12 || m.hour == 13) { CHECK(m.kind == journey::Lunch); meals_ok++; }
       else if (m.hour == 18 || m.hour == 19) { CHECK(m.kind == journey::Dinner); meals_ok++; }

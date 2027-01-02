@@ -1,5 +1,8 @@
 # Decisions
 
+- 2027-01-02: On holiday he keeps his home bedtime, 21:00, not 22:00. The owner
+  liked that he sleeps at night and saw it stop. The trip clock counts whole
+  hours from the start, so a holiday night can still run up to an hour late.
 - 2027-01-01: His website is put together by the Hub from his number and what
   he likes best, not by AI: free, the same every visit, works offline. Art,
   film and song are drawn or written by the Hub; no video or music files, so

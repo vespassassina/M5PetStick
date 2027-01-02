@@ -284,7 +284,7 @@ Moment at(const Game &g, uint32_t elapsed_sec) {
   Moment m;
   m.day = uint8_t(std::min<uint32_t>(MAX_DAYS - 1, clamped / DAY_SEC));
   m.hour = uint8_t(local_hour(t, clamped));
-  m.night = m.hour >= 22 || m.hour < 7;
+  m.night = m.hour >= 21 || m.hour < 7;  // the same bedtime as at home
   m.twist = uint8_t(1 + (mix(t.seed ^ uint32_t(m.day * 2654435761u + 3)) % 7));
   if (clamped < 7200u) {
     m.kind = Transit;
