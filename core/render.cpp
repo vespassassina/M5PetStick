@@ -4,6 +4,7 @@
 #include "draw.h"
 #include "font.h"
 #include "game.h"
+#include "feast.h"
 #include "qr.h"
 #include <algorithm>
 #include <cmath>
@@ -799,6 +800,8 @@ int outdoors(Canvas &c, const Game &g, const Input &in, Light o) {
     }
   c.oval(sx(548), 108, 26, 8, n ? C(0x1a3f6e) : C(0x55bce8));  // pond
   hut(c, g, sx(270), n, blow);
+  const Feasting f = feasting(in.now, in.dated);
+  feast_outside(c, f.which, f.up - (g.carry > 0), sx(270), home_level(g), n, g.t);
   if (g.l.ship) rocket(c, sx(int(SHIP)), 110, 0, g.boards > 0 ? kin(g) : NOBODY, g.t, stage(g), mated(g) ? g.l.sweet : NOBODY);
   for (int i = 0; i < FINDS; i++)
     if (g.finds >> i & 1) find(c, i, sx(FIND_AT[i]), 110);
@@ -826,6 +829,8 @@ void fire(Canvas &c, int x, int y, int size, float t) {
     }
 }
 
+static bool new_years_bang(const Input &in) { return in.dated && in.now.mo == 12 && in.now.d == 31 && in.hour == 20; }
+
 int hearth(int lv) { return lv < 3 ? 226 : 230; }
 
 int indoors(Canvas &c, const Game &g, const Input &in, Light o) {
@@ -850,6 +855,7 @@ int indoors(Canvas &c, const Game &g, const Input &in, Light o) {
   sky(c, g, in, cam, o.n, o.dusk, wx + ww / 2 + 9, 54);
   c.rect(0, wy + wh - 10, W, 10, o.n ? C(0x10305c) : C(0x2a9fd6));
   falling(c, g, in, -99);
+  if (new_years_bang(in)) fireworks(c, wx + 6, wx + ww - 6, wy + 8, wh / 3, g.t);
   c.x0 = c.y0 = 0; c.x1 = W; c.y1 = H;
   c.rect(wx + ww / 2 - 1, wy, 2, wh, lv == 3 ? WHITE : WOOD);
   c.rect(wx - 5, wy + wh + 3, ww + 10, 2, lv == 3 ? WHITE : DARK);
@@ -1479,15 +1485,23 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.rect(gx - 7 + wobble, 104, 15, 3, YELLOW);
     c.oval(gx - 3 + wobble, 98, 3, 2, YELLOW); c.oval(gx + 3 + wobble, 98, 3, 2, YELLOW);
   }
+  if (g.inside) {
+    const Feasting f = feasting(in.now, in.dated);
+    feast_room(c, f.which, f.up - (g.carry > 0), cam, hearth(home_level(g)), home_level(g), g.t);
+  }
+  if (const Feast left = left_by(g, in); left != Feast::None)
+    feast_trace(c, left, g.inside ? sx(hearth(home_level(g))) - 34 : sx(270) + 10);
+  if (const Feast who = visitor(g, in); who != Feast::None && !g.asleep)
+    feast_guest(c, who, px + (px < 120 ? 42 : -42), g.t);
+  if (g.carry > 0) {  // the box of decorations, in front of him
+    const int bx = px + (g.dir > 0 ? 14 : -14);
+    c.rect(bx - 7, 98, 15, 10, C(0xb98a52)); c.rect(bx - 7, 98, 15, 2, C(0x8a5a32)); c.rect(bx - 1, 98, 3, 10, C(0xe8d3a8));
+    c.oval(bx - 3, 96, 2, 2, RED); c.oval(bx + 3, 95, 2, 2, YELLOW);
+  }
   if (!g.inside) {
     const Festival fest = festival(g, in);
     const int fx = sx(330);
-    if (fest == Festival::Christmas) {  // decorated tree
-      c.rect(fx - 2, 102, 5, 10, WOOD);
-      for (int t = 0; t < 3; t++) for (int i = 0; i < 12; i++) c.rect(fx - i, 70 + t * 9 + i, i * 2 + 1, 1, C(0x1f6e3c));
-      c.oval(fx, 68, 3, 3, YELLOW);
-      for (int i = 0; i < 4; i++) c.rect(fx - 6 + i * 4, 82 + (i % 2) * 10, 2, 2, (int(g.t * 3) + i) % 2 ? RED : YELLOW);
-    } else if (fest == Festival::Halloween) {  // glowing pumpkin
+    if (fest == Festival::Halloween) {  // glowing pumpkin
       c.oval(fx, 106, 9, 7, C(0xff7a1a)); c.rect(fx - 1, 97, 3, 3, C(0x2f7a2f));
       c.rect(fx - 4, 103, 2, 2, YELLOW); c.rect(fx + 3, 103, 2, 2, YELLOW); c.rect(fx - 3, 108, 7, 2, YELLOW);
     } else if (fest == Festival::Easter) {  // painted eggs in grass
@@ -1508,6 +1522,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
       balloon(c, fx + 18, 82 + int(3 * std::sin(g.t * 3)));
     }
     falling(c, g, in, at, z);
+    if (new_years_bang(in)) fireworks(c, 12, 228, 22, 36, g.t);
   }
 
   if (g.party > 0)  // something new at home

@@ -1,5 +1,10 @@
 # Decisions
 
+- 2027-01-02: Feasts (winter first). The date alone drives them, so nothing is
+  saved but who has been: year and one bit a feast, in spare bytes, save
+  version 16. Visitors come at 18:00 on the eve, as he sleeps from 21:00; the
+  New Year party moves from 18:00 to 20:00 to meet the fireworks. A missed
+  visit still gives the present in the morning: nothing is lost by being away.
 - 2027-01-02: On holiday he keeps his home bedtime, 21:00, not 22:00. The owner
   liked that he sleeps at night and saw it stop. The trip clock counts whole
   hours from the start, so a holiday night can still run up to an hour late.

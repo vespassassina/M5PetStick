@@ -387,4 +387,36 @@ int main() {
     face = PackFace(); face.px = px; face.w = 96; face.h = 110; face.fg = draw::C(0xffffff); face.dim = draw::C(0x808080); shot(g, in, "buddy-gif");
     g = at(1, 360); g.going = g.sub = true; g.tools = 3; g.pick = Go::Buddy; shot(g, in, "buddy-row");
   }
+  {  // the winter feasts (docs/specs/festivals.md): the house and the room with all up, by day and by night
+    static constexpr int DATE[4][2] = {{12, 5}, {12, 24}, {12, 31}, {1, 5}};
+    static constexpr const char *WHO[4] = {"nicholas", "christmas", "newyear", "befana"};
+    for (int f = 0; f < 4; f++) {
+      Input d = day, k = night;
+      for (Input *in : {&d, &k}) { in->dated = true; in->now.y = f == 3 ? 2027 : 2026; in->now.mo = DATE[f][0]; in->now.d = DATE[f][1]; }
+      const std::string id = std::string("feast-") + WHO[f];
+      for (int l : {1, 3}) {
+        g = home(l, 250); g.inside = false; g.boxed = uint16_t(DATE[f][0] * 100 + DATE[f][1]);
+        shot(g, d, (id + "-out" + std::to_string(l)).c_str());
+        shot(g, k, (id + "-out" + std::to_string(l) + "-night").c_str());
+        g = home(l, 180); shot(g, d, (id + "-room" + std::to_string(l) + "a").c_str());
+        g = home(l, 300); shot(g, d, (id + "-room" + std::to_string(l) + "b").c_str());
+      }
+      if (f != 2) {  // the one who comes on the eve, and what is there the morning after
+        Input e = d, m = d;
+        e.hour = e.now.h = 18;
+        m.hour = m.now.h = 8;
+        m.now.d = f == 0 ? 6 : f == 1 ? 25 : 6;
+        g = home(2, 150); shot(g, e, (id + "-guest-room").c_str());
+        g.inside = false; shot(g, e, (id + "-guest-out").c_str());
+        g = home(2, 160); g.gift_year = uint8_t(m.now.y % 100); g.gifts = 0xffff; shot(g, m, (id + "-trace-room").c_str());
+        g.inside = false; shot(g, m, (id + "-trace-out").c_str());
+      } else {
+        Input e = k;
+        e.hour = e.now.h = 20;
+        g = home(2, 122); shot(g, e, (id + "-bang-room").c_str());
+        g.inside = false; shot(g, e, (id + "-bang-out").c_str());
+      }
+      g = home(2, 300); g.inside = false; g.carry = 5; shot(g, d, (id + "-box").c_str());
+    }
+  }
 }

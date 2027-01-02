@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 #include "game.h"
+#include "feast.h"
 #include "pack.h"
 #include "emote.h"
 #include "brain.h"
@@ -991,6 +992,30 @@ static void pick_go(Game &g, const Input &in) {
   }
   g.tools = 3;
 }
+// Getting ready for a feast: once a day he carries the box to where it goes. True while he is at it.
+static bool boxing(Game &g, const Input &in, bool night, float dt) {
+  if (g.carry <= 0) {
+    const Feasting f = feasting(in.now, in.dated);
+    const uint16_t day = uint16_t(in.now.mo * 100 + in.now.d);
+    if (!f.up || g.boxed == day || night || in.sky == Sky::Storm || g.eat > 0 || g.refuse > 0) return false;
+    g.boxed = day;
+    g.carry = 14;
+    g.goal = g.inside ? DOOR + 40 : HUT + 40;
+  }
+  g.front = false;
+  if (walk(g, g.goal, 28, dt)) g.carry = std::min(g.carry, 2.f);
+  g.carry -= dt;
+  return g.carry > 0;
+}
+
+static void present(Game &g, const Input &in, Feast which, const char *text) {
+  give(g, in.now, which);
+  g.heart = g.shell_pop = 2.f;
+  company(g, 20, 1);
+  emote(g, Emote::Love, text);
+  say(g, Sound::Gift);
+}
+
 static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bool c) {
   const bool night = pet_night(in.hour);
   g.life += dt;
@@ -1083,6 +1108,9 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     step_go(g, in);
   } else if (a && g.going && g.tools > 0) {
     pick_go(g, in);
+  } else if (a && !g.asleep && g.tools == 0 && visitor(g, in) != Feast::None) {
+    present(g, in, visitor(g, in), "a present!");
+    g.touched = true;
   } else if (a && g.wild_critter >= 0 && g.tools == 0) {
     // Sprint 29.1: befriend wild critter into Critter Dex
     g.critters |= uint16_t(1u << g.wild_critter);
@@ -1126,7 +1154,8 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   }
   if (in.shake && g.emote_t <= 0 && !g.asleep) { react(g, Event::Shaken); cross(g, 18, 1); }  // the fourth in a few minutes
   things_move(g, in, dt);
-  if (g.asleep) { g.aside = Aside::None; g.slide = g.emote_t = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = g.toy_t = g.pet_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
+  if (g.asleep) { g.carry = 0; g.aside = Aside::None; g.slide = g.emote_t = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = g.toy_t = g.pet_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
+  if (const Feast f = owed(g, in); f != Feast::None) present(g, in, f, "they came!");
   if (g.door > 0) {
     const float was = g.door;
     g.door = std::max(0.f, was - dt);
@@ -1175,7 +1204,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     g.front = true;
     return;
   }
-  if (in.now.mo == 12 && in.now.d == 31 && in.hour >= 18 && !night && g.l.year != in.now.y && g.party == 0) {
+  if (in.now.mo == 12 && in.now.d == 31 && in.hour >= 20 && !night && g.l.year != in.now.y && g.party == 0) {
     g.l.year = uint16_t(in.now.y);
     feast(g);
   }
@@ -1186,6 +1215,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     if (!after(g)) { g.front = true; return; }
   }
   if (g.emote_t > 0 && g.emote == Emote::Shades && g.eat == 0 && idle(g) && !after(g)) { g.front = true; g.goal = g.x; return; }  // cool takes its time
+  if (boxing(g, in, night, dt)) return;
   if (g.eat == 0 && g.refuse == 0 && !shows(g, dt, night)) act(g, in, dt);
   g.x = std::clamp(g.x, lo(g.inside), hi(g.inside));
 }

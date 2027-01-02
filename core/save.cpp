@@ -54,7 +54,7 @@ Life whole_life(Life l) {  // nothing in it can hurt
 }  // namespace
 
 void pack(const Game &g, int64_t when, uint8_t *out) {
-  V6 s = {{{{15, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
+  V6 s = {{{{16, uint8_t(g.species), g.nap, g.inside, g.hunger, g.energy, g.fun, g.love, g.x, g.grass, uint32_t(g.life), when,
           g.fed, g.fetched, g.petted, g.kept, g.seen},
           g.trip, g.span, g.finds, g.place, {g.way[0], g.way[1]}, g.early, g.card, g.trophies},
           {g.trait[0], g.trait[1], g.trait[2]}, g.form, {}, g.cooked, g.caught, g.trips}, g.l};
@@ -65,6 +65,10 @@ void pack(const Game &g, int64_t when, uint8_t *out) {
   memcpy(v.fond, g.fond, sizeof v.fond);
   memcpy(v.item, g.item, sizeof v.item);
   v.spare[0] = uint8_t(std::lround(g.bond));
+  uint8_t *gift = thirteen.base.spare12;
+  gift[0] = g.gift_year;
+  gift[1] = uint8_t(g.gifts);
+  gift[2] = uint8_t(g.gifts >> 8);
   memcpy(out, &thirteen, sizeof thirteen);
 }
 
@@ -94,7 +98,7 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     V2 s;
     memcpy(&s, in, sizeof s);
     common(s, n, when);
-  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8)) || (in[0] == 9 && len == sizeof(V9)) || (in[0] == 10 && len == sizeof(V10)) || (in[0] == 11 && len == sizeof(V11)) || (in[0] == 12 && len == sizeof(V12)) || (in[0] >= 13 && in[0] <= 15 && len == sizeof(V13))) {
+  } else if ((in[0] == 3 && len == sizeof(V3)) || (in[0] == 4 && len == sizeof(V4)) || (in[0] == 5 && len == sizeof(V5)) || (in[0] == 6 && len == sizeof(V6)) || (in[0] == 7 && len == sizeof(V7)) || (in[0] == 8 && len == sizeof(V8)) || (in[0] == 9 && len == sizeof(V9)) || (in[0] == 10 && len == sizeof(V10)) || (in[0] == 11 && len == sizeof(V11)) || (in[0] == 12 && len == sizeof(V12)) || (in[0] >= 13 && in[0] <= 16 && len == sizeof(V13))) {
     V13 thirteen = {};
     memcpy(&thirteen, in, len);
     const V12 &twelve = thirteen.base;
@@ -130,6 +134,10 @@ bool unpack(const uint8_t *in, size_t len, Game &g, int64_t &when) {
     if (in[0] >= 15) {
       n.lonely = std::min<int>(100, thirteen.spare13[2]);
       n.bond = std::min<int>(100, v.spare[0]);
+    }
+    if (in[0] >= 16) {
+      n.gift_year = twelve.spare12[0] % 100;
+      n.gifts = uint16_t(twelve.spare12[1] | twelve.spare12[2] << 8);
     }
     n.id = v.base.id;
     for (int i = 0; i < HOBBIES; i++) n.fond[i] = std::min<int>(100, v.fond[i]);

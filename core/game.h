@@ -122,6 +122,10 @@ struct Game {
   bool inside = false;        // at home; x then runs along the room
   bool cross = false;         // on his way to the other side of the door
   bool care = false;          // what he does now is because nobody came
+  uint8_t gift_year = 0; uint16_t gifts = 0;  // feast presents had this year, a bit a Feast
+  bool presented = false;     // one was just given, for the diary (not saved)
+  float carry = 0;            // seconds left with the box of decorations
+  uint16_t boxed = 0;         // the day (month*100+day) he last carried it (not saved)
   float door = 0, doing = 0, party = 0, found = 0, talk = 0;  // seconds left
   float chat = 20;            // until he says something
   Want said = Want::None;

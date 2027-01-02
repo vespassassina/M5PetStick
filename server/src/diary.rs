@@ -120,6 +120,9 @@ pub fn write(day: i64, rows: &[&News], pictures: usize) -> Option<Entry> {
     told.extend(quote(rows, "played", "playtime").map(|q| format!("I shouted {q}.")));
     told.extend(times(count("petted"), "I got a cuddle.", "Two cuddles today.", "# cuddles today. I am counting."));
     told.extend(quote(rows, "petted", "a cuddle").map(|q| format!("I said {q}.")));
+    if has("present") {
+        told.push("Somebody left me a present.".into());
+    }
     if has("stuffed") {
         told.push("I ate too much and had to lie down.".into());
     }

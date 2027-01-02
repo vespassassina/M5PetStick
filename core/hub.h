@@ -9,7 +9,7 @@
 // What the stick tells the server, and what it hears back. See docs/specs/server.md.
 // Nothing of this is said before the server says it is a Hub, so AgentChan never hears it.
 
-enum class Tale : uint8_t { Petted, Fed, Played, Stuffed, Refused, Shaken, Woke, Friend, Place, Count };
+enum class Tale : uint8_t { Petted, Fed, Played, Stuffed, Refused, Shaken, Woke, Friend, Place, Present, Count };
 constexpr int TALES = 48;
 constexpr long TALE_EVERY = 5 * 60;  // seconds: the same kind again
 

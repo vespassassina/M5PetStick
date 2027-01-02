@@ -172,11 +172,11 @@ Suggested order: 28, 29, 30, 31, 32, 33.
 
 ## Festivals ([spec](specs/festivals.md))
 
-- [ ] **Sprint 44: winter.** On the stick by 6 January if flashed in time.
-  - [ ] The calendar: which feast, how many things are up
-  - [ ] Decorating, a thing a day, house and room
-  - [ ] The Befana: visit, trace, present once
-  - [ ] Saint Nicholas, Santa, New Year fireworks
+- [x] **Sprint 44: winter** (2027-01-02). On the stick by 6 January if flashed in time.
+  - [x] The calendar: which feast, how many things are up
+  - [x] Decorating, a thing a day, house and room
+  - [x] The Befana: visit, trace, present once
+  - [x] Saint Nicholas, Santa, New Year fireworks
 - [ ] **Sprint 45: Halloween and Easter.** Ghosts, trick or treat, the bunny, the egg hunt.
 - [ ] **Sprint 46: the rest.** Valentine, spring, beach, harvest, birthdays; lighthouse and town street dressed.
 

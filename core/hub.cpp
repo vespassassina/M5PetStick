@@ -10,8 +10,8 @@ namespace {
 const char *const NAMES[SPECIES] = {"Pip", "Ember", "Bubble", "Clover", "Plum", "Pebble", "Buzz", "Mochi"};
 const char *const STAGES[] = {"baby", "toddler", "pupil", "teen", "grown", "elder"};
 static const char *const BUILDS[] = {"plain", "chubby", "slim", "athletic"};  // as `Build`
-const char *const WHAT[int(Tale::Count)] = {"petted", "fed", "played", "stuffed", "refused", "shaken", "woke", "friend", "place"};
-const char *const PLAIN[int(Tale::Count)] = {"a cuddle", "something to eat", "playtime", "too full", "no thanks", "all shaken", "good morning", "a friend came", "home again"};
+const char *const WHAT[int(Tale::Count)] = {"petted", "fed", "played", "stuffed", "refused", "shaken", "woke", "friend", "place", "present"};
+const char *const PLAIN[int(Tale::Count)] = {"a cuddle", "something to eat", "playtime", "too full", "no thanks", "all shaken", "good morning", "a friend came", "home again", "a present"};
 const char *const WILDS[] = {"reef", "volcano", "jungle", "ice"};
 const char *const TOWNS[CITIES] = {"paris", "rome", "newyork", "london", "tokyo", "cairo", "rio", "sydney"};
 
@@ -89,6 +89,8 @@ bool diary_watch(Diary &d, Tells &t, Game &g, uint32_t now) {
   for (const auto &f : FROM) if (f.yes) grew |= note(d, t, f.k, now, g.says);
 
   const bool away = g.trip > 0, company = g.guest > 0, on_j = journey::active(g);
+  if (g.presented) grew |= note(d, t, Tale::Present, now, nullptr);  // even just after a start
+  g.presented = false;
   if (t.seen) {
     char line[SAYS + 1];
     if (t.asleep && !g.asleep) grew |= note(d, t, Tale::Woke, now, nullptr);
