@@ -1163,7 +1163,14 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
     } else use(g, in);
     g.tools = 3;
   }
-  if (in.shake && g.emote_t <= 0 && !g.asleep) { react(g, Event::Shaken); cross(g, 18, 1); }  // the fourth in a few minutes
+  if ((g.jolt_t = std::max(0.f, g.jolt_t - dt)) == 0) g.jolts = 0;
+  if (in.pocket) {  // it was a pocket: nothing held against you
+    if (g.jolts) cross(g, -18.f * g.jolts, -g.jolts), g.emote_t = 0, g.jolts = 0;
+  } else if (in.shake && g.emote_t <= 0 && !g.asleep) {  // the fourth in a few minutes
+    react(g, Event::Shaken);
+    cross(g, 18, 1);
+    if (g.moods) g.jolts++, g.jolt_t = 60;
+  }
   things_move(g, in, dt);
   if (g.asleep) { g.carry = 0; g.aside = Aside::None; g.slide = g.emote_t = 0; g.goal = g.x; g.doing = g.talk = g.party = g.dance = g.hobby_t = g.toy_t = g.pet_t = 0; g.feast = false; g.errand = Go::None; pack_up(g); return; }
   if (const Feast f = owed(g, in); f != Feast::None) present(g, in, f, "they came!");

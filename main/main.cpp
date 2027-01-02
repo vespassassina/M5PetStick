@@ -522,6 +522,7 @@ extern "C" void app_main() {
   int64_t touch = last - 60000000;  // nobody yet: it starts quiet
   Lean leaning;
   Steps walk;
+  Pocket carried;
   TickType_t tick = xTaskGetTickCount();
 
   for (;;) {
@@ -583,6 +584,7 @@ extern "C" void app_main() {
     const bool c = pressed(PIN_C);
     float a[3];
     in.shake = false;
+    in.pocket = false;
     in.clap = false;
     in.blow = false;
     in.beat_bpm = 0;
@@ -647,6 +649,7 @@ extern "C" void app_main() {
       // Landscape: the board's Y axis runs left-right, + when the left side is up.
       in.tilt = lean(leaning, a[1], dt, moved);
       in.steps = steps(walk, a[0], a[1], a[2], dt);
+      in.pocket = pocketed(carried, a[0], a[1], a[2], dt);
     }
     if (in.a || in.b || c || in.shake || moved) {
       touch = now;
@@ -686,6 +689,7 @@ extern "C" void app_main() {
     in.dock = pwr_now.dock;
     bool off = !on_usb && (now - active > int64_t(pwr_now.sleep_sec) * SEC);
     if (in.face_down) { hush(); off = true; }  // Sprint 28.1: instant mute + screen off when face-down
+    if (in.pocket && !(in.a || in.b || c)) off = true;  // in a pocket: dark until it lies still and is picked up
     in.c = false;
     if (swallow) {  // the press that woke it does nothing else
       swallow = in.a || in.b || c;
@@ -770,6 +774,7 @@ extern "C" void app_main() {
       dark = true;
       dark_since = rtc_read();
       rest = Rest();
+      carried = Pocket();
       was_c = false;
       continue;
     }

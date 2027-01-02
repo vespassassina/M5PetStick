@@ -119,6 +119,7 @@ While a menu is open, the name of the picked item shows at the bottom of the scr
 |---|---|
 | Tilt | He slides |
 | Shake | He gets dizzy. Again and again, and he is cross |
+| Shaken on and on, as in a pocket | The screen goes off and he holds nothing against you |
 | Turn it face down | Quiet, screen off |
 | Flick, when fishing | Casts and pulls |
 | Clap, blow, play music | He answers |

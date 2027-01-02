@@ -12,6 +12,20 @@ bool picked_up(Rest &r, float x, float y, float z) {
   return up;
 }
 
+bool pocketed(Pocket &p, float x, float y, float z, float dt) {
+  const float moved = std::max({std::fabs(x - p.x), std::fabs(y - p.y), std::fabs(z - p.z)});
+  const bool hard = x * x + y * y + z * z > 4;  // over 2 g, as a shake is
+  p.calm = moved > .15f ? 0 : p.calm + dt;
+  if (p.calm > 1.5f) p.busy = 0, p.knocks = 0;
+  else p.busy += dt;
+  if (hard && !p.hard && p.knocks < 3) p.knocks++;
+  p.hard = hard;
+  p.x = x;
+  p.y = y;
+  p.z = z;
+  return p.busy >= 5 && p.knocks >= 3;
+}
+
 int battery_percent(int mv) {  // a small lithium cell, resting
   static const int V[] = {3300, 3600, 3680, 3730, 3800, 3870, 3950, 4050, 4150}, P[] = {0, 10, 20, 30, 50, 60, 75, 88, 100};
   if (mv <= V[0]) return 0;

@@ -314,6 +314,24 @@ static void moods() {  // he needs his human
   g = island(); Input shake; shake.shake = true;
   for (int k = 0; k < 3; k++) { run(g, shake, .1f); run(g, {}, 4); CHECK(feeling(g) != Feeling::Angry); }
   run(g, shake, .1f); CHECK(feeling(g) == Feeling::Angry && g.bond < 60);
+  // in a pocket it shakes on and on: he sleeps and holds nothing against you
+  { Pocket p; bool in = false;
+    for (int k = 0; k < 40; k++) in |= pocketed(p, k % 2 ? 2.2f : 0, 0, 1, .05f);
+    CHECK(!in);  // two seconds: you shaking him
+    for (int k = 0; k < 120; k++) in |= pocketed(p, k % 2 ? 2.2f : 0, 0, 1, .05f);
+    CHECK(in);
+    for (int k = 0; k < 40; k++) in = pocketed(p, 0, 0, 1, .05f);
+    CHECK(!in);
+    Pocket w; in = false;
+    for (int k = 0; k < 400; k++) in |= pocketed(w, k % 2 ? .4f : 0, 0, 1, .05f);
+    CHECK(!in);  // walking, no hard knocks
+  }
+  { Game g = island();
+  for (int k = 0; k < 4; k++) { run(g, shake, .1f); run(g, {}, 4); }
+  CHECK(feeling(g) == Feeling::Angry);
+  Input bag = shake; bag.pocket = true;
+  run(g, bag, .1f); CHECK(feeling(g) != Feeling::Angry && g.temper == 0 && g.bond == 60 && g.emote_t == 0);
+  }
   run(g, {}, 4); use(g, Tool::Ball); CHECK(!g.ball.on && g.refuse > 0); run(g, {}, 3); use(g, Tool::Hand); CHECK(feeling(g) != Feeling::Angry);
   g = island(); g.temper = 70; run(g, {}, 20 * 60); CHECK(feeling(g) != Feeling::Angry);  // or time
   // tired: a pat tucks him in

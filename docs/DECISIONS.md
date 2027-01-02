@@ -1,5 +1,10 @@
 # Decisions
 
+- 2027-01-02: Five seconds of unbroken movement with three hard knocks (over
+  2 g) is a pocket, not a person teasing him: the screen goes off and the
+  temper those knocks gave him is taken back. It stays dark while shaken, since
+  only a pick-up after lying still wakes it. Shaking him on purpose for that
+  long also puts him away.
 - 2027-01-02: Halloween and Easter come from the same calendar as the winter
   feasts; Easter is computed, not a fixed week. Ghosts knock on the 31st
   itself, the bunny comes on Easter morning. The eggs found are five bits next

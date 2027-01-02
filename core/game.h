@@ -56,6 +56,7 @@ struct Outside {                // the weather and the time where he is
 struct Input {
   bool a = false, b = false, c = false;  // held; c is the bottom button
   bool shake = false;
+  bool pocket = false;  // shaken on and on: he is carried, not teased
   bool clap = false, blow = false;       // mic reactions (StickC Plus2 / Stick S3)
   float tilt = 0;             // -1..1, positive = right side down
   int hour = 12;              // local
@@ -210,7 +211,9 @@ struct Game {
   int8_t decision = 0;      // for the device to send: 1 yes, -1 no
   float tap = -1;           // A is down: a short one listens
   float listen = 0;         // seconds of listening left
-  float dizzy = 0, smitten = 0, hooray = 0;  // on Screen::Buddy: shaken, a quick yes, 50K more tokens
+  float dizzy = 0, smitten = 0, hooray = 0;
+  float jolt_t = 0;  // how long the shakes below can still be taken back
+  int jolts = 0;     // shakes that made him cross  // on Screen::Buddy: shaken, a quick yes, 50K more tokens
   long long milestone = -1;  // the 50Ks counted, -1: none yet
   Screen from = Screen::Island;  // where Screen::Ask goes back to
   uint32_t rng = 12345;
