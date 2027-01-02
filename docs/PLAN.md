@@ -170,6 +170,16 @@ Suggested order: 28, 29, 30, 31, 32, 33.
   - [x] Layouts, themes, art, film, song, redecorate button
   - [x] Deploy to the Hub (2027-01-01)
 
+## Festivals ([spec](specs/festivals.md))
+
+- [ ] **Sprint 44: winter.** On the stick by 6 January if flashed in time.
+  - [ ] The calendar: which feast, how many things are up
+  - [ ] Decorating, a thing a day, house and room
+  - [ ] The Befana: visit, trace, present once
+  - [ ] Saint Nicholas, Santa, New Year fireworks
+- [ ] **Sprint 45: Halloween and Easter.** Ghosts, trick or treat, the bunny, the egg hunt.
+- [ ] **Sprint 46: the rest.** Valentine, spring, beach, harvest, birthdays; lighthouse and town street dressed.
+
 ## Later
 
 
