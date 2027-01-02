@@ -1260,7 +1260,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
     c.oy = 112;
   }
   const uint16_t shade = !g.inside ? blade : dark ? C(0x3a2716) : C(0x7a4c25);
-  if (g.guest > 0 && g.guest_in == g.inside) {
+  if (g.guest > 0 && g.guest_in == g.inside && !(g.party > 0 && g.feast && g.who != NOBODY)) {  // at a party they stand with the guests
     const int away = std::lround(110 * std::max({0.f, g.guest - 59, 1 - g.guest}));  // slides in, slides out
     const int side = g.guest_x > g.x ? 1 : -1;
     if (g.who != NOBODY) friend_in(c, g, sx(g.guest_x), side, o.n, shade);
@@ -1269,9 +1269,10 @@ void island(Canvas &c, const Game &g, const Input &in) {
   const bool feasts = g.party > 0 && g.feast;
   if (feasts) party(c, g, in, px, o.n, shade);
   if (g.boards > 0) return;  // he sits in the ship
-  const int mid = px;
+  const int step = party_step(g), mid = px + step;
+  px += step;
   if (bed && mated(g)) px -= 11;
-  household(c, g, cam, mid, py, shade);
+  household(c, g, cam - step, mid, py, shade);
   const bool aware = !fishes && g.aside != Aside::None && !g.asleep, slips = std::fabs(g.slide) > 4 && !g.asleep;
   Show show = fishes ? fight(g) : aware ? aside(g) : Show{};
   if (slips) { show = {}; show.dir = g.dir; show.face = Face::Wow; show.moving = true; }
@@ -1285,7 +1286,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if ((g.greet > 0 || g.hug > 0 || g.party > 0 || g.dance > 0 || g.cheer > 0) && !g.asleep) py -= std::abs(int(6 * std::sin(g.t * 9)));  // hops
   const int looks = fishes || aware || slips ? show.dir : g.front || glance || cheese ? 0 : g.dir;
   const bool cool = g.emote_t > 0 && g.emote == Emote::Shades && looks == 0 && !g.asleep;
-  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0, g.t, looks, face == Face::Normal ? show.face : face, me(g));
+  creature(c, kin(g), px, py, g.asleep || sunk, g.moving || show.moving, g.eat > 0 || g.talk > 0 || party_turn(g) == Turn::Song, g.t, looks, face == Face::Normal ? show.face : face, me(g));
   if (g.stuffed > 0 && !g.asleep) {  // a belly like a drum
     const Look l = look(kin(g));
     const int in = std::lround(std::sin(g.t * 2.5f));

@@ -1305,7 +1305,10 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   if (g.party > 0) {
     g.party = std::max(0.f, g.party - dt);
     if (g.feast && g.party == 0) feast_over(g);
-    else if (g.feast && std::fmod(g.party, 5.f) < dt) say(g, Sound::Dance);
+    else if (g.feast && std::fmod(g.party, 5.f) < dt) {
+      const Turn turn = party_turn(g);
+      say(g, turn == Turn::Song ? Sound::Sing : turn == Turn::Ball ? Sound::Yip : Sound::Dance);
+    }
     if (!after(g)) { g.front = true; return; }
   }
   if (g.emote_t > 0 && g.emote == Emote::Shades && g.eat == 0 && idle(g) && !after(g)) { g.front = true; g.goal = g.x; return; }  // cool takes its time

@@ -185,7 +185,7 @@ Suggested order: 28, 29, 30, 31, 32, 33.
 
 - [x] **Sprint 47: two can play.** Ball, toys, dancing and singing with a friend or family.
 - [x] **Sprint 48: coming along.** The friend goes out with him: places, kite, fishing, stars, painting.
-- [ ] **Sprint 49: parties.** Up to three guests, a line dance, a song all together, the ball goes round.
+- [x] **Sprint 49: parties.** Up to three guests, a line dance, a song all together, the ball goes round.
 
 ## Later
 

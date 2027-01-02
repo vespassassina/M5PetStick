@@ -78,6 +78,11 @@ bool in_town(const Game &g);                         // he is there: time for a 
 bool mated(const Game &g);
 bool on_date(const Game &g);                         // the one he loves is here
 int young(const Game &g);                            // children, eggs not counted
+constexpr int GUESTS = 3;
+int party_guests(const Game &g, Kin out[GUESTS]);          // the closest friends, how many come
+enum class Turn : uint8_t { Dance, Song, Ball };     // what a party does, in this order
+Turn party_turn(const Game &g);                      // with no company it stays Dance
+int party_step(const Game &g);                       // the line dance: how far all of them step aside
 int kid_age(const Game &g, int i);                   // days since it hatched, below 0: an egg
 void gather(Game &g);                                // his family stands round him at once
 void follow(Game &g, float dt);                      // and walks after him

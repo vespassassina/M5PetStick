@@ -270,17 +270,36 @@ void party(Canvas &c, const Game &g, const Input &in, int px, bool n, uint16_t s
     line(c, x + sway, y + 8, px + (i < 3 ? -74 : 74), 112, 1, WHITE);
     balloon(c, x + sway, y, GAY[i % 5]);
   }
-  static constexpr int ALONE[FRIENDS] = {-32, 58, -58, 86}, WED[FRIENDS] = {-62, 58, -88, 86};
-  const int *AT = mated(g) ? WED : ALONE;
+  static constexpr int ALONE[GUESTS] = {-32, 58, -58}, WED[GUESTS] = {-62, 58, -88};
+  const int *AT = mated(g) ? WED : ALONE, step = party_step(g);
+  const Turn turn = party_turn(g);
   if (g.wedding) wedding(c, px - 14, n);
-  for (int i = 0; i < FRIENDS; i++) {
-    const Kin k = g.l.friends[i];
-    if (k == NOBODY) continue;
-    const int x = px + AT[i], y = 103 - std::abs(int(7 * std::sin(g.t * 7 + i * 1.3f))), st = std::max(int(Toddler), stage(g));
+  Kin who[GUESTS];
+  const int many = party_guests(g, who);
+  for (int i = 0; i < many; i++) {
+    const int x = px + AT[i] + step, y = 103 - std::abs(int(7 * std::sin(g.t * 7 + (turn == Turn::Dance ? 0 : i * 1.3f)))), st = std::max(int(Toddler), stage(g));
+    const int look = turn == Turn::Dance ? (step > 0 ? 1 : -1) : AT[i] < 0 ? 1 : -1;  // in line, then to the middle
     c.oval(x, 115, 11, 2, shade);
-    creature(c, k, x, y, false, false, false, g.t + i, int(g.t * 2 + i) % 2 ? 1 : -1, Face::Smile, st);
+    creature(c, who[i], x, y, false, turn == Turn::Dance, turn == Turn::Song, g.t + (turn == Turn::Dance ? 0 : i), look, Face::Smile, st);
     c.rect(x - 1, y - 21, 3, 3, WHITE);  // a paper hat
     for (int j = 0; j < 8; j++) c.rect(x - j / 2, y - 18 + j, j / 2 * 2 + 1, 1, GAY[(i + j / 3) % 5]);
+  }
+  // the spots of those who sing and catch: him, the friends, the one he loves
+  int at[GUESTS + 2] = {px}, spots = 1;
+  for (int i = 0; i < many; i++) at[spots++] = px + AT[i];
+  if (mated(g)) at[spots++] = px - 28;
+  if (turn == Turn::Song)
+    for (int i = 0; i < spots; i++) {
+      const float k = std::fmod(g.t * .6f + i * .23f, 1.f);
+      note(c, at[i] + 6 + int(4 * std::sin(k * 6 + i)), 74 - int(k * 22), GAY[i % 5]);
+    }
+  if (turn == Turn::Ball) {  // from one to the next, and back
+    std::sort(at, at + spots);
+    const float n2 = (7 - g.party) / .7f, k = n2 - int(n2);
+    const int round = 2 * (spots - 1), a = int(n2) % round, b = (a + 1) % round;
+    auto spot = [&](int j) { return at[j < spots ? j : round - j]; };
+    const int bx = spot(a) + int((spot(b) - spot(a)) * k), by = 78 - int(30 * std::sin(k * 3.1416f));
+    c.oval(bx, by, 6, 6, WHITE); c.oval(bx, by - 2, 5, 3, GAY[0]); c.rect(bx - 2, by + 2, 5, 2, C(0x55c4e8));
   }
   const int cx = px + 31;  // the cake
   c.rect(cx - 13, 108, 27, 2, WHITE); c.rect(cx - 1, 110, 3, 6, WHITE);

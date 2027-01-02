@@ -3204,6 +3204,30 @@ static void together_play() {  // docs/specs/parties.md T1..T4
   Game c = g; c.temper = 90; CHECK(!together(c));
   Game n = island(); n.l.wed = true; n.l.sweet = 9; CHECK(together(n)); run(n, at(23), 60); CHECK(n.asleep && !together(n) && n.play == Play::None);
 }
+static void groups() {  // sprint 49: parties
+  const Input i = day(14);
+  Game g = schooled(80, i); const Kin F[] = {9, 14, 19, 24}; for (int a = 0; a < 4; a++) { g.l.friends[a] = F[a]; g.l.close[a] = uint8_t(a == 1 ? 1 : 2 + a); }
+  Kin who[GUESTS] = {}; CHECK(party_guests(g, who) == 3 && who[0] == 24 && who[1] == 19 && who[2] == 9);  // the closest three
+  Game lone = schooled(80, i); CHECK(party_guests(lone, who) == 0);
+  go(g, Go::Party, i); CHECK(g.feast);
+  Game v = g; v.guest = 40; v.who = 14; v.guest_in = v.inside; CHECK(party_guests(v, who) == 3 && who[0] == 14);  // one already here is a guest
+  Game moved = v; moved.guest_x += 40; CHECK(pic(v) == pic(moved));  // and is there once, in the line
+  Game three = g; three.l.friends[1] = NOBODY; CHECK(pic(g) == pic(three));  // the fourth stays home
+  // a line dance, then a song, then the ball goes round
+  Game p = g; int turns[3] = {}; bool sang = false, threw = false, stepped = false; Turn last = Turn::Dance; bool order = true;
+  for (int k = 0; k < 600 && p.party > 0; k++) {
+    update(p, i, .05f); if (p.party <= 0) break;
+    const Turn now = party_turn(p); turns[int(now)]++; order &= now >= last; last = now;
+    sang |= now == Turn::Song && p.sound == Sound::Sing; threw |= now == Turn::Ball && p.sound == Sound::Yip; stepped |= party_step(p) != 0;
+    CHECK(now == Turn::Dance || party_step(p) == 0);
+    p.sound = Sound::None;
+  }
+  CHECK(order && turns[0] > 60 && turns[1] > 60 && turns[2] > 60 && sang && threw && stepped);
+  // with no company nothing changes
+  Game n = lone; go(n, Go::Party, i); for (int k = 0; k < 300; k++) { update(n, i, .05f); CHECK(party_turn(n) == Turn::Dance && party_step(n) == 0); }
+  // the family is company too
+  Game f = lone; f.l.wed = true; f.l.sweet = 9; go(f, Go::Party, i); run(f, i, 10); CHECK(party_turn(f) == Turn::Song);
+}
 static void coming_along() {  // sprint 48: the friend goes out with him
   const Input noon = day(14);
   Game g = schooled(80, noon); visit(g, false, 9); run(g, noon, 3); g.l.friends[0] = 9; g.l.close[0] = 1;
@@ -3233,7 +3257,7 @@ int main() {
   other_seasons(); egg_hunt(); eggs(); sleep(); walks(); drives(); food(); fetching(); stuffed(); emotes(); petting(); tools(); menu_names(); moods(); switches(); greeting(); saving(); sensing(); clocks(); noticing(); polaroid(); camera();
   forms(); form_brain(); supply(); weather(); portal(); codes(); setup(); home(); growing(); mementos(); talking(); corners(); bottom(); sea(); fish(); character(); nature();
   Game g = island(); auto a = pic(g); g.species = 1; CHECK(a != pic(g));
-  stages(); school(); ship(); company(); parties(); coming_along(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
+  stages(); school(); ship(); company(); parties(); coming_along(); groups(); songs(); happy_tunes(); tune_box(); hobbies(); flying(); trips(); love(); family(); family_rules(); cut_short(); graduates(); family_seen(); looks(); scenery(); save6();
   hub(); pet_ids(); outdoors_hud(); menus(); tastes(); learning(); quirks(); saving_habits();
   five_numbers(); born_different(); shaped_by_you(); fussy(); says_why(); grows_deep(); full_tree(); tree_travels(); garden_tree(); old_saves();
   long_trip_plan(); long_trip_offline(); long_trip_call_home(); long_trip_personality(); long_trip_clock_and_photos();

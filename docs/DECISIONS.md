@@ -1,5 +1,8 @@
 # Decisions
 
+- 2027-01-02: A party has three guests at most, the closest friends, and one
+  who is visiting is among them. The family joins on top and does not take a
+  place. With company it runs in three turns: line dance, song, ball.
 - 2027-01-02: A friend who is there comes on the outing and shares kite,
   fishing, stars and painting. It is decided when the outing starts and is not
   saved. Painting is indoors, so a friend outside comes in for it and goes out

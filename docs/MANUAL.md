@@ -190,6 +190,8 @@ His body shows how he is kept, and drifts back with time. A baby does not change
   toys are shared, they dance, and on the guitar he plays while the friend sings.
   Blow and both chase the gust. Now and then they start a game themselves.
   They come on outings too, and fly kites, fish, stargaze and paint beside him.
+- **Parties**: up to three friends come, the closest ones, and the family. They
+  dance in a line, sing together, then pass a ball round.
 - **Outings**: 24 places. Town, then Outing (see below).
 - **Caves**: say "cave" and he goes exploring.
 - **Creatures**: walk with the stick. Every 500 steps one may show up: press A. There are twelve.

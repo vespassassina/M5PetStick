@@ -270,6 +270,29 @@ void feast_over(Game &g) {
   g.touched = true;
 }
 
+int party_guests(const Game &g, Kin out[GUESTS]) {
+  int n = 0; bool taken[FRIENDS] = {};
+  for (int i = 0; i < FRIENDS; i++)  // one who is visiting is there already
+    if (g.guest > 0 && g.who != NOBODY && g.l.friends[i] == g.who && !n) { taken[i] = true; out[n++] = g.who; }
+  while (n < GUESTS) {
+    int best = -1;
+    for (int i = 0; i < FRIENDS; i++)
+      if (!taken[i] && g.l.friends[i] != NOBODY && (best < 0 || g.l.close[i] > g.l.close[best])) best = i;
+    if (best < 0) break;
+    taken[best] = true; out[n++] = g.l.friends[best];
+  }
+  return n;
+}
+static bool company(const Game &g) {
+  Kin who[GUESTS];
+  return g.feast && g.party > 0 && (mated(g) || party_guests(g, who) > 0);
+}
+Turn party_turn(const Game &g) {
+  if (!company(g)) return Turn::Dance;
+  return g.party > 13 ? Turn::Dance : g.party > 7 ? Turn::Song : Turn::Ball;
+}
+int party_step(const Game &g) { return company(g) && party_turn(g) == Turn::Dance ? int(std::lround(8 * std::sin(g.t * 3))) : 0; }
+
 static void big_day(Game &g, Moment m) {  // a party with a reason: that is what is told
   feast(g);
   g.moments &= uint16_t(~(1 << int(Moment::Party)));
