@@ -177,7 +177,7 @@ Suggested order: 28, 29, 30, 31, 32, 33.
   - [x] Decorating, a thing a day, house and room
   - [x] The Befana: visit, trace, present once
   - [x] Saint Nicholas, Santa, New Year fireworks
-- [ ] **Sprint 45: Halloween and Easter.** Ghosts, trick or treat, the bunny, the egg hunt.
+- [x] **Sprint 45: Halloween and Easter.** Ghosts, trick or treat, the bunny, the egg hunt.
 - [ ] **Sprint 46: the rest.** Valentine, spring, beach, harvest, birthdays; lighthouse and town street dressed.
 
 ## Later

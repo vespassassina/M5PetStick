@@ -4,6 +4,7 @@
 #include "../core/emote.h"
 #include "../core/draw.h"
 #include "../core/game.h"
+#include "../core/feast.h"
 #include "../core/qr.h"
 #include <cstdio>
 #include <string>
@@ -417,6 +418,34 @@ int main() {
         g.inside = false; shot(g, e, (id + "-bang-out").c_str());
       }
       g = home(2, 300); g.inside = false; g.carry = 5; shot(g, d, (id + "-box").c_str());
+    }
+  }
+  {  // Halloween and Easter, and the eggs on the island
+    static constexpr const char *WHO[2] = {"halloween", "easter"};
+    for (int f = 0; f < 2; f++) {
+      Input d = day, k = night;
+      for (Input *in : {&d, &k}) { in->dated = true; in->now.y = 2027; in->now.mo = f ? 3 : 10; in->now.d = f ? 27 : 30; }
+      const std::string id = std::string("feast-") + WHO[f];
+      for (int l : {1, 3}) {
+        g = home(l, 250); g.inside = false; g.boxed = uint16_t(d.now.mo * 100 + d.now.d);
+        shot(g, d, (id + "-out" + std::to_string(l)).c_str());
+        shot(g, k, (id + "-out" + std::to_string(l) + "-night").c_str());
+        g = home(l, 180); shot(g, d, (id + "-room" + std::to_string(l) + "a").c_str());
+        g = home(l, 300); shot(g, d, (id + "-room" + std::to_string(l) + "b").c_str());
+      }
+      Input e = d, m = d;
+      e.now.d = f ? 28 : 31;
+      e.hour = e.now.h = f ? 9 : 18;
+      m.now.mo = f ? 3 : 11; m.now.d = f ? 28 : 1;
+      m.hour = m.now.h = f ? 13 : 8;
+      g = home(2, 150); shot(g, e, (id + "-guest-room").c_str());
+      g.inside = false; shot(g, e, (id + "-guest-out").c_str());
+      g = home(2, 160); g.gift_year = uint8_t(m.now.y % 100); g.gifts = 0xffff; shot(g, m, (id + "-trace-room").c_str());
+      g.inside = false; shot(g, m, (id + "-trace-out").c_str());
+      if (f) for (int egg = 0; egg < EGGS; egg += 2) {
+        g = home(2, int(egg_at(egg)) + 25); g.inside = false;
+        shot(g, e, (id + "-hunt" + std::to_string(egg)).c_str());
+      }
     }
   }
 }

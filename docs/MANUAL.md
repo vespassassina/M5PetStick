@@ -193,12 +193,15 @@ He gets ready for them, one thing a day, indoors and out. It needs the date: set
 
 | Day | Who comes |
 |---|---|
+| Easter Sunday | The Easter bunny, in the morning until noon |
+| 31 October | Little ghosts: trick or treat |
 | 6 December | Saint Nicholas |
 | 25 December | Santa |
 | 31 December | Nobody: fireworks at 20:00 |
 | 6 January | The Befana |
 
-- **The evening before**, 18:00 to 21:00, the visitor is there. Press the front button to say hello: a present, sweets and 15 shells.
+- **Easter eggs**: five lie on the island that day. Tilt to walk him over them; all five earn 10 shells.
+- **The evening before** (Halloween: that evening), 18:00 to 21:00, the visitor is there. Press the front button to say hello: a present, sweets and 15 shells.
 - **Missed it?** The present is there in the morning, with what they left behind.
 - One present a feast a year. He still goes to sleep at 21:00.
 

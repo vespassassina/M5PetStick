@@ -48,6 +48,46 @@ void balloon_bunch(Canvas &c, int x, int y, float t) {
   }
 }
 
+void pumpkin(Canvas &c, int x, int base, int r, uint16_t glow) {
+  c.oval(x, base - r + 1, r + 2, r, CARROT);
+  c.rect(x - 1, base - 2 * r - 1, 3, 3, FIR);
+  c.rect(x - r / 2 - 1, base - r - 2, 2, 2, glow); c.rect(x + r / 2, base - r - 2, 2, 2, glow); c.rect(x - r / 2, base - r + 2, r + 1, 2, glow);
+}
+
+void bat(Canvas &c, int x, int y, float t) {
+  const int flap = int(t * 5 + x) % 2 * 2;
+  c.rect(x - 1, y, 3, 3, DARK);
+  c.rect(x - 6, y - 1 + flap, 5, 2, DARK); c.rect(x + 2, y - 1 + flap, 5, 2, DARK);
+}
+
+void web(Canvas &c, int x, int y, int d) {  // in a corner; d is the way it opens
+  for (int i = 0; i < 12; i++) { c.rect(x + d * i, y, 1, 1, PALE); c.rect(x, y + i, 1, 1, PALE); c.rect(x + d * i, y + i, 1, 1, PALE); }
+  for (int i = 0; i <= 7; i++) c.rect(x + d * i, y + 7 - i, 1, 1, PALE);
+}
+
+void ghost(Canvas &c, int x, int y, float t) {  // a sheet with two eyes; y is where its hem hangs
+  const int bob = int(t * 2 + x) % 3;
+  c.oval(x, y - 13 + bob, 6, 6, WHITE);
+  c.rect(x - 6, y - 13 + bob, 13, 11, WHITE);
+  for (int i = 0; i < 3; i++) c.oval(x - 4 + i * 4, y - 2 + bob, 2, 2, WHITE);
+  c.rect(x - 3, y - 14 + bob, 2, 3, DARK); c.rect(x + 2, y - 14 + bob, 2, 3, DARK);
+}
+
+void painted_egg(Canvas &c, int x, int y, int r, int k) {
+  const uint16_t col = k % 3 == 0 ? PINK : k % 3 == 1 ? YELLOW : BLUE;
+  c.oval(x, y, r, r + 1, col);
+  c.rect(x - r, y, r * 2 + 1, 1, WHITE);
+}
+
+void blossom(Canvas &c, int x, int y, int n) {
+  for (int i = 0; i < n; i++) c.oval(x - 9 + (i * 7) % 19, y - 7 + (i * 5) % 15, 2, 2, i % 3 ? PINK : WHITE);
+}
+
+void branches(Canvas &c, int x, int base, int h) {  // a bare little tree
+  c.rect(x - 1, base - h, 3, h, WOOD);
+  for (int i = 0; i < 9; i++) { c.rect(x - i - 1, base - h + 12 - i, 2, 1, WOOD); c.rect(x + i, base - h + 17 - i, 2, 1, WOOD); }
+}
+
 }  // namespace
 
 void feast_outside(Canvas &c, Feast which, int shown, int x, int lv, bool night, float t) {
@@ -92,6 +132,33 @@ void feast_outside(Canvas &c, Feast which, int shown, int x, int lv, bool night,
         for (int i = 0; i < 8; i++) c.rect(x + 26 - i / 2, 99 + i, 4 + i, 1, STRAW);
       }
       if (shown >= 3) { c.rect(x + 15, 87, 3, 3, warm); c.rect(x + 13, 88, 7, 1, warm); c.rect(x + 16, 85, 1, 7, warm); }  // a star over the door
+      break;
+    case Feast::Halloween:
+      if (shown >= 1) pumpkin(c, x + 24, 110, 5, warm);
+      if (shown >= 3) { web(c, left, top, 1); bat(c, x - 2, top - 12, t); bat(c, x + 24, top - 18, t); bat(c, right - 4, top - 6, t); }
+      if (shown >= 5) { branches(c, yard, 110, 34); ghost(c, yard + 9, 99, t); }
+      if (shown >= 7) {  // a tombstone and more pumpkins
+        const int sx = x - l - 38;
+        c.oval(sx, 97, 7, 7, C(0x8d8d98)); c.rect(sx - 7, 97, 15, 13, C(0x8d8d98));
+        c.rect(sx, 95, 1, 7, DARK); c.rect(sx - 2, 97, 5, 1, DARK);
+        pumpkin(c, sx + 13, 110, 4, warm); pumpkin(c, sx - 12, 110, 3, warm);
+      }
+      break;
+    case Feast::Easter:
+      if (shown >= 1) for (int i = 0; i < 8; i++) {  // a wreath of little eggs
+        static constexpr int8_t AT[8][2] = {{0, -5}, {4, -4}, {5, 0}, {4, 4}, {0, 5}, {-4, 4}, {-5, 0}, {-4, -4}};
+        painted_egg(c, x + 16 + AT[i][0], 96 + AT[i][1], 1, i);
+      }
+      if (shown >= 3) { c.rect(left, top, right - left, 1, FIR); for (int i = left + 4, k = 0; i < right - 2; i += 9, k++) painted_egg(c, i, top + 4, 2, k); }
+      if (shown >= 5) {
+        branches(c, yard, 110, 34); blossom(c, yard, 82, 14);
+        for (int i = 0; i < 3; i++) painted_egg(c, yard - 8 + i * 8, 94 + (i & 1) * 3, 2, i);
+      }
+      if (shown >= 7) {  // chicks in a nest
+        const int sx = x - l - 38;
+        for (int i = 0; i < 2; i++) { c.oval(sx - 4 + i * 9, 101, 4, 4, YELLOW); c.rect(sx - 5 + i * 9, 99, 1, 2, DARK); c.rect(sx - 2 + i * 9, 102, 3, 2, CARROT); }
+        c.oval(sx, 107, 13, 4, STRAW); c.rect(sx - 11, 106, 23, 1, WOOD);
+      }
       break;
     default: break;
   }
@@ -142,6 +209,32 @@ void feast_room(Canvas &c, Feast which, int shown, int cam, int hearth, int lv, 
           c.rect(x + 2, 0, 1, y, PALE); c.rect(x, y + 2, 5, 1, YELLOW); c.rect(x + 2, y, 1, 5, YELLOW); c.rect(x + 1, y + 1, 3, 3, YELLOW);
         }
       break;
+    case Feast::Halloween:
+      if (shown >= 2) { c.rect(tree - 8, 102, 17, 8, WOOD); pumpkin(c, tree, 102, 7, YELLOW); }
+      if (shown >= 4) for (int i = 0; i < 4; i++) bat(c, sofa - 36 + i * 24, 7 + (i & 1) * 7, t);
+      if (shown >= 6) {  // cobwebs and candles
+        web(c, 0, 0, 1); web(c, W - 1, 0, -1);
+        for (int i = 0; i < 2; i++) {
+          const int x = fire - hw + 3 + i * (2 * hw - 8);
+          c.rect(x, 69, 3, 8, WHITE); c.oval(x + 1, 66 + int(t * 6 + i) % 2, 1, 2, CARROT);
+        }
+      }
+      break;
+    case Feast::Easter:
+      if (shown >= 2) {  // a basket of eggs
+        c.rect(tree - 8, 102, 17, 8, WOOD);
+        for (int i = 0; i < 3; i++) painted_egg(c, tree - 5 + i * 5, 99 - (i == 1), 3, i);
+        c.rect(tree - 9, 101, 19, 3, STRAW);
+      }
+      if (shown >= 4) {  // blossom in a vase, on the mantel
+        c.rect(fire - 3, 68, 7, 9, BLUE); c.rect(fire, 58, 1, 10, WOOD); blossom(c, fire, 58, 9);
+      }
+      if (shown >= 6)
+        for (int i = 0; i < 6; i++) {  // paper eggs on threads
+          const int x = sofa - 36 + i * 15, y = 8 + (i & 1) * 6;
+          c.rect(x, 0, 1, y, PALE); painted_egg(c, x, y + 3, 3, i);
+        }
+      break;
     default: break;
   }
 }
@@ -155,6 +248,19 @@ void feast_guest(Canvas &c, Feast which, int x, float t) {  // our own: feet at 
     c.rect(x - 7, y - 22, 15, 3, C(0xb5742f));
     for (int i = 0; i < 26; i++) c.rect(x + 13 - i / 9, y - 28 + i, 2, 1, WOOD);
     for (int i = 0; i < 6; i++) c.rect(x + 11 - i / 2, y - 3 + i / 2, 5 + i, 1, STRAW);
+  } else if (which == Feast::Halloween) {  // three little ghosts with a bag
+    ghost(c, x - 13, y, t + .7f); ghost(c, x + 13, y - 1, t + 1.4f); ghost(c, x, y, t);
+    c.rect(x - 5, y - 6, 9, 6, CARROT); c.rect(x - 3, y - 8, 5, 2, DARK);
+    return;
+  } else if (which == Feast::Easter) {  // a rabbit with a basket
+    const uint16_t fur = C(0xe8e0d4);
+    c.oval(x - 3, y - 35, 2, 9, fur); c.oval(x + 4, y - 35, 2, 9, fur); c.rect(x - 3, y - 39, 1, 8, PINK); c.rect(x + 4, y - 39, 1, 8, PINK);
+    c.oval(x, y - 10, 9, 10, fur); c.oval(x, y - 24, 7, 6, fur);
+    c.rect(x - 3, y - 26, 2, 3, DARK); c.rect(x + 2, y - 26, 2, 3, DARK); c.rect(x, y - 22, 2, 2, PINK);
+    c.oval(x - 5, y - 1, 4, 2, fur); c.oval(x + 5, y - 1, 4, 2, fur);
+    c.rect(x + 9, y - 13, 11, 2, WOOD); for (int i = 0; i < 2; i++) painted_egg(c, x + 12 + i * 5, y - 12, 2, i); c.rect(x + 9, y - 10, 11, 7, STRAW);
+    c.oval(x - 10, y - 16 - wave, 3, 2, fur);
+    return;
   } else {
     const bool bishop = which == Feast::Nicholas;
     const uint16_t coat = bishop ? C(0x8a2a8a) : RED;
@@ -186,7 +292,18 @@ void feast_trace(Canvas &c, Feast which, int x) {  // what was left, and who it 
   } else if (which == Feast::Befana) {  // a full stocking and sooty footprints
     stocking(c, x, 101, RED); c.oval(x + 2, 100, 3, 2, PINK);
     for (int i = 0; i < 4; i++) c.oval(x + 16 + i * 9, 111 + (i & 1) * 3, 2, 1, DARK);
+  } else if (which == Feast::Halloween) {  // a little lantern and sweets they dropped
+    pumpkin(c, x + 5, 112, 5, YELLOW);
+    for (int i = 0; i < 4; i++) c.oval(x + 17 + i * 8, 110 + (i & 1) * 3, 2, 2, i % 2 ? PINK : BLUE);
+  } else if (which == Feast::Easter) {  // a basket and paw prints going off
+    c.rect(x, 104, 13, 8, STRAW); for (int i = 0; i < 2; i++) painted_egg(c, x + 4 + i * 6, 103, 2, i);
+    for (int i = 0; i < 4; i++) { const int px = x + 19 + i * 9, py = 111 + (i & 1) * 3; c.oval(px, py, 2, 1, DARK); c.rect(px + 3, py - 2, 1, 1, DARK); c.rect(px + 3, py + 2, 1, 1, DARK); }
   }
+}
+
+void feast_egg(Canvas &c, int x, int k) {  // half hidden in a tuft of grass
+  painted_egg(c, x, 108, 3, k);
+  for (int i = -5; i <= 5; i += 2) c.rect(x + i, 110 - (i & 2), 1, 3 + (i & 2), FIR);
 }
 
 void fireworks(Canvas &c, int x0, int x1, int y0, int h, float t) {  // bursts that open and fade

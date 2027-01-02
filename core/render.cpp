@@ -1491,8 +1491,11 @@ void island(Canvas &c, const Game &g, const Input &in) {
   }
   if (const Feast left = left_by(g, in); left != Feast::None)
     feast_trace(c, left, g.inside ? sx(hearth(home_level(g))) - 34 : sx(270) + 10);
-  if (const Feast who = visitor(g, in); who != Feast::None && !g.asleep)
-    feast_guest(c, who, px + (px < 120 ? 42 : -42), g.t);
+  if (const Feast who = visitor(g, in); who != Feast::None && !g.asleep) {
+    const int gx = px + (px < 120 ? 42 : -42);
+    feast_guest(c, who, gx, g.t);
+    if (who == Feast::Halloween) { bubble(c, gx - 48, 40, 96, 20); small_text(c, "trick or treat!", gx - 44, 47, INK, 15); }
+  }
   if (g.carry > 0) {  // the box of decorations, in front of him
     const int bx = px + (g.dir > 0 ? 14 : -14);
     c.rect(bx - 7, 98, 15, 10, C(0xb98a52)); c.rect(bx - 7, 98, 15, 2, C(0x8a5a32)); c.rect(bx - 1, 98, 3, 10, C(0xe8d3a8));
@@ -1501,12 +1504,7 @@ void island(Canvas &c, const Game &g, const Input &in) {
   if (!g.inside) {
     const Festival fest = festival(g, in);
     const int fx = sx(330);
-    if (fest == Festival::Halloween) {  // glowing pumpkin
-      c.oval(fx, 106, 9, 7, C(0xff7a1a)); c.rect(fx - 1, 97, 3, 3, C(0x2f7a2f));
-      c.rect(fx - 4, 103, 2, 2, YELLOW); c.rect(fx + 3, 103, 2, 2, YELLOW); c.rect(fx - 3, 108, 7, 2, YELLOW);
-    } else if (fest == Festival::Easter) {  // painted eggs in grass
-      for (int i = 0; i < 3; i++) c.oval(fx - 12 + i * 12, 110, 4, 5, i == 0 ? C(0xff8fab) : i == 1 ? YELLOW : C(0x7ac3ef));
-    } else if (fest == Festival::SpringBreak) {  // cherry blossoms
+    if (fest == Festival::SpringBreak) {  // cherry blossoms
       for (int i = 0; i < 6; i++) c.oval(sx(300 + i * 20), 40 + (int(g.t * 14 + i * 17) % 68), 2, 2, C(0xffa6c9));
     } else if (fest == Festival::BeachDay) {  // umbrella
       c.rect(fx, 86, 2, 24, WHITE); c.oval(fx + 1, 86, 14, 5, RED); c.oval(fx + 1, 86, 6, 5, WHITE);
@@ -1521,6 +1519,9 @@ void island(Canvas &c, const Game &g, const Input &in) {
       c.rect(fx, 97, 2, 5, YELLOW); c.rect(fx, 95, 2, 2, RED);
       balloon(c, fx + 18, 82 + int(3 * std::sin(g.t * 3)));
     }
+    if (egg_hunt_on(in))
+      for (int k = 0; k < EGGS; k++)
+        if (!egg_found(g, in.now, k)) feast_egg(c, sx(egg_at(k)), k);
     falling(c, g, in, at, z);
     if (new_years_bang(in)) fireworks(c, 12, 228, 22, 36, g.t);
   }

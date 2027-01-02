@@ -1,4 +1,5 @@
 #include "inner.h"
+#include "feast.h"
 #include <algorithm>
 #include <cmath>
 using namespace inner;
@@ -521,12 +522,13 @@ Festival festival(const Game &g, const Input &in) {
   if (g.life >= 4.0 * DAY && int(g.life / DAY) % 4 == 0) return Festival::PetBirthday;  // every 4 human days = 1 pet year
   if (!in.dated) return Festival::None;
   const int m = in.now.mo, d = in.now.d;
+  const Feast feast = feasting(in.now, true).which;  // one calendar (core/feast.cpp)
+  if (feast == Feast::Easter) return Festival::Easter;
+  if (feast == Feast::Halloween) return Festival::Halloween;
   if (m == 12 && d >= 20 && d <= 26) return Festival::Christmas;
   if ((m == 12 && d == 31) || (m == 1 && d <= 2)) return Festival::NewYear;
   if (m == 2 && d == 14) return Festival::Valentine;
   if (m == 3 && d >= 20 && d <= 31) return Festival::SpringBreak;
-  if (m == 4 && d >= 1 && d <= 10) return Festival::Easter;
-  if (m == 10 && d >= 25 && d <= 31) return Festival::Halloween;
   if (m == 11 && d >= 20 && d <= 28) return Festival::Harvest;
   if ((m == 7 || m == 8) && in.sky == Sky::Clear) return Festival::BeachDay;
   return Festival::None;

@@ -1008,6 +1008,17 @@ static bool boxing(Game &g, const Input &in, bool night, float dt) {
   return g.carry > 0;
 }
 
+// F7: on Easter Sunday he comes across the eggs as you walk him.
+static void hunting(Game &g, const Input &in) {
+  if (g.inside || in.tilt == 0 || !egg_hunt_on(in)) return;
+  const int n = find_egg(g, in.now, g.x);
+  if (!n) return;
+  static constexpr const char *SAID[EGGS] = {"egg 1 of 5", "egg 2 of 5", "egg 3 of 5", "egg 4 of 5", "all five eggs!"};
+  emote(g, Emote::Star, SAID[n - 1]);
+  say(g, n == EGGS ? Sound::Gift : Sound::Happy);
+  g.touched = true;
+}
+
 static void present(Game &g, const Input &in, Feast which, const char *text) {
   give(g, in.now, which);
   g.heart = g.shell_pop = 2.f;
@@ -1177,7 +1188,7 @@ static void island_update(Game &g, const Input &in, float dt, bool a, bool b, bo
   company(g, in, dt);
   earn(g, in);
   if (g.dance == 0) speak(g, night, dt);
-  if (slides(g, in, dt)) return;
+  if (slides(g, in, dt)) return hunting(g, in);
   if (g.sulk > 0) {
     if ((g.sulk = std::max(0.f, g.sulk - dt)) == 0) { g.hug = 3; say(g, Sound::Happy); }
     return;

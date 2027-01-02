@@ -1,5 +1,9 @@
 # Decisions
 
+- 2027-01-02: Halloween and Easter come from the same calendar as the winter
+  feasts; Easter is computed, not a fixed week. Ghosts knock on the 31st
+  itself, the bunny comes on Easter morning. The eggs found are five bits next
+  to the presents, so the save stays at version 16.
 - 2027-01-02: Feasts (winter first). The date alone drives them, so nothing is
   saved but who has been: year and one bit a feast, in spare bytes, save
   version 16. Visitors come at 18:00 on the eve, as he sleeps from 21:00; the
